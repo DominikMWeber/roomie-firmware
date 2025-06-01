@@ -1,0 +1,87 @@
+/** @file mic_drv.h
+ *
+ * @brief HAL driver for the INMP441 microphone with I2S interface.
+ * This microphone driver uses one port of the I2S audio interface for each instance.
+ *
+ * @par
+ * COPYRIGHT NOTICE: (c) 2025 Dominik Weber. All rights reserved.
+ */
+
+#ifndef __MIC_DRV_H__
+#define __MIC_DRV_H__
+
+#ifdef __cplusplus
+extern "C"
+{
+#endif
+
+/* ###### Includes ###### */
+#include <driver/i2s.h>
+
+/* ###### Public defines ###### */
+#define MIC_DRV_OK 0     ///< Simple HAL level error: OK!
+#define MIC_DRV_ERROR -1 ///< Simple HAL level error: ERROR!
+
+    /* ###### Public variables and structs ###### */
+
+    /**
+     * @brief Struct for configuring the microphone driver instance.
+     */
+    typedef struct
+    {
+        i2s_port_t port; ///< I2S port (0 or 1 on ESP32).
+        int bck_pin;     ///< GPIO pin for bus clock for microphone.
+        int ws_pin;      ///< GPIO pin for word select for microphone.
+        int data_in_pin; ///< GPIO pin for input data for microphone.
+        int sample_rate; ///< Sample rate for microphone in 1/s.
+
+    } mic_drv_config_t;
+
+    /**
+     * @brief Struct for handling the microphone driver instance.
+     */
+    typedef struct
+    {
+        i2s_port_t port; ///< I2S port (0 or 1 on ESP32).
+
+    } mic_drv_t;
+
+    /* ###### Public functions ###### */
+
+    /**
+     * @brief   Opens and configures the microphone driver with I2S interface.
+     *          Copies relevant configuration fields to the driver instance struct.
+     *
+     * @param[out]  dev     Driver instance struct
+     * @param[in]   config  Configuration struct
+     *
+     * @return  Error code (0 or -1)
+     */
+    int mic_drv_open(mic_drv_t *dev, const mic_drv_config_t *config);
+
+    /**
+     * @brief   Reads 256 samples (NOTE: not bytes!) from the I2S interface to the provided buffer.
+     *          NOTE: This function converts the signed 24 bit audio samples to signed 16 bit values (decent enough quality).
+     *          NOTE: This function applies a noise threshold to the audio samples to avoid echoes.
+     *
+     * @param[in]   dev         Driver instance struct
+     * @param[out]  mic_buffer  Buffer with 256 elements for storing the audio samples
+     */
+    void mic_drv_read_256(const mic_drv_t *dev, int16_t *mic_buffer);
+
+    /**
+     * @brief   Closes the microphone driver.
+     *
+     * @param[out]  dev Driver instance struct
+     *
+     * @return  Error code (0 or -1)
+     */
+    int mic_drv_close(const mic_drv_t *dev);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif /* __MIC_DRV_H__ */
+
+/*** end of file ***/

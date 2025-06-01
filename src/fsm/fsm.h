@@ -1,0 +1,100 @@
+/** @file fsm.h
+ *
+ * @brief FSM implementation based on function pointers.
+ *
+ * @par
+ * COPYRIGHT NOTICE: (c) 2025 Dominik Weber. All rights reserved.
+ */
+
+#ifndef __FSM_H__
+#define __FSM_H__
+
+#ifdef __cplusplus
+extern "C"
+{
+#endif
+
+    /* ###### Global defines and switches ###### */
+
+    /* ###### Global variables and structs ###### */
+    /**
+     * @brief Signals to dispatch. Will be embedded in an event struct.
+     */
+    typedef enum
+    {
+        INIT_SIG = 0, ///<    Signal for init state
+        ENTRY_SIG,    ///<    Signal for entering a state
+        EXIT_SIG,     ///<    Signal for exiting a state
+        // Incoming calls
+        PEER_REQUEST_SIG, ///<    Signal for peer device is requesting a call
+        HOST_ACCEPT_SIG,  ///<    Signal for requested incoming call accepted
+        HOST_REJECT_SIG,  ///<    Signal for requested incoming call rejected
+        // Outgoing calls
+        HOST_REQUEST_SIG, ///<    Signal for this device is requesting a call
+        PEER_ACCEPT_SIG,  ///<    Signal for outgoing call accepted by peer device
+        PEER_REJECT_SIG,  ///<    Signal for outgoing call rejected by peer device
+        // Timeout from Server
+        SERVER_TIMEOUT ///<    Signal for timeout from Server
+
+    } fsm_signal_t;
+
+    /**
+     * @brief Different types of states.
+     */
+    typedef enum
+    {
+        TRAN_STATE,    ///<    Indicating a transition
+        HANDLED_STATE, ///<    Indicating an entry or exit event
+        IGNORED_STATE, ///<    Indicating an ignored event
+        INIT_STATE     ///<    Indicating the initial state
+
+    } fsm_state_t;
+
+    /**
+     * @brief Events to dispatch.
+     */
+    typedef struct
+    {
+        fsm_signal_t sig; ///< event signal
+                          ///< TODO: event data
+
+    } fsm_event_t;
+
+    /**
+     * @brief Function prototype for all state functions.
+     */
+    typedef fsm_state_t (*state_handler)(fsm_event_t const *const e);
+
+    /**
+     * @brief Callbacks for the FSM to call when a certain event happens.
+     *        The callback function will be provided by the modules on higher levels.
+     */
+    typedef struct
+    {
+        void (*on_init)(void);
+        // TODO: Add more callbacks here
+    } fsm_callbacks_t;
+
+    /* ###### Header functions ###### */
+    /**
+     * @brief   Initialize the FSM and call initial state function.
+     */
+    void fsm_init();
+
+    /**
+     * @brief   Dispatch FSM events. Call this function for every incoming event.
+     *
+     * @param[in]   e   Event to dispatch.
+     */
+    void fsm_dispatch(fsm_event_t const *const e);
+
+    /**
+     * @brief Register callback functions for FSM actions. Call this once during system initialization.
+     */
+    void fsm_register_callbacks(const fsm_callbacks_t *cb);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif /* __FSM_H__ */

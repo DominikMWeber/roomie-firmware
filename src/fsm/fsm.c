@@ -1,0 +1,232 @@
+/*
+NOTES (when using tasks):
+- The FSM should only trigger long tasks, not execute them directly (non-blocking)
+- The FSM shouldn't have the highest priority
+- For Arduino ecosystem: Just embed the FSM in the main loop and poll for events.
+*/
+
+/* ###### Includes ###### */
+#include "fsm.h"
+
+/* ###### Private defines ###### */
+#define TRAN(target_) (state = (state_handler)(target_), TRAN_STATE) // Updates the state variable and returns TRAN_STATE
+
+/* ###### Private functions ###### */
+static fsm_state_t fsm_state_init(fsm_event_t const *const e);
+static fsm_state_t fsm_state_ready(fsm_event_t const *const e);
+static fsm_state_t fsm_state_incoming(fsm_event_t const *const e);
+static fsm_state_t fsm_state_during_call(fsm_event_t const *const e);
+static fsm_state_t fsm_state_outgoing(fsm_event_t const *const e);
+
+/* ###### Private variables ###### */
+static state_handler state = &fsm_state_init;                // States are represented as functions, default state is init state
+static const fsm_callbacks_t *fsm_cb = (fsm_callbacks_t *)0; // Struct for callback functions defined by other modules
+
+static fsm_event_t const entry_event =
+    {
+        .sig = ENTRY_SIG}; // Represents an event to enter a state
+
+static fsm_event_t const exit_event =
+    {
+        .sig = EXIT_SIG}; // Represents an event to exit a state
+
+/* ###### Public function implementation ###### */
+void fsm_init()
+{
+    /* Check that this function is only called after system start up. */
+    if (state == &fsm_state_init)
+    {
+        (*state)((fsm_event_t *)0); // Call function for initial state
+        (*state)(&entry_event);     // Enter ready state
+    }
+}
+
+void fsm_dispatch(fsm_event_t const *const e)
+{
+    fsm_state_t status;
+    state_handler prev_state = state; // save for later
+
+    if (state != (state_handler)0)
+    {
+        status = (*state)(e); // Call state event function for current event
+
+        /* Was transition taken? */
+        if (status == TRAN_STATE)
+        {
+            (*prev_state)(&exit_event); // Call exit code for previous state
+            (*state)(&entry_event);     // Call entry code for current state
+        }
+    }
+}
+
+void fsm_register_callbacks(const fsm_callbacks_t *cb)
+{
+    fsm_cb = cb;
+}
+
+/* ###### Private functions implementation ###### */
+static fsm_state_t fsm_state_init(fsm_event_t const *const e)
+{
+    if (fsm_cb && fsm_cb->on_init)
+    {
+        fsm_cb->on_init();
+    }
+
+    return TRAN(fsm_state_ready); // Automatic transition to ready state
+}
+
+static fsm_state_t fsm_state_ready(fsm_event_t const *const e)
+{
+    fsm_state_t status;
+
+    switch (e->sig)
+    {
+    case ENTRY_SIG:
+    {
+        // TODO
+        // - e.g. enable LED for indicating that this device is ready.
+        status = HANDLED_STATE;
+        break;
+    }
+    case EXIT_SIG:
+    {
+        // Nothin' to do here. Everything is setup and ready to go.
+        // e.g. disabling LED for indicating that this device is not ready anymore...
+        status = HANDLED_STATE;
+        break;
+    }
+    case PEER_REQUEST_SIG: // Peer requests a call -> incoming call
+    {
+        status = TRAN(fsm_state_incoming);
+        break;
+    }
+    case HOST_REQUEST_SIG: // Host (this device) requests a call -> outgoing call
+    {
+        status = TRAN(fsm_state_outgoing);
+        break;
+    }
+    default:
+    {
+        status = IGNORED_STATE;
+        break;
+    }
+    }
+
+    return status;
+}
+
+static fsm_state_t fsm_state_incoming(fsm_event_t const *const e)
+{
+    fsm_state_t status;
+
+    switch (e->sig)
+    {
+    case ENTRY_SIG:
+    {
+        // TODO
+        // - Notify user about incoming call -> let the phone ring...
+        status = HANDLED_STATE;
+        break;
+    }
+    case EXIT_SIG:
+    {
+        // TODO
+        // - Disable phone ringing...
+        status = HANDLED_STATE;
+        break;
+    }
+    case HOST_ACCEPT_SIG: // Requested call from peer accepted by this device -> during call now
+    {
+        status = TRAN(fsm_state_during_call);
+        break;
+    }
+    case HOST_REJECT_SIG: // Requested call from peer rejected by this device
+    case PEER_REJECT_SIG: // Peer rejected its own calling attempt
+    case SERVER_TIMEOUT:  // Server tells both participants to cancel calling attempt because of timeout
+    {
+        status = TRAN(fsm_state_ready);
+        break;
+    }
+    default:
+    {
+        status = IGNORED_STATE;
+        break;
+    }
+    }
+
+    return status;
+}
+
+static fsm_state_t fsm_state_during_call(fsm_event_t const *const e)
+{
+    fsm_state_t status;
+
+    switch (e->sig)
+    {
+    case ENTRY_SIG:
+    {
+        // TODO
+        status = HANDLED_STATE;
+        break;
+    }
+    case EXIT_SIG:
+    {
+        // TODO
+        status = HANDLED_STATE;
+        break;
+    }
+    case HOST_REJECT_SIG: // This device closed the connection
+    case PEER_REJECT_SIG: // Peer device closed the connection
+    {
+        status = TRAN(fsm_state_ready);
+        break;
+    }
+    default:
+    {
+        status = IGNORED_STATE;
+        break;
+    }
+    }
+
+    return status;
+}
+
+static fsm_state_t fsm_state_outgoing(fsm_event_t const *const e)
+{
+    fsm_state_t status;
+
+    switch (e->sig)
+    {
+    case ENTRY_SIG:
+    {
+        // TODO
+        status = HANDLED_STATE;
+        break;
+    }
+    case EXIT_SIG:
+    {
+        // TODO
+        status = HANDLED_STATE;
+        break;
+    }
+    case HOST_REJECT_SIG: // This device rejected its own calling attempt
+    case PEER_REJECT_SIG: // Call rejected by peer
+    case SERVER_TIMEOUT:  // Server tells both participants to cancel calling attempt because of timeout
+    {
+        status = TRAN(fsm_state_ready);
+        break;
+    }
+    case PEER_ACCEPT_SIG: // Call accepted by peer -> during call now
+    {
+        status = TRAN(fsm_state_during_call);
+        break;
+    }
+    default:
+    {
+        status = IGNORED_STATE;
+        break;
+    }
+    }
+
+    return status;
+}

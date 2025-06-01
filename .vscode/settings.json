@@ -1,0 +1,6 @@
+{
+    "files.associations": {
+        "i2s.h": "c",
+        "stdio.h": "c"
+    }
+}
