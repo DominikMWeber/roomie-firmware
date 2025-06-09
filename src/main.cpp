@@ -31,8 +31,8 @@ IPAddress rightNodeIP(192, 168, 178, 87);
 
 const int UDP_PORT = 4210;
 
-const int BUTTON_GREEN_PIN = 0; // TODO
-const int BUTTON_RED_PIN = 2;
+const int BUTTON_GREEN_PIN = 19; // TODO
+const int BUTTON_RED_PIN = 18;
 
 WiFiUDP udp;
 
@@ -47,8 +47,8 @@ static void fsm_handle_init()
 
   /* ===== Button setup. ===== */
   // TODO: write button driver with debouncing
-  // pinMode(BUTTON_GREEN_PIN, INPUT_PULLUP);
-  // pinMode(BUTTON_RED_PIN, INPUT_PULLUP);
+  pinMode(BUTTON_GREEN_PIN, INPUT_PULLUP);
+  pinMode(BUTTON_RED_PIN, INPUT_PULLUP);
 
   /* ===== Wifi and UDP setup. ===== */
   WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
@@ -127,16 +127,16 @@ void loop()
   }
 
   // Read buttons
-  // int buttonStateGreen = digitalRead(BUTTON_GREEN_PIN);
-  // int buttonStateRed = digitalRead(BUTTON_RED_PIN);
+  int buttonStateGreen = digitalRead(BUTTON_GREEN_PIN);
+  int buttonStateRed = digitalRead(BUTTON_RED_PIN);
 
-  // if (buttonStateGreen == LOW)
-  // {
-  //   Serial.println("Button Green pressed!");
-  // }
+  if (buttonStateGreen == LOW)
+  {
+    Serial.println("Button Green pressed!");
+  }
 
-  // if (buttonStateRed == LOW)
-  // {
-  //   Serial.println("Button Red pressed!");
-  // }
+  if (buttonStateRed == LOW)
+  {
+    Serial.println("Button Red pressed!");
+  }
 }

@@ -34,7 +34,7 @@ extern "C"
         PEER_ACCEPT_SIG,  ///<    Signal for outgoing call accepted by peer device
         PEER_REJECT_SIG,  ///<    Signal for outgoing call rejected by peer device
         // Timeout from Server
-        SERVER_TIMEOUT ///<    Signal for timeout from Server
+        SERVER_TIMEOUT ///<    Signal for timeout from Server (TODO: Think of dropping this, use PEER_REJECT_SIG instead?)
 
     } fsm_signal_t;
 
