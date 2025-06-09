@@ -51,6 +51,20 @@ extern "C"
     } fsm_state_t;
 
     /**
+     * @brief Different identifiers for the states.
+     *        Can be used to check which state the FSM is currently in.
+     */
+    typedef enum
+    {
+        FSM_STATE_INIT,        ///<    Init state, not relevant for user operation
+        FSM_STATE_READY,       ///<    Ready for operation, waiting for user interaction
+        FSM_STATE_INCOMING,    ///<    Incoming call
+        FSM_STATE_DURING_CALL, ///<    In a call
+        FSM_STATE_OUTGOING     ///<    Requesting a call
+
+    } fsm_state_id_t;
+
+    /**
      * @brief Events to dispatch.
      */
     typedef struct
@@ -92,6 +106,11 @@ extern "C"
      * @brief Register callback functions for FSM actions. Call this once during system initialization.
      */
     void fsm_register_callbacks(const fsm_callbacks_t *cb);
+
+    /**
+     * @brief Returns the current state as defined in struct fsm_state_id_t.
+     */
+    fsm_state_id_t fsm_get_state();
 
 #ifdef __cplusplus
 }

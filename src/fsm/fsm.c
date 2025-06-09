@@ -9,7 +9,7 @@ NOTES (when using tasks):
 #include "fsm.h"
 
 /* ###### Private defines ###### */
-#define TRAN(target_) (state = (state_handler)(target_), TRAN_STATE) // Updates the state variable and returns TRAN_STATE
+#define TRAN(target_, id_) (state = (state_handler)(target_), current_state_id = (id_), TRAN_STATE) // Updates the state variable and returns TRAN_STATE
 
 /* ###### Private functions ###### */
 static fsm_state_t fsm_state_init(fsm_event_t const *const e);
@@ -20,6 +20,7 @@ static fsm_state_t fsm_state_outgoing(fsm_event_t const *const e);
 
 /* ###### Private variables ###### */
 static state_handler state = &fsm_state_init;                // States are represented as functions, default state is init state
+static fsm_state_id_t current_state_id = FSM_STATE_INIT;     // State identifier to expose to external modules.
 static const fsm_callbacks_t *fsm_cb = (fsm_callbacks_t *)0; // Struct for callback functions defined by other modules
 
 static fsm_event_t const entry_event =
@@ -64,6 +65,11 @@ void fsm_register_callbacks(const fsm_callbacks_t *cb)
     fsm_cb = cb;
 }
 
+fsm_state_id_t fsm_get_state()
+{
+    return current_state_id;
+}
+
 /* ###### Private functions implementation ###### */
 static fsm_state_t fsm_state_init(fsm_event_t const *const e)
 {
@@ -72,7 +78,7 @@ static fsm_state_t fsm_state_init(fsm_event_t const *const e)
         fsm_cb->on_init();
     }
 
-    return TRAN(fsm_state_ready); // Automatic transition to ready state
+    return TRAN(fsm_state_ready, FSM_STATE_READY); // Automatic transition to ready state
 }
 
 static fsm_state_t fsm_state_ready(fsm_event_t const *const e)
@@ -97,12 +103,12 @@ static fsm_state_t fsm_state_ready(fsm_event_t const *const e)
     }
     case PEER_REQUEST_SIG: // Peer requests a call -> incoming call
     {
-        status = TRAN(fsm_state_incoming);
+        status = TRAN(fsm_state_incoming, FSM_STATE_INCOMING);
         break;
     }
     case HOST_REQUEST_SIG: // Host (this device) requests a call -> outgoing call
     {
-        status = TRAN(fsm_state_outgoing);
+        status = TRAN(fsm_state_outgoing, FSM_STATE_OUTGOING);
         break;
     }
     default:
@@ -137,14 +143,14 @@ static fsm_state_t fsm_state_incoming(fsm_event_t const *const e)
     }
     case HOST_ACCEPT_SIG: // Requested call from peer accepted by this device -> during call now
     {
-        status = TRAN(fsm_state_during_call);
+        status = TRAN(fsm_state_during_call, FSM_STATE_DURING_CALL);
         break;
     }
     case HOST_REJECT_SIG: // Requested call from peer rejected by this device
     case PEER_REJECT_SIG: // Peer rejected its own calling attempt
     case SERVER_TIMEOUT:  // Server tells both participants to cancel calling attempt because of timeout
     {
-        status = TRAN(fsm_state_ready);
+        status = TRAN(fsm_state_ready, FSM_STATE_READY);
         break;
     }
     default:
@@ -178,7 +184,7 @@ static fsm_state_t fsm_state_during_call(fsm_event_t const *const e)
     case HOST_REJECT_SIG: // This device closed the connection
     case PEER_REJECT_SIG: // Peer device closed the connection
     {
-        status = TRAN(fsm_state_ready);
+        status = TRAN(fsm_state_ready, FSM_STATE_READY);
         break;
     }
     default:
@@ -213,12 +219,12 @@ static fsm_state_t fsm_state_outgoing(fsm_event_t const *const e)
     case PEER_REJECT_SIG: // Call rejected by peer
     case SERVER_TIMEOUT:  // Server tells both participants to cancel calling attempt because of timeout
     {
-        status = TRAN(fsm_state_ready);
+        status = TRAN(fsm_state_ready, FSM_STATE_READY);
         break;
     }
     case PEER_ACCEPT_SIG: // Call accepted by peer -> during call now
     {
-        status = TRAN(fsm_state_during_call);
+        status = TRAN(fsm_state_during_call, FSM_STATE_DURING_CALL);
         break;
     }
     default:
