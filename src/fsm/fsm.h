@@ -86,7 +86,13 @@ extern "C"
     typedef struct
     {
         void (*on_init)(void);
-        // TODO: Add more callbacks here
+        void (*on_incoming_entry)(void);
+        void (*on_incoming_exit)(void);
+        void (*on_incoming_to_ready)(void);
+        void (*on_outgoing_entry)(void);
+        void (*on_outgoing_exit)(void);
+        void (*on_outgoing_to_ready)(void);
+
     } fsm_callbacks_t;
 
     /* ###### Header functions ###### */

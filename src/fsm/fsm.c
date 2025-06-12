@@ -45,7 +45,7 @@ void fsm_init()
 void fsm_dispatch(fsm_event_t const *const e)
 {
     fsm_state_t status;
-    state_handler prev_state = state; // save for later
+    state_handler prev_state = state;
 
     if (state != (state_handler)0)
     {
@@ -89,15 +89,12 @@ static fsm_state_t fsm_state_ready(fsm_event_t const *const e)
     {
     case ENTRY_SIG:
     {
-        // TODO
-        // - e.g. enable LED for indicating that this device is ready.
         status = HANDLED_STATE;
         break;
     }
     case EXIT_SIG:
     {
         // Nothin' to do here. Everything is setup and ready to go.
-        // e.g. disabling LED for indicating that this device is not ready anymore...
         status = HANDLED_STATE;
         break;
     }
@@ -129,15 +126,21 @@ static fsm_state_t fsm_state_incoming(fsm_event_t const *const e)
     {
     case ENTRY_SIG:
     {
-        // TODO
-        // - Notify user about incoming call -> let the phone ring...
+        if (fsm_cb && fsm_cb->on_incoming_entry)
+        {
+            fsm_cb->on_incoming_entry();
+        }
+
         status = HANDLED_STATE;
         break;
     }
     case EXIT_SIG:
     {
-        // TODO
-        // - Disable phone ringing...
+        if (fsm_cb && fsm_cb->on_incoming_exit)
+        {
+            fsm_cb->on_incoming_exit();
+        }
+
         status = HANDLED_STATE;
         break;
     }
@@ -150,6 +153,11 @@ static fsm_state_t fsm_state_incoming(fsm_event_t const *const e)
     case PEER_REJECT_SIG: // Peer rejected its own calling attempt
     case SERVER_TIMEOUT:  // Server tells both participants to cancel calling attempt because of timeout
     {
+        if (fsm_cb && fsm_cb->on_incoming_to_ready)
+        {
+            fsm_cb->on_incoming_to_ready();
+        }
+
         status = TRAN(fsm_state_ready, FSM_STATE_READY);
         break;
     }
@@ -205,13 +213,21 @@ static fsm_state_t fsm_state_outgoing(fsm_event_t const *const e)
     {
     case ENTRY_SIG:
     {
-        // TODO
+        if (fsm_cb && fsm_cb->on_outgoing_entry)
+        {
+            fsm_cb->on_outgoing_entry();
+        }
+
         status = HANDLED_STATE;
         break;
     }
     case EXIT_SIG:
     {
-        // TODO
+        if (fsm_cb && fsm_cb->on_outgoing_exit)
+        {
+            fsm_cb->on_outgoing_exit();
+        }
+
         status = HANDLED_STATE;
         break;
     }
@@ -219,6 +235,11 @@ static fsm_state_t fsm_state_outgoing(fsm_event_t const *const e)
     case PEER_REJECT_SIG: // Call rejected by peer
     case SERVER_TIMEOUT:  // Server tells both participants to cancel calling attempt because of timeout
     {
+        if (fsm_cb && fsm_cb->on_outgoing_to_ready)
+        {
+            fsm_cb->on_outgoing_to_ready();
+        }
+
         status = TRAN(fsm_state_ready, FSM_STATE_READY);
         break;
     }
