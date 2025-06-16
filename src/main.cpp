@@ -3,6 +3,7 @@
 #include <WiFiUdp.h>
 #include <PubSubClient.h>
 //
+#include "app_context.h"
 #include "fsm/fsm.h"
 #include "mic_drv.h"
 #include "spk_drv.h"
@@ -55,10 +56,10 @@ volatile bool red_button_pressed = false;
 static void fsm_handle_init();
 static void fsm_handle_incoming_entry();
 static void fsm_handle_incoming_exit();
-static void fsm_handle_incoming_to_ready();
+static void fsm_handle_incoming_to_ready(bool);
 static void fsm_handle_outgoing_entry();
 static void fsm_handle_outgoing_exit();
-static void fsm_handle_outgoing_to_ready();
+static void fsm_handle_outgoing_to_ready(bool);
 
 fsm_callbacks_t fsm_callbacks = {
     .on_init = fsm_handle_init,
@@ -68,6 +69,17 @@ fsm_callbacks_t fsm_callbacks = {
     .on_outgoing_entry = fsm_handle_outgoing_entry,
     .on_outgoing_exit = fsm_handle_outgoing_exit,
     .on_outgoing_to_ready = fsm_handle_outgoing_to_ready};
+
+/* App Context */
+static app_context_t app_ctx = {
+    .udp = &udp,
+    .mqtt_client = &mqtt_client,
+    .mic_drv = &mic_drv_dev,
+    .spk_drv = &spk_drv_dev,
+    .local_ip_string = myIPchar,
+    .mqtt_calling_topic = calling_topic,
+    .mqtt_reject_topic = reject_topic,
+    .mqtt_accept_topic = accept_topic};
 
 void IRAM_ATTR handleGreenButtonInterrupt()
 {
@@ -81,38 +93,14 @@ void IRAM_ATTR handleRedButtonInterrupt()
 
 void event_adapter_poll()
 {
-  // Serial.println(fsm_get_state());
-  static fsm_state_id_t fsm_state;
-  fsm_state = fsm_get_state();
-
-  switch (fsm_state)
-  {
-  case FSM_STATE_READY:
-  {
-    break;
-  }
-  case FSM_STATE_INCOMING:
-  {
-    break;
-  }
-  case FSM_STATE_DURING_CALL:
-  {
-    break;
-  }
-  case FSM_STATE_OUTGOING:
-  {
-    break;
-  }
-  }
-
   if (green_button_pressed)
   {
     // Serial.println("Button Green pressed!");
     green_button_pressed = false;
 
     /* Trigger both possible events since the FSM ignores irrelevant events. */
-    fsm_event_t fsm_event_accept = {.sig = HOST_ACCEPT_SIG};
-    fsm_event_t fsm_event_request = {.sig = HOST_REQUEST_SIG};
+    fsm_event_t fsm_event_accept = {.sig = HOST_ACCEPT_SIG, .from_local = true};
+    fsm_event_t fsm_event_request = {.sig = HOST_REQUEST_SIG, .from_local = true};
 
     fsm_dispatch(&fsm_event_accept);
     fsm_dispatch(&fsm_event_request);
@@ -122,7 +110,7 @@ void event_adapter_poll()
   {
     // Serial.println("Button Red pressed!");
     red_button_pressed = false;
-    fsm_event_t fsm_event_reject = {.sig = HOST_REJECT_SIG};
+    fsm_event_t fsm_event_reject = {.sig = HOST_REJECT_SIG, .from_local = true};
     fsm_dispatch(&fsm_event_reject);
   }
 }
@@ -226,41 +214,15 @@ static void fsm_handle_incoming_exit()
   // Stop Ringing.
 }
 
-static void fsm_handle_incoming_to_ready()
+static void fsm_handle_incoming_to_ready(bool from_local)
 {
   Serial.println("Transition: Incoming > Ready");
 
   /* Send MQTT notification for rejecting to server */
-  // TODO: Is it a problem that this function is also called when the MQTT server triggers the transition?
-  // Perhaps it's better to put this code in the main loop alongside with triggering the fsm event, so that
-  // the MQTT server does not receive an event which itself triggered.
-  // or do something like this even better: (ChatGPT: 12.06.)
-  /*
-typedef struct {
-  fsm_signal_t sig;
-  bool from_remote;
-} fsm_event_t;
- */
-  /*case HOST_REJECT_SIG:
-case PEER_REJECT_SIG:
-{
-    if (fsm_cb && fsm_cb->on_incoming_to_ready)
-        fsm_cb->on_incoming_to_ready(e->from_remote);  // pass info forward
-
-    status = TRAN(fsm_state_ready, FSM_STATE_READY);
-    break;
-}
- */
-  /*static void fsm_handle_incoming_to_ready(bool from_remote)
+  if (true == from_local)
   {
-    Serial.println("Transition: Incoming > Ready");
-
-    if (!from_remote)
-    {
-      mqtt_client.publish(reject_topic, myIPchar);
-    }
-  }*/
-  mqtt_client.publish(reject_topic, myIPchar);
+    mqtt_client.publish(reject_topic, myIPchar);
+  }
 }
 
 static void fsm_handle_outgoing_entry()
@@ -282,16 +244,15 @@ static void fsm_handle_outgoing_exit()
   // Stop ringing.
 }
 
-static void fsm_handle_outgoing_to_ready()
+static void fsm_handle_outgoing_to_ready(bool from_local)
 {
   Serial.println("Transition: Outgoing > Ready");
 
   /* Send MQTT notification for rejecting to server */
-  // TODO: Is it a problem that this function is also called when the MQTT server triggers the transition?
-  // Perhaps it's better to put this code in the main loop alongside with triggering the fsm event, so that
-  // the MQTT server does not receive an event which itself triggered.
-  // TODO. see above
-  mqtt_client.publish(reject_topic, myIPchar);
+  if (true == from_local)
+  {
+    mqtt_client.publish(reject_topic, myIPchar);
+  }
 }
 
 void setup()
@@ -312,35 +273,58 @@ void loop()
   // Poll for events and dispatch statemachine.
   event_adapter_poll();
 
-  /* Read microphone */
-  // int16_t mic_udp_buffer[256];
-  // mic_drv_read_256(&mic_drv_dev, mic_udp_buffer);
+  // Serial.println(fsm_get_state());
+  static fsm_state_id_t fsm_state;
+  fsm_state = fsm_get_state();
 
-  // === Send over UDP ===
-  // leftNode > rightNode
-  // udp.beginPacket(rightNodeIP, UDP_PORT);
-  // udp.write((uint8_t *)mic_udp_buffer, sizeof(mic_udp_buffer));
-  // udp.endPacket();
+  switch (fsm_state)
+  {
+  case FSM_STATE_READY:
+  {
+    break;
+  }
+  case FSM_STATE_INCOMING:
+  {
+    break;
+  }
+  case FSM_STATE_DURING_CALL:
+  {
+    /* Read microphone */
+    // int16_t mic_udp_buffer[256];
+    // mic_drv_read_256(&mic_drv_dev, mic_udp_buffer);
 
-  // rightNode > leftNode
-  // udp.beginPacket(leftNodeIP, UDP_PORT);
-  // udp.write((uint8_t *)mic_udp_buffer, sizeof(mic_udp_buffer));
-  // udp.endPacket();
+    // === Send over UDP ===
+    // leftNode > rightNode
+    // udp.beginPacket(rightNodeIP, UDP_PORT);
+    // udp.write((uint8_t *)mic_udp_buffer, sizeof(mic_udp_buffer));
+    // udp.endPacket();
 
-  // int packetSize = udp.parsePacket();
+    // rightNode > leftNode
+    // udp.beginPacket(leftNodeIP, UDP_PORT);
+    // udp.write((uint8_t *)mic_udp_buffer, sizeof(mic_udp_buffer));
+    // udp.endPacket();
 
-  // if (udp.remoteIP() == WiFi.localIP())
-  // {
-  //   // Skip self-received packet
-  //   return;
-  // }
+    // int packetSize = udp.parsePacket();
 
-  // if (packetSize > 0)
-  // {
-  //   int16_t recv_buffer[256];
-  //   udp.read((char *)recv_buffer, sizeof(recv_buffer));
+    // if (udp.remoteIP() == WiFi.localIP())
+    // {
+    //   // Skip self-received packet
+    //   return;
+    // }
 
-  //   /* Write to speaker */
-  //   spk_drv_write_256_to_512(&spk_drv_dev, recv_buffer);
-  // }
+    // if (packetSize > 0)
+    // {
+    //   int16_t recv_buffer[256];
+    //   udp.read((char *)recv_buffer, sizeof(recv_buffer));
+
+    //   /* Write to speaker */
+    //   spk_drv_write_256_to_512(&spk_drv_dev, recv_buffer);
+    // }
+    break;
+  }
+  case FSM_STATE_OUTGOING:
+  {
+    break;
+  }
+  }
 }

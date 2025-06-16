@@ -155,7 +155,7 @@ static fsm_state_t fsm_state_incoming(fsm_event_t const *const e)
     {
         if (fsm_cb && fsm_cb->on_incoming_to_ready)
         {
-            fsm_cb->on_incoming_to_ready();
+            fsm_cb->on_incoming_to_ready(e->from_local);
         }
 
         status = TRAN(fsm_state_ready, FSM_STATE_READY);
@@ -237,7 +237,7 @@ static fsm_state_t fsm_state_outgoing(fsm_event_t const *const e)
     {
         if (fsm_cb && fsm_cb->on_outgoing_to_ready)
         {
-            fsm_cb->on_outgoing_to_ready();
+            fsm_cb->on_outgoing_to_ready(e->from_local);
         }
 
         status = TRAN(fsm_state_ready, FSM_STATE_READY);

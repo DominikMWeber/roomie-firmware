@@ -9,6 +9,8 @@
 #ifndef __FSM_H__
 #define __FSM_H__
 
+#include <stdbool.h>
+
 #ifdef __cplusplus
 extern "C"
 {
@@ -69,8 +71,8 @@ extern "C"
      */
     typedef struct
     {
-        fsm_signal_t sig; ///< event signal
-                          ///< TODO: event data
+        fsm_signal_t sig; ///< Event signal
+        bool from_local;  ///< Source of the event: Local or remote.
 
     } fsm_event_t;
 
@@ -88,10 +90,10 @@ extern "C"
         void (*on_init)(void);
         void (*on_incoming_entry)(void);
         void (*on_incoming_exit)(void);
-        void (*on_incoming_to_ready)(void);
+        void (*on_incoming_to_ready)(bool);
         void (*on_outgoing_entry)(void);
         void (*on_outgoing_exit)(void);
-        void (*on_outgoing_to_ready)(void);
+        void (*on_outgoing_to_ready)(bool);
 
     } fsm_callbacks_t;
 
