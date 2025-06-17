@@ -1,10 +1,10 @@
 #include <Arduino.h>
 #include <WiFi.h>
 #include <WiFiUdp.h>
-#include <PubSubClient.h>
+#include <string.h>
 //
-#include "app_context.h"
 #include "fsm/fsm.h"
+#include "mqtt/mqtt.h"
 #include "mic_drv.h"
 #include "spk_drv.h"
 #include "credentials.h"
@@ -29,22 +29,11 @@ static spk_drv_t spk_drv_dev;
 WiFiUDP udp;
 const int UDP_PORT = 4210;
 
-IPAddress myIP;
-char myIPchar[16];
 // IPAddress remoteIP(192, 168, 178, 71); // PC
 IPAddress leftNodeIP(192, 168, 178, 85);
 IPAddress rightNodeIP(192, 168, 178, 87);
 
 /* MQTT */
-const char *mqtt_server = "192.168.178.81"; // IP of HA / MQTT broker
-const int mqtt_port = 1883;
-
-const char *calling_topic = "intercom/calling";
-const char *accept_topic = "intercom/accept";
-const char *reject_topic = "intercom/reject";
-
-WiFiClient wifi_client;
-PubSubClient mqtt_client(wifi_client);
 
 /* Buttons */
 const int BUTTON_GREEN_PIN = 19;
@@ -70,17 +59,6 @@ fsm_callbacks_t fsm_callbacks = {
     .on_outgoing_exit = fsm_handle_outgoing_exit,
     .on_outgoing_to_ready = fsm_handle_outgoing_to_ready};
 
-/* App Context */
-static app_context_t app_ctx = {
-    .udp = &udp,
-    .mqtt_client = &mqtt_client,
-    .mic_drv = &mic_drv_dev,
-    .spk_drv = &spk_drv_dev,
-    .local_ip_string = myIPchar,
-    .mqtt_calling_topic = calling_topic,
-    .mqtt_reject_topic = reject_topic,
-    .mqtt_accept_topic = accept_topic};
-
 void IRAM_ATTR handleGreenButtonInterrupt()
 {
   green_button_pressed = true;
@@ -93,6 +71,8 @@ void IRAM_ATTR handleRedButtonInterrupt()
 
 void event_adapter_poll()
 {
+  mqtt_poll_fsm_events();
+
   if (green_button_pressed)
   {
     // Serial.println("Button Green pressed!");
@@ -115,32 +95,6 @@ void event_adapter_poll()
   }
 }
 
-void mqtt_callback(char *topic, byte *message, unsigned int length)
-{
-  // TODO.
-}
-
-void mqtt_reconnect()
-{
-  while (!mqtt_client.connected())
-  {
-    Serial.print("Attempting MQTT connection...");
-
-    if (mqtt_client.connect("ESP32Intercom", MQTT_USER, MQTT_PASSWORD))
-    {
-      Serial.println("MQTT connected!");
-      // client.subscribe(state_topic);
-    }
-    else
-    {
-      Serial.print("failed, rc=");
-      Serial.print(mqtt_client.state());
-      Serial.println(" try again in 2s");
-      delay(2000);
-    }
-  }
-}
-
 /* Init function will be called by the FSM at startup */
 static void fsm_handle_init()
 {
@@ -159,9 +113,6 @@ static void fsm_handle_init()
 
   while (WiFi.status() != WL_CONNECTED)
     delay(500);
-
-  myIP = WiFi.localIP();
-  myIP.toString().toCharArray(myIPchar, 16);
   Serial.println("WiFi connected");
 
   udp.begin(UDP_PORT);
@@ -192,8 +143,7 @@ static void fsm_handle_init()
   spk_drv_open(&spk_drv_dev, &spk_drv_config);
 
   /* ===== MQTT setup. ===== */
-  mqtt_client.setServer(mqtt_server, mqtt_port);
-  mqtt_client.setCallback(mqtt_callback);
+  mqtt_init();
 
   Serial.println("Audio Passthrough Ready");
 }
@@ -221,7 +171,7 @@ static void fsm_handle_incoming_to_ready(bool from_local)
   /* Send MQTT notification for rejecting to server */
   if (true == from_local)
   {
-    mqtt_client.publish(reject_topic, myIPchar);
+    mqtt_publish_reject();
   }
 }
 
@@ -230,7 +180,7 @@ static void fsm_handle_outgoing_entry()
   Serial.println("Entering state: Outgoing");
 
   /* Send MQTT notification for outgoing call to server */
-  mqtt_client.publish(calling_topic, myIPchar);
+  mqtt_publish_calling();
 
   // TODO:
   // Start Ringing.
@@ -251,7 +201,7 @@ static void fsm_handle_outgoing_to_ready(bool from_local)
   /* Send MQTT notification for rejecting to server */
   if (true == from_local)
   {
-    mqtt_client.publish(reject_topic, myIPchar);
+    mqtt_publish_reject();
   }
 }
 
@@ -264,11 +214,11 @@ void setup()
 void loop()
 {
   // MQTT code
-  if (!mqtt_client.connected())
+  if (!mqtt_is_connected())
   {
     mqtt_reconnect();
   }
-  mqtt_client.loop();
+  mqtt_dispatch();
 
   // Poll for events and dispatch statemachine.
   event_adapter_poll();

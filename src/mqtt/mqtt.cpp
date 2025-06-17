@@ -1,0 +1,195 @@
+/* ###### Includes ###### */
+#include "mqtt.h"
+//
+#include <stdbool.h>
+//
+#include <Arduino.h>
+#include <WiFi.h>
+#include <PubSubClient.h>
+#include "fsm/fsm.h"
+#include "credentials.h"
+
+/* ###### Private defines ###### */
+
+/* ###### Private functions ###### */
+static void mqtt_callback(char *topic, byte *message, unsigned int length);
+
+/* ###### Private variables ###### */
+static WiFiClient wifi_client;
+static PubSubClient mqtt_client(wifi_client);
+
+static volatile bool mqtt_event_pending = false;
+static fsm_event_t mqtt_pending_event;
+
+static IPAddress local_ip;  // This intercom device.
+static IPAddress remote_ip; // Remote intercom device.
+static char local_ip_char[16];
+
+static const char *mqtt_server = "192.168.178.81"; // IP of HA / MQTT broker, TODO: move to config file.
+static const int mqtt_port = 1883;                 // TODO: move to config file.
+
+/* ###### Updated private variables ###### */
+
+static const char *subscribe_topic = "intercom/broker/#"; // Subscribe to messages from broker only (not to own messages).
+
+/* For publishing device messages */
+static const char *calling_topic = "intercom/dev/calling";
+static const char *accept_topic = "intercom/dev/accept";
+static const char *reject_topic = "intercom/dev/reject";
+
+/* For matching broker-published topics */
+static const char *broker_calling_prefix = "intercom/broker/calling";
+static const char *broker_accept_prefix = "intercom/broker/accept";
+static const char *broker_reject_prefix = "intercom/broker/reject";
+static const char *timeout_topic = "intercom/broker/timeout";
+
+/* ###### Public function implementation ###### */
+void mqtt_init()
+{
+    /* Setup mqtt communication. */
+    mqtt_client.setServer(mqtt_server, mqtt_port);
+    mqtt_client.setCallback(mqtt_callback);
+
+    /* Receive local ip address which will be attached to the published mqtt messages. */
+    local_ip = WiFi.localIP();
+    local_ip.toString().toCharArray(local_ip_char, 16);
+}
+
+void mqtt_reconnect()
+{
+    while (!mqtt_client.connected())
+    {
+        Serial.print("Attempting MQTT connection...");
+
+        if (mqtt_client.connect("ESP32Intercom", MQTT_USER, MQTT_PASSWORD))
+        {
+            Serial.println("MQTT connected!");
+            mqtt_client.subscribe(subscribe_topic);
+        }
+        else
+        {
+            Serial.print("failed, rc=");
+            Serial.print(mqtt_client.state());
+            Serial.println(" try again in 2s");
+            delay(2000);
+        }
+    }
+}
+
+void mqtt_publish_calling()
+{
+    mqtt_client.publish(calling_topic, local_ip_char);
+}
+
+void mqtt_publish_reject()
+{
+    mqtt_client.publish(reject_topic, local_ip_char);
+}
+
+void mqtt_publish_accept()
+{
+    mqtt_client.publish(accept_topic, local_ip_char);
+}
+
+void mqtt_dispatch()
+{
+    mqtt_client.loop();
+}
+
+bool mqtt_is_connected()
+{
+    return mqtt_client.connected();
+}
+
+void mqtt_poll_fsm_events()
+{
+    if (true == mqtt_event_pending)
+    {
+        mqtt_event_pending = false;
+        fsm_dispatch(&mqtt_pending_event);
+    }
+}
+
+IPAddress mqtt_get_last_remote_ip()
+{
+    return remote_ip;
+}
+
+/* ###### Private functions implementation ###### */
+static void mqtt_callback(char *topic, byte *message, unsigned int length)
+{
+    /* If there's a previous event pending, skip the current one. */
+    if (mqtt_event_pending == true)
+    {
+        return;
+    }
+
+    fsm_event_t event;
+    IPAddress parsed_ip;
+
+    /* Timeout by broker. */
+    if (strcmp(topic, timeout_topic) == 0)
+    {
+        event.sig = SERVER_TIMEOUT;
+        event.from_local = false;
+        remote_ip = IPAddress();
+        mqtt_pending_event = event;
+        mqtt_event_pending = true;
+        return;
+    }
+
+    const char *matched_prefix = nullptr;
+    fsm_signal_t matched_signal;
+
+    /* Peer requesting a call. */
+    if (strncmp(topic, broker_calling_prefix, strlen(broker_calling_prefix)) == 0 &&
+        topic[strlen(broker_calling_prefix)] == '/')
+    {
+        matched_prefix = broker_calling_prefix;
+        matched_signal = PEER_REQUEST_SIG;
+        Serial.println("PEER_REQUEST_SIG");
+    }
+    /* Peer accepting. */
+    else if (strncmp(topic, broker_accept_prefix, strlen(broker_accept_prefix)) == 0 &&
+             topic[strlen(broker_accept_prefix)] == '/')
+    {
+        matched_prefix = broker_accept_prefix;
+        matched_signal = PEER_ACCEPT_SIG;
+        Serial.println("PEER_ACCEPT_SIG");
+    }
+    /* Peer rejecting. */
+    else if (strncmp(topic, broker_reject_prefix, strlen(broker_reject_prefix)) == 0 &&
+             topic[strlen(broker_reject_prefix)] == '/')
+    {
+        matched_prefix = broker_reject_prefix;
+        matched_signal = PEER_REJECT_SIG;
+        Serial.println("PEER_REJECT_SIG");
+    }
+    else
+    {
+        /* Topic not recognized. */
+        return;
+    }
+
+    const char *ip_part = topic + strlen(matched_prefix) + 1;
+    if (!parsed_ip.fromString(ip_part))
+    {
+        Serial.println("Invalid IP in MQTT topic!");
+        return;
+    }
+
+    /* Ignore messages from self. */
+    if (strcmp(ip_part, local_ip_char) == 0)
+    {
+        return;
+    }
+
+    /* Save remote ip address. */
+    remote_ip = parsed_ip;
+
+    event.sig = matched_signal;
+    event.from_local = false;
+
+    mqtt_pending_event = event;
+    mqtt_event_pending = true;
+}
