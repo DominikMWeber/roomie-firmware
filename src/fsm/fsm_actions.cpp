@@ -1,0 +1,136 @@
+/* ###### Includes ###### */
+#include "fsm_actions.h"
+//
+#include <Arduino.h>
+#include "fsm.h"
+#include "mqtt/mqtt.h"
+
+/* ###### Private defines ###### */
+
+/* ###### Private functions ###### */
+extern void fsm_handle_init(); // TODO: move to this module
+static void fsm_handle_incoming_entry();
+static void fsm_handle_incoming_exit();
+static void fsm_handle_incoming_to_ready(bool);
+static void fsm_handle_incoming_to_duringcall();
+static void fsm_handle_outgoing_entry();
+static void fsm_handle_outgoing_exit();
+static void fsm_handle_outgoing_to_ready(bool);
+static void fsm_handle_outgoing_to_duringcall();
+static void fsm_handle_duringcall_entry();
+static void fsm_handle_duringcall_exit();
+static void fsm_handle_duringcall_to_ready(bool);
+
+/* ###### Private variables ###### */
+static fsm_callbacks_t fsm_callbacks =
+    {
+        .on_init = fsm_handle_init,
+        .on_incoming_entry = fsm_handle_incoming_entry,
+        .on_incoming_exit = fsm_handle_incoming_exit,
+        .on_incoming_to_ready = fsm_handle_incoming_to_ready,
+        .on_incoming_to_duringcall = fsm_handle_incoming_to_duringcall,
+        .on_outgoing_entry = fsm_handle_outgoing_entry,
+        .on_outgoing_exit = fsm_handle_outgoing_exit,
+        .on_outgoing_to_ready = fsm_handle_outgoing_to_ready,
+        .on_outgoing_to_duringcall = fsm_handle_outgoing_to_duringcall,
+        .on_duringcall_entry = fsm_handle_duringcall_entry,
+        .on_duringcall_exit = fsm_handle_duringcall_exit,
+        .on_duringcall_to_ready = fsm_handle_duringcall_to_ready};
+
+/* ###### Public function implementation ###### */
+void fsm_actions_register_actions()
+{
+    fsm_register_callbacks(&fsm_callbacks);
+}
+
+/* ###### Private functions implementation ###### */
+static void fsm_handle_incoming_entry()
+{
+    Serial.println("Entering state: Incoming");
+
+    // TODO:
+    // Start Ringing
+}
+
+static void fsm_handle_incoming_exit()
+{
+    Serial.println("Exiting state: Incoming");
+
+    // TODO:
+    // Stop Ringing.
+}
+
+static void fsm_handle_incoming_to_ready(bool from_local)
+{
+    Serial.println("Transition: Incoming > Ready");
+
+    /* Send MQTT notification for rejecting to server */
+    if (true == from_local)
+    {
+        mqtt_publish_reject();
+    }
+}
+static void fsm_handle_incoming_to_duringcall()
+{
+    Serial.println("Transition: Incoming > During Call");
+
+    mqtt_publish_accept();
+}
+
+static void fsm_handle_outgoing_entry()
+{
+    Serial.println("Entering state: Outgoing");
+
+    /* Send MQTT notification for outgoing call to server */
+    mqtt_publish_calling();
+
+    // TODO:
+    // Start Ringing.
+}
+
+static void fsm_handle_outgoing_exit()
+{
+    Serial.println("Exiting state: Outgoing");
+
+    // TODO:
+    // Stop ringing.
+}
+
+static void fsm_handle_outgoing_to_ready(bool from_local)
+{
+    Serial.println("Transition: Outgoing > Ready");
+
+    /* Send MQTT notification for rejecting to server */
+    if (true == from_local)
+    {
+        mqtt_publish_reject();
+    }
+}
+
+static void fsm_handle_outgoing_to_duringcall()
+{
+    Serial.println("Transition: Outgoing > During Call");
+
+    /* No MQTT notification needed here. */
+}
+
+static void fsm_handle_duringcall_entry()
+{
+    Serial.println("Entering state: During Call");
+}
+
+static void fsm_handle_duringcall_exit()
+{
+    Serial.println("Exiting state: During Call");
+}
+
+static void fsm_handle_duringcall_to_ready(bool from_local)
+{
+    Serial.println("Transition: During Call > Ready ");
+
+    /* Send MQTT notification for rejecting to server */
+    if (true == from_local)
+    {
+        mqtt_publish_reject();
+    }
+}

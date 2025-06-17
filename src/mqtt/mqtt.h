@@ -17,7 +17,6 @@ extern "C"
 #endif
 
     /* ###### Global defines and switches ###### */
-    typedef void (*mqtt_callback_t)(char *topic, byte *message, unsigned int length);
 
     /* ###### Global variables and structs ###### */
 

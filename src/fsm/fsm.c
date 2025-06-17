@@ -1,10 +1,3 @@
-/*
-NOTES (when using tasks):
-- The FSM should only trigger long tasks, not execute them directly (non-blocking)
-- The FSM shouldn't have the highest priority
-- For Arduino ecosystem: Just embed the FSM in the main loop and poll for events.
-*/
-
 /* ###### Includes ###### */
 #include "fsm.h"
 
@@ -100,11 +93,13 @@ static fsm_state_t fsm_state_ready(fsm_event_t const *const e)
     }
     case PEER_REQUEST_SIG: // Peer requests a call -> incoming call
     {
+        // NOTE: Relevant transitions are performed in entry function of incoming state.
         status = TRAN(fsm_state_incoming, FSM_STATE_INCOMING);
         break;
     }
     case HOST_REQUEST_SIG: // Host (this device) requests a call -> outgoing call
     {
+        // NOTE: Relevant transitions are performed in entry function of outgoing state.
         status = TRAN(fsm_state_outgoing, FSM_STATE_OUTGOING);
         break;
     }
@@ -146,6 +141,11 @@ static fsm_state_t fsm_state_incoming(fsm_event_t const *const e)
     }
     case HOST_ACCEPT_SIG: // Requested call from peer accepted by this device -> during call now
     {
+        if (fsm_cb && fsm_cb->on_incoming_to_duringcall)
+        {
+            fsm_cb->on_incoming_to_duringcall();
+        }
+
         status = TRAN(fsm_state_during_call, FSM_STATE_DURING_CALL);
         break;
     }
@@ -179,19 +179,32 @@ static fsm_state_t fsm_state_during_call(fsm_event_t const *const e)
     {
     case ENTRY_SIG:
     {
-        // TODO
+        if (fsm_cb && fsm_cb->on_duringcall_entry)
+        {
+            fsm_cb->on_duringcall_entry();
+        }
+
         status = HANDLED_STATE;
         break;
     }
     case EXIT_SIG:
     {
-        // TODO
+        if (fsm_cb && fsm_cb->on_duringcall_exit)
+        {
+            fsm_cb->on_duringcall_exit();
+        }
+
         status = HANDLED_STATE;
         break;
     }
     case HOST_REJECT_SIG: // This device closed the connection
     case PEER_REJECT_SIG: // Peer device closed the connection
     {
+        if (fsm_cb && fsm_cb->on_duringcall_to_ready)
+        {
+            fsm_cb->on_duringcall_to_ready(e->from_local);
+        }
+
         status = TRAN(fsm_state_ready, FSM_STATE_READY);
         break;
     }
@@ -245,6 +258,11 @@ static fsm_state_t fsm_state_outgoing(fsm_event_t const *const e)
     }
     case PEER_ACCEPT_SIG: // Call accepted by peer -> during call now
     {
+        if (fsm_cb && fsm_cb->on_outgoing_to_duringcall)
+        {
+            fsm_cb->on_outgoing_to_duringcall();
+        }
+
         status = TRAN(fsm_state_during_call, FSM_STATE_DURING_CALL);
         break;
     }

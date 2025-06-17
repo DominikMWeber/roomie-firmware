@@ -92,9 +92,14 @@ extern "C"
         void (*on_incoming_entry)(void);
         void (*on_incoming_exit)(void);
         void (*on_incoming_to_ready)(bool);
+        void (*on_incoming_to_duringcall)(void);
         void (*on_outgoing_entry)(void);
         void (*on_outgoing_exit)(void);
         void (*on_outgoing_to_ready)(bool);
+        void (*on_outgoing_to_duringcall)();
+        void (*on_duringcall_entry)();
+        void (*on_duringcall_exit)();
+        void (*on_duringcall_to_ready)(bool);
 
     } fsm_callbacks_t;
 

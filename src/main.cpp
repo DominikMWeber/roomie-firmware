@@ -4,6 +4,7 @@
 #include <string.h>
 //
 #include "fsm/fsm.h"
+#include "fsm/fsm_actions.h"
 #include "mqtt/mqtt.h"
 #include "mic_drv.h"
 #include "spk_drv.h"
@@ -33,31 +34,11 @@ const int UDP_PORT = 4210;
 IPAddress leftNodeIP(192, 168, 178, 85);
 IPAddress rightNodeIP(192, 168, 178, 87);
 
-/* MQTT */
-
 /* Buttons */
 const int BUTTON_GREEN_PIN = 19;
 const int BUTTON_RED_PIN = 18;
 volatile bool green_button_pressed = false;
 volatile bool red_button_pressed = false;
-
-/* FSM */
-static void fsm_handle_init();
-static void fsm_handle_incoming_entry();
-static void fsm_handle_incoming_exit();
-static void fsm_handle_incoming_to_ready(bool);
-static void fsm_handle_outgoing_entry();
-static void fsm_handle_outgoing_exit();
-static void fsm_handle_outgoing_to_ready(bool);
-
-fsm_callbacks_t fsm_callbacks = {
-    .on_init = fsm_handle_init,
-    .on_incoming_entry = fsm_handle_incoming_entry,
-    .on_incoming_exit = fsm_handle_incoming_exit,
-    .on_incoming_to_ready = fsm_handle_incoming_to_ready,
-    .on_outgoing_entry = fsm_handle_outgoing_entry,
-    .on_outgoing_exit = fsm_handle_outgoing_exit,
-    .on_outgoing_to_ready = fsm_handle_outgoing_to_ready};
 
 void IRAM_ATTR handleGreenButtonInterrupt()
 {
@@ -96,7 +77,8 @@ void event_adapter_poll()
 }
 
 /* Init function will be called by the FSM at startup */
-static void fsm_handle_init()
+// TODO: move this to fsm_actions module (after all other modules are ready)
+void fsm_handle_init()
 {
   Serial.begin(115200);
 
@@ -126,7 +108,7 @@ static void fsm_handle_init()
       .data_in_pin = MIC_SD,
       .sample_rate = SAMPLE_RATE};
 
-  // TODO: Check for error codes.
+  // TODO: Check for relevant error codes in firmware.
   mic_drv_open(&mic_drv_dev, &mic_drv_config);
   //
 
@@ -148,67 +130,10 @@ static void fsm_handle_init()
   Serial.println("Audio Passthrough Ready");
 }
 
-static void fsm_handle_incoming_entry()
-{
-  Serial.println("Entering state: Incoming");
-
-  // TODO:
-  // Start Ringing
-}
-
-static void fsm_handle_incoming_exit()
-{
-  Serial.println("Exiting state: Incoming");
-
-  // TODO:
-  // Stop Ringing.
-}
-
-static void fsm_handle_incoming_to_ready(bool from_local)
-{
-  Serial.println("Transition: Incoming > Ready");
-
-  /* Send MQTT notification for rejecting to server */
-  if (true == from_local)
-  {
-    mqtt_publish_reject();
-  }
-}
-
-static void fsm_handle_outgoing_entry()
-{
-  Serial.println("Entering state: Outgoing");
-
-  /* Send MQTT notification for outgoing call to server */
-  mqtt_publish_calling();
-
-  // TODO:
-  // Start Ringing.
-}
-
-static void fsm_handle_outgoing_exit()
-{
-  Serial.println("Exiting state: Outgoing");
-
-  // TODO:
-  // Stop ringing.
-}
-
-static void fsm_handle_outgoing_to_ready(bool from_local)
-{
-  Serial.println("Transition: Outgoing > Ready");
-
-  /* Send MQTT notification for rejecting to server */
-  if (true == from_local)
-  {
-    mqtt_publish_reject();
-  }
-}
-
 void setup()
 {
-  fsm_register_callbacks(&fsm_callbacks);
-  fsm_init();
+  fsm_actions_register_actions(); // Register FSM callbacks.
+  fsm_init();                     // After all callbacks have been registered, initialize FSM.
 }
 
 void loop()
