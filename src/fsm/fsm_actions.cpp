@@ -4,6 +4,7 @@
 #include <Arduino.h>
 #include "fsm.h"
 #include "mqtt/mqtt.h"
+#include "call/call.h"
 
 /* ###### Private defines ###### */
 
@@ -117,6 +118,9 @@ static void fsm_handle_outgoing_to_duringcall()
 static void fsm_handle_duringcall_entry()
 {
     Serial.println("Entering state: During Call");
+
+    /* Retreive remote ip address from MQTT module. */
+    call_set_remote_ip(mqtt_get_last_remote_ip());
 }
 
 static void fsm_handle_duringcall_exit()

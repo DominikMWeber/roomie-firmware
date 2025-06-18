@@ -25,6 +25,8 @@ static IPAddress local_ip;  // This intercom device.
 static IPAddress remote_ip; // Remote intercom device.
 static char local_ip_char[16];
 
+static String local_id; // Unique identifier string of this device using MAC address.
+
 static const char *mqtt_server = "192.168.178.81"; // IP of HA / MQTT broker, TODO: move to config file.
 static const int mqtt_port = 1883;                 // TODO: move to config file.
 
@@ -48,9 +50,11 @@ void mqtt_init()
     mqtt_client.setServer(mqtt_server, mqtt_port);
     mqtt_client.setCallback(mqtt_callback);
 
-    /* Receive local ip address which will be attached to the published mqtt messages. */
+    /* Receive local addresses which will be attached to the published mqtt messages and for registration. */
     local_ip = WiFi.localIP();
     local_ip.toString().toCharArray(local_ip_char, 16);
+
+    local_id = "esp32-intercom-" + String(WiFi.macAddress());
 }
 
 void mqtt_reconnect()
@@ -59,7 +63,7 @@ void mqtt_reconnect()
     {
         Serial.print("Attempting MQTT connection...");
 
-        if (mqtt_client.connect("ESP32Intercom", MQTT_USER, MQTT_PASSWORD))
+        if (mqtt_client.connect(local_id.c_str(), MQTT_USER, MQTT_PASSWORD))
         {
             Serial.println("MQTT connected!");
             mqtt_client.subscribe(subscribe_topic);
@@ -145,7 +149,6 @@ static void mqtt_callback(char *topic, byte *message, unsigned int length)
     {
         matched_prefix = broker_calling_prefix;
         matched_signal = PEER_REQUEST_SIG;
-        Serial.println("PEER_REQUEST_SIG");
     }
     /* Peer accepting. */
     else if (strncmp(topic, broker_accept_prefix, strlen(broker_accept_prefix)) == 0 &&
@@ -153,7 +156,6 @@ static void mqtt_callback(char *topic, byte *message, unsigned int length)
     {
         matched_prefix = broker_accept_prefix;
         matched_signal = PEER_ACCEPT_SIG;
-        Serial.println("PEER_ACCEPT_SIG");
     }
     /* Peer rejecting. */
     else if (strncmp(topic, broker_reject_prefix, strlen(broker_reject_prefix)) == 0 &&
@@ -161,7 +163,6 @@ static void mqtt_callback(char *topic, byte *message, unsigned int length)
     {
         matched_prefix = broker_reject_prefix;
         matched_signal = PEER_REJECT_SIG;
-        Serial.println("PEER_REJECT_SIG");
     }
     else
     {
@@ -170,6 +171,7 @@ static void mqtt_callback(char *topic, byte *message, unsigned int length)
     }
 
     const char *ip_part = topic + strlen(matched_prefix) + 1;
+
     if (!parsed_ip.fromString(ip_part))
     {
         Serial.println("Invalid IP in MQTT topic!");

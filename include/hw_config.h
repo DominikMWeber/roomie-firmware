@@ -1,0 +1,32 @@
+/** @file hw_config.h
+ *
+ * @brief Hardware configuration file.
+ *
+ * @par
+ * COPYRIGHT NOTICE: (c) 2025 Dominik Weber. All rights reserved.
+ */
+
+#ifndef __HW_CONFIG_H__
+#define __HW_CONFIG_H__
+
+#ifdef __cplusplus
+extern "C"
+{
+#endif
+
+#define MIC_WS 15
+#define MIC_SD 32
+#define MIC_SCK 14
+
+#define SPK_WS 22
+#define SPK_SD 25
+#define SPK_SCK 26
+
+#define BUTTON_GREEN_PIN 19
+#define BUTTON_RED_PIN 18
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif /* __HW_CONFIG_H__ */

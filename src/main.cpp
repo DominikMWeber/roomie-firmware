@@ -1,44 +1,34 @@
 #include <Arduino.h>
 #include <WiFi.h>
-#include <WiFiUdp.h>
-#include <string.h>
 //
 #include "fsm/fsm.h"
 #include "fsm/fsm_actions.h"
 #include "mqtt/mqtt.h"
-#include "mic_drv.h"
-#include "spk_drv.h"
 #include "credentials.h"
+#include "hw_config.h"
+#include "call/call.h"
 
-/* Mic and speaker drivers */
-#define MIC_WS 15
-#define MIC_SD 32
-#define MIC_SCK 14
-
-#define SPK_WS 22
-#define SPK_SD 25
-#define SPK_SCK 26
-
-#define SAMPLE_RATE 8000
-#define I2S_MIC_PORT I2S_NUM_0
-#define I2S_SPK_PORT I2S_NUM_1
-
-static mic_drv_t mic_drv_dev;
-static spk_drv_t spk_drv_dev;
-
-/* Wifi / UDP */
-WiFiUDP udp;
-const int UDP_PORT = 4210;
-
-// IPAddress remoteIP(192, 168, 178, 71); // PC
-IPAddress leftNodeIP(192, 168, 178, 85);
-IPAddress rightNodeIP(192, 168, 178, 87);
+static fsm_state_id_t fsm_state;
 
 /* Buttons */
-const int BUTTON_GREEN_PIN = 19;
-const int BUTTON_RED_PIN = 18;
 volatile bool green_button_pressed = false;
 volatile bool red_button_pressed = false;
+
+static void wifi_init()
+{
+  WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
+
+  while (WiFi.status() != WL_CONNECTED)
+    delay(500);
+
+  Serial.println("WiFi connected");
+}
+
+static void wifi_reconnect()
+{
+  // TODO:
+  delay(2000);
+}
 
 void IRAM_ATTR handleGreenButtonInterrupt()
 {
@@ -50,10 +40,12 @@ void IRAM_ATTR handleRedButtonInterrupt()
   red_button_pressed = true;
 }
 
-void event_adapter_poll()
+void poll_system_events()
 {
+  /* Poll remote events. */
   mqtt_poll_fsm_events();
 
+  /* Poll local events. */
   if (green_button_pressed)
   {
     // Serial.println("Button Green pressed!");
@@ -90,42 +82,9 @@ void fsm_handle_init()
   attachInterrupt(digitalPinToInterrupt(BUTTON_GREEN_PIN), handleGreenButtonInterrupt, FALLING);
   attachInterrupt(digitalPinToInterrupt(BUTTON_RED_PIN), handleRedButtonInterrupt, RISING);
 
-  /* ===== Wifi and UDP setup. ===== */
-  WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
-
-  while (WiFi.status() != WL_CONNECTED)
-    delay(500);
-  Serial.println("WiFi connected");
-
-  udp.begin(UDP_PORT);
-  Serial.println("UDP started.");
-
-  /* ===== Microphone setup. ===== */
-  const mic_drv_config_t mic_drv_config = {
-      .port = I2S_MIC_PORT,
-      .bck_pin = MIC_SCK,
-      .ws_pin = MIC_WS,
-      .data_in_pin = MIC_SD,
-      .sample_rate = SAMPLE_RATE};
-
-  // TODO: Check for relevant error codes in firmware.
-  mic_drv_open(&mic_drv_dev, &mic_drv_config);
-  //
-
-  /* ===== Speaker setup. ===== */
-  const spk_drv_config_t spk_drv_config = {
-      .port = I2S_SPK_PORT,
-      .channel = I2S_CHANNEL_FMT_ALL_LEFT, // TODO. I2S channel description should be encapsulated in the driver module
-      .bck_pin = SPK_SCK,
-      .ws_pin = SPK_WS,
-      .data_out_pin = SPK_SD,
-      .sample_rate = SAMPLE_RATE};
-
-  // TODO: Check for error codes.
-  spk_drv_open(&spk_drv_dev, &spk_drv_config);
-
-  /* ===== MQTT setup. ===== */
-  mqtt_init();
+  wifi_init(); // WiFi only
+  call_init(); // UDP + hardware drivers
+  mqtt_init(); // MQTT only
 
   Serial.println("Audio Passthrough Ready");
 }
@@ -138,18 +97,24 @@ void setup()
 
 void loop()
 {
-  // MQTT code
+  /* Maintain WiFi connection. */
+  if (WiFi.status() != WL_CONNECTED)
+  {
+    wifi_reconnect();
+    return;
+  }
+
+  /* Maintain MQTT link. */
   if (!mqtt_is_connected())
   {
     mqtt_reconnect();
   }
-  mqtt_dispatch();
+  mqtt_dispatch(); // Publish pending mqtt messages.
 
-  // Poll for events and dispatch statemachine.
-  event_adapter_poll();
+  /* Poll for events and dispatch FSM */
+  poll_system_events();
 
-  // Serial.println(fsm_get_state());
-  static fsm_state_id_t fsm_state;
+  /* Execute actions according to current state. */
   fsm_state = fsm_get_state();
 
   switch (fsm_state)
@@ -160,45 +125,17 @@ void loop()
   }
   case FSM_STATE_INCOMING:
   {
+    // TODO: Ring incoming tone
     break;
   }
   case FSM_STATE_DURING_CALL:
   {
-    /* Read microphone */
-    // int16_t mic_udp_buffer[256];
-    // mic_drv_read_256(&mic_drv_dev, mic_udp_buffer);
-
-    // === Send over UDP ===
-    // leftNode > rightNode
-    // udp.beginPacket(rightNodeIP, UDP_PORT);
-    // udp.write((uint8_t *)mic_udp_buffer, sizeof(mic_udp_buffer));
-    // udp.endPacket();
-
-    // rightNode > leftNode
-    // udp.beginPacket(leftNodeIP, UDP_PORT);
-    // udp.write((uint8_t *)mic_udp_buffer, sizeof(mic_udp_buffer));
-    // udp.endPacket();
-
-    // int packetSize = udp.parsePacket();
-
-    // if (udp.remoteIP() == WiFi.localIP())
-    // {
-    //   // Skip self-received packet
-    //   return;
-    // }
-
-    // if (packetSize > 0)
-    // {
-    //   int16_t recv_buffer[256];
-    //   udp.read((char *)recv_buffer, sizeof(recv_buffer));
-
-    //   /* Write to speaker */
-    //   spk_drv_write_256_to_512(&spk_drv_dev, recv_buffer);
-    // }
+    call_loop();
     break;
   }
   case FSM_STATE_OUTGOING:
   {
+    // TODO: Ring outgoing tone
     break;
   }
   }
