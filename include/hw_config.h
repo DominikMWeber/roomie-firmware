@@ -22,8 +22,12 @@ extern "C"
 #define SPK_SD 25
 #define SPK_SCK 26
 
-#define BUTTON_GREEN_PIN 19
-#define BUTTON_RED_PIN 18
+#define RGB_LED_RED_PIN 4
+#define RGB_LED_GREEN_PIN 2
+#define RGB_LED_BLUE_PIN 0
+
+#define BTN_GREEN 19
+#define BTN_RED 18
 
 #ifdef __cplusplus
 }

@@ -8,6 +8,9 @@
 #include "hw_config.h"
 #include "call/call.h"
 
+// TODO: Sketch Peripheral block diagram
+// TODO: Add ressource dependencies to driver modules
+
 static fsm_state_id_t fsm_state;
 
 /* Buttons */
@@ -76,11 +79,11 @@ void fsm_handle_init()
 
   /* ===== Button setup. ===== */
   // TODO: write button driver with debouncing
-  pinMode(BUTTON_GREEN_PIN, INPUT_PULLUP);
-  pinMode(BUTTON_RED_PIN, INPUT_PULLUP);
+  pinMode(BTN_GREEN, INPUT_PULLUP);
+  pinMode(BTN_RED, INPUT_PULLUP);
 
-  attachInterrupt(digitalPinToInterrupt(BUTTON_GREEN_PIN), handleGreenButtonInterrupt, FALLING);
-  attachInterrupt(digitalPinToInterrupt(BUTTON_RED_PIN), handleRedButtonInterrupt, RISING);
+  attachInterrupt(digitalPinToInterrupt(BTN_GREEN), handleGreenButtonInterrupt, FALLING);
+  attachInterrupt(digitalPinToInterrupt(BTN_RED), handleRedButtonInterrupt, RISING);
 
   wifi_init(); // WiFi only
   call_init(); // UDP + hardware drivers
@@ -125,7 +128,7 @@ void loop()
   }
   case FSM_STATE_INCOMING:
   {
-    // TODO: Ring incoming tone
+    call_incoming_loop();
     break;
   }
   case FSM_STATE_DURING_CALL:
@@ -135,7 +138,7 @@ void loop()
   }
   case FSM_STATE_OUTGOING:
   {
-    // TODO: Ring outgoing tone
+    call_outgoing_loop();
     break;
   }
   }

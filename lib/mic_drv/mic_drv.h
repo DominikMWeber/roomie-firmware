@@ -72,7 +72,7 @@ extern "C"
     /**
      * @brief   Closes the microphone driver.
      *
-     * @param[out]  dev Driver instance struct
+     * @param[in]  dev Driver instance struct
      *
      * @return  Error code (0 or -1)
      */

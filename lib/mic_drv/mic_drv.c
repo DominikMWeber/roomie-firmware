@@ -21,6 +21,7 @@ const int MIC_DRV_NOISE_THRESHOLD = 100; // According to a signed 16 bit value.
 /* ###### Public function implementation ###### */
 int mic_drv_open(mic_drv_t *dev, const mic_drv_config_t *config)
 {
+    // TODO: HAL driver modules should not rely on error handling modules. This should only be used on the application layer.
     CHECK_NULL(dev);
     CHECK_NULL(config);
 

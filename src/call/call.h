@@ -25,6 +25,10 @@ extern "C"
 
     void call_loop();
 
+    void call_incoming_loop();
+
+    void call_outgoing_loop();
+
     void call_set_remote_ip(IPAddress ip);
 
 #ifdef __cplusplus

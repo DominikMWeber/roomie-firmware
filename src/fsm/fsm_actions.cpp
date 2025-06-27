@@ -5,6 +5,7 @@
 #include "fsm.h"
 #include "mqtt/mqtt.h"
 #include "call/call.h"
+#include "call/call_led_control.h"
 
 /* ###### Private defines ###### */
 
@@ -49,16 +50,14 @@ static void fsm_handle_incoming_entry()
 {
     Serial.println("Entering state: Incoming");
 
-    // TODO:
-    // Start Ringing
+    call_led_control_set_incoming();
 }
 
 static void fsm_handle_incoming_exit()
 {
     Serial.println("Exiting state: Incoming");
 
-    // TODO:
-    // Stop Ringing.
+    call_led_control_set_off();
 }
 
 static void fsm_handle_incoming_to_ready(bool from_local)
@@ -85,16 +84,14 @@ static void fsm_handle_outgoing_entry()
     /* Send MQTT notification for outgoing call to server */
     mqtt_publish_calling();
 
-    // TODO:
-    // Start Ringing.
+    call_led_control_set_outgoing();
 }
 
 static void fsm_handle_outgoing_exit()
 {
     Serial.println("Exiting state: Outgoing");
 
-    // TODO:
-    // Stop ringing.
+    call_led_control_set_off();
 }
 
 static void fsm_handle_outgoing_to_ready(bool from_local)
@@ -121,11 +118,15 @@ static void fsm_handle_duringcall_entry()
 
     /* Retreive remote ip address from MQTT module. */
     call_set_remote_ip(mqtt_get_last_remote_ip());
+
+    call_led_control_set_during_call();
 }
 
 static void fsm_handle_duringcall_exit()
 {
     Serial.println("Exiting state: During Call");
+
+    call_led_control_set_off();
 }
 
 static void fsm_handle_duringcall_to_ready(bool from_local)
