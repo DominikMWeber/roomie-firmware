@@ -9,10 +9,10 @@ static void rgb_led_set_pwm(const rgb_led_drv_t *dev, uint8_t r, uint8_t g, uint
 static void rgb_led_timer_callback(void *arg);
 
 /* ###### Private variables ###### */
-static const uint32_t PWM_FREQ_HZ = 5000;                 // Enough to avoid flicker.
-static const uint8_t PWM_RES_BITS = 8;                    // How many brightness steps during one PWM cycle.
-static const uint64_t TIMER_PERIOD_US = 10000;            // Update animation every 10ms tick.
-static const uint32_t BLINK_INTERVAL_TICKS_DEFAULT = 100; // Blink interval 1s.
+static const uint32_t PWM_FREQ_HZ = 5000;      // Enough to avoid flicker.
+static const uint8_t PWM_RES_BITS = 8;         // How many brightness steps during one PWM cycle.
+static const uint64_t TIMER_PERIOD_US = 50000; // Update animation every 50ms.
+static const uint16_t PULSE_COUNT_LIMIT = 230; // Don't use maximum of 255 since it will overflow with the increment.
 
 /* ###### Public function implementation ###### */
 int rgb_led_open(rgb_led_drv_t *dev, const rgb_led_drv_config_t *cfg)
@@ -25,7 +25,7 @@ int rgb_led_open(rgb_led_drv_t *dev, const rgb_led_drv_config_t *cfg)
     dev->config = *cfg;
     dev->mutex = portMUX_INITIALIZER_UNLOCKED;
 
-    dev->channel_r = 0;
+    dev->channel_r = 0; // TODO: use different channels for every driver instance.
     dev->channel_g = 1;
     dev->channel_b = 2;
     dev->timer_id = 0;
@@ -42,11 +42,8 @@ int rgb_led_open(rgb_led_drv_t *dev, const rgb_led_drv_config_t *cfg)
     rgb_led_set_pwm(dev, 0, 0, 0);
 
     /* Animation state defaults */
-    dev->blink_on = false;
-    dev->blink_counter = 0;
-    dev->blink_interval_ticks = BLINK_INTERVAL_TICKS_DEFAULT;
     dev->pulse_brightness = 0;
-    dev->pulse_direction = 5;
+    dev->animation_enabled = false;
 
     dev->pulse_color_r = 255;
     dev->pulse_color_g = 0;
@@ -100,8 +97,7 @@ void rgb_led_loop(rgb_led_drv_t *dev)
     portENTER_CRITICAL(&dev->mutex);
 
     bool local_animation_enabled = dev->animation_enabled;
-    bool local_blink_on = dev->blink_on;
-    uint8_t local_pulse_brightness = dev->pulse_brightness;
+    uint16_t local_pulse_brightness = dev->pulse_brightness;
     uint8_t color_r = dev->pulse_color_r;
     uint8_t color_g = dev->pulse_color_g;
     uint8_t color_b = dev->pulse_color_b;
@@ -110,26 +106,19 @@ void rgb_led_loop(rgb_led_drv_t *dev)
 
     if (local_animation_enabled)
     {
-        if (local_blink_on)
-        {
-            uint8_t r = (local_pulse_brightness * color_r) / 255;
-            uint8_t g = (local_pulse_brightness * color_g) / 255;
-            uint8_t b = (local_pulse_brightness * color_b) / 255;
-            rgb_led_set_pwm(dev, r, g, b);
-        }
-        else
-        {
-            rgb_led_set_pwm(dev, 0, 0, 0);
-        }
+        uint8_t r = (local_pulse_brightness * color_r) / PULSE_COUNT_LIMIT;
+        uint8_t g = (local_pulse_brightness * color_g) / PULSE_COUNT_LIMIT;
+        uint8_t b = (local_pulse_brightness * color_b) / PULSE_COUNT_LIMIT;
+        rgb_led_set_pwm(dev, r, g, b);
     }
     else
     {
-        // Always on: full target color
+        /* Always on: full target color */
         rgb_led_set_pwm(dev, color_r, color_g, color_b);
     }
 }
 
-int rgb_led_set_blink_interval(rgb_led_drv_t *dev, uint32_t interval_ms)
+int rgb_led_set_pulse_interval(rgb_led_drv_t *dev, uint32_t interval_ms)
 {
     if (!dev)
     {
@@ -138,16 +127,19 @@ int rgb_led_set_blink_interval(rgb_led_drv_t *dev, uint32_t interval_ms)
 
     portENTER_CRITICAL(&dev->mutex);
 
-    if (interval_ms == RGB_LED_BLINK_INTERVAL_ALWAYS_ON)
+    if (interval_ms == RGB_LED_PULSE_INTERVAL_ALWAYS_ON)
     {
         dev->animation_enabled = false;
     }
     else
     {
         dev->animation_enabled = true;
-        dev->blink_interval_ticks = interval_ms / 10;
-        if (dev->blink_interval_ticks == 0)
-            dev->blink_interval_ticks = 1;
+        /* Calculate pulse increment based on the defined timing constants. */
+        float pulse_increment_f = (((float)TIMER_PERIOD_US / 1000.0) / ((float)interval_ms)) * PULSE_COUNT_LIMIT;
+        dev->pulse_increment = (uint8_t)pulse_increment_f;
+
+        Serial.println("Pulse increment:");
+        Serial.println(dev->pulse_increment);
     }
 
     portEXIT_CRITICAL(&dev->mutex);
@@ -206,17 +198,11 @@ static void rgb_led_timer_callback(void *arg)
 
     if (dev->animation_enabled)
     {
-        dev->blink_counter++;
-        if (dev->blink_counter >= dev->blink_interval_ticks)
+        dev->pulse_brightness += dev->pulse_increment;
+        if (dev->pulse_brightness <= 0 || dev->pulse_brightness >= PULSE_COUNT_LIMIT)
         {
-            dev->blink_counter = 0;
-            dev->blink_on = !dev->blink_on;
-        }
-
-        dev->pulse_brightness += dev->pulse_direction;
-        if (dev->pulse_brightness <= 0 || dev->pulse_brightness >= 255)
-        {
-            dev->pulse_direction = -dev->pulse_direction;
+            dev->pulse_increment = -dev->pulse_increment;
+            dev->pulse_brightness += dev->pulse_increment;
         }
     }
 

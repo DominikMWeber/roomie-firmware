@@ -1,7 +1,6 @@
 
 /* ###### Includes ###### */
 #include "mic_drv.h"
-#include "error_handling.h"
 //
 #include <stdlib.h>
 #include <stdint.h>
@@ -19,21 +18,22 @@ const int MIC_DRV_NOISE_THRESHOLD = 100; // According to a signed 16 bit value.
 /* ###### Private functions ###### */
 
 /* ###### Public function implementation ###### */
-int mic_drv_open(mic_drv_t *dev, const mic_drv_config_t *config)
+int mic_drv_open(mic_drv_t *dev, const mic_drv_config_t *cfg)
 {
-    // TODO: HAL driver modules should not rely on error handling modules. This should only be used on the application layer.
-    CHECK_NULL(dev);
-    CHECK_NULL(config);
+    if (!dev || !cfg)
+    {
+        return MIC_DRV_ERROR;
+    }
 
     /* Copy fields from config to driver handle. */
-    dev->port = config->port;
+    dev->port = cfg->port;
 
     /* Configure microhpone and I2S settings. */
     i2s_mode_t i2s_mode = (I2S_MODE_MASTER | I2S_MODE_RX);
 
     const i2s_config_t mic_config = {
         .mode = i2s_mode,
-        .sample_rate = config->sample_rate,
+        .sample_rate = cfg->sample_rate,
         .bits_per_sample = I2S_BITS_PER_SAMPLE_32BIT,
         .channel_format = I2S_CHANNEL_FMT_ONLY_RIGHT, // NOTE: RIGHT is actually LEFT (it's a bug!).
         .communication_format = I2S_COMM_FORMAT_STAND_I2S,
@@ -45,19 +45,25 @@ int mic_drv_open(mic_drv_t *dev, const mic_drv_config_t *config)
         .fixed_mclk = 0};
 
     const i2s_pin_config_t mic_pins = {
-        .bck_io_num = config->bck_pin,
-        .ws_io_num = config->ws_pin,
+        .bck_io_num = cfg->bck_pin,
+        .ws_io_num = cfg->ws_pin,
         .data_out_num = I2S_PIN_NO_CHANGE,
-        .data_in_num = config->data_in_pin};
+        .data_in_num = cfg->data_in_pin};
 
-    esp_err_t err = i2s_driver_install(config->port, &mic_config, 0, NULL);
-    CHECK_ERROR(err, MIC_DRV_ERROR);
+    if (i2s_driver_install(cfg->port, &mic_config, 0, NULL) != 0)
+    {
+        return MIC_DRV_ERROR;
+    }
 
-    err = i2s_set_pin(config->port, &mic_pins);
-    CHECK_ERROR(err, MIC_DRV_ERROR);
+    if (i2s_set_pin(cfg->port, &mic_pins) != 0)
+    {
+        return MIC_DRV_ERROR;
+    }
 
-    err = i2s_zero_dma_buffer(config->port);
-    CHECK_ERROR(err, MIC_DRV_ERROR);
+    if (i2s_zero_dma_buffer(cfg->port) != 0)
+    {
+        return MIC_DRV_ERROR;
+    }
 
     return MIC_DRV_OK;
 }
@@ -105,13 +111,20 @@ void mic_drv_read_256(const mic_drv_t *dev, int16_t *mic_buffer)
 
 int mic_drv_close(const mic_drv_t *dev)
 {
-    CHECK_NULL(dev);
+    if (!dev)
+    {
+        return MIC_DRV_ERROR;
+    }
 
-    esp_err_t err = i2s_zero_dma_buffer(dev->port);
-    CHECK_ERROR(err, MIC_DRV_ERROR);
+    if (i2s_zero_dma_buffer(dev->port) != 0)
+    {
+        return MIC_DRV_ERROR;
+    }
 
-    err = i2s_driver_uninstall(dev->port);
-    CHECK_ERROR(err, MIC_DRV_ERROR);
+    if (i2s_driver_uninstall(dev->port) != 0)
+    {
+        return MIC_DRV_ERROR;
+    }
 
     return MIC_DRV_OK;
 }

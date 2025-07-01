@@ -1,7 +1,6 @@
 
 /* ###### Includes ###### */
 #include "spk_drv.h"
-#include "error_handling.h"
 //
 #include <stdlib.h>
 #include <stdint.h>
@@ -19,22 +18,24 @@
 /* ###### Private functions ###### */
 
 /* ###### Public function implementation ###### */
-int spk_drv_open(spk_drv_t *dev, const spk_drv_config_t *config)
+int spk_drv_open(spk_drv_t *dev, const spk_drv_config_t *cfg)
 {
-    CHECK_NULL(dev);
-    CHECK_NULL(config);
+    if (!dev || !cfg)
+    {
+        return SPK_DRV_ERROR;
+    }
 
     /* Copy fields from config to driver handle. */
-    dev->port = config->port;
+    dev->port = cfg->port;
 
     /* Configure speaker and I2S settings. */
     i2s_mode_t i2s_mode = (I2S_MODE_MASTER | I2S_MODE_TX);
 
     const i2s_config_t spk_config = {
         .mode = i2s_mode,
-        .sample_rate = config->sample_rate,
+        .sample_rate = cfg->sample_rate,
         .bits_per_sample = I2S_BITS_PER_SAMPLE_16BIT,
-        .channel_format = config->channel,
+        .channel_format = cfg->channel,
         .communication_format = I2S_COMM_FORMAT_STAND_I2S,
         .intr_alloc_flags = ESP_INTR_FLAG_LEVEL1,
         .dma_buf_count = 8,
@@ -44,19 +45,25 @@ int spk_drv_open(spk_drv_t *dev, const spk_drv_config_t *config)
         .fixed_mclk = 0};
 
     const i2s_pin_config_t spk_pins = {
-        .bck_io_num = config->bck_pin,
-        .ws_io_num = config->ws_pin,
-        .data_out_num = config->data_out_pin,
+        .bck_io_num = cfg->bck_pin,
+        .ws_io_num = cfg->ws_pin,
+        .data_out_num = cfg->data_out_pin,
         .data_in_num = I2S_PIN_NO_CHANGE};
 
-    esp_err_t err = i2s_driver_install(config->port, &spk_config, 0, NULL);
-    CHECK_ERROR(err, SPK_DRV_ERROR);
+    if (i2s_driver_install(cfg->port, &spk_config, 0, NULL) != 0)
+    {
+        return SPK_DRV_ERROR;
+    }
 
-    err = i2s_set_pin(config->port, &spk_pins);
-    CHECK_ERROR(err, SPK_DRV_ERROR);
+    if (i2s_set_pin(cfg->port, &spk_pins) != 0)
+    {
+        return SPK_DRV_ERROR;
+    }
 
-    err = i2s_zero_dma_buffer(config->port);
-    CHECK_ERROR(err, SPK_DRV_ERROR);
+    if (i2s_zero_dma_buffer(cfg->port) != 0)
+    {
+        return SPK_DRV_ERROR;
+    }
 
     return SPK_DRV_OK;
 }
@@ -84,13 +91,20 @@ void spk_drv_write_256(const spk_drv_t *dev, const int16_t *spk_buffer)
 
 int spk_drv_close(spk_drv_t *dev)
 {
-    CHECK_NULL(dev);
+   if (!dev)
+    {
+        return SPK_DRV_ERROR;
+    }
 
-    esp_err_t err = i2s_zero_dma_buffer(dev->port);
-    CHECK_ERROR(err, SPK_DRV_ERROR);
+    if (i2s_zero_dma_buffer(dev->port) != 0)
+    {
+        return SPK_DRV_ERROR;
+    }
 
-    err = i2s_driver_uninstall(dev->port);
-    CHECK_ERROR(err, SPK_DRV_ERROR);
+    if (i2s_driver_uninstall(dev->port) != 0)
+    {
+        return SPK_DRV_ERROR;
+    }
 
     return SPK_DRV_OK;
 }

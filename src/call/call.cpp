@@ -126,13 +126,13 @@ void call_set_remote_ip(IPAddress ip)
 
 void call_led_control_set_incoming()
 {
-    rgb_led_set_blink_interval(&rgb_led_dev, RGB_LED_BLINK_INTERVAL_FAST);
-    rgb_led_set_color(&rgb_led_dev, RGB_LED_COLOR_BLUE);
+    rgb_led_set_pulse_interval(&rgb_led_dev, RGB_LED_PULSE_INTERVAL_FAST);
+    rgb_led_set_color(&rgb_led_dev, RGB_LED_COLOR_PURPLE);
 }
 
 void call_led_control_set_outgoing()
 {
-    rgb_led_set_blink_interval(&rgb_led_dev, RGB_LED_BLINK_INTERVAL_SLOW);
+    rgb_led_set_pulse_interval(&rgb_led_dev, RGB_LED_PULSE_INTERVAL_SLOW);
     rgb_led_set_color(&rgb_led_dev, RGB_LED_COLOR_GREEN);
 }
 
@@ -143,7 +143,7 @@ void call_led_control_set_off()
 
 void call_led_control_set_during_call()
 {
-    rgb_led_set_blink_interval(&rgb_led_dev, RGB_LED_BLINK_INTERVAL_ALWAYS_ON);
+    rgb_led_set_pulse_interval(&rgb_led_dev, RGB_LED_PULSE_INTERVAL_ALWAYS_ON);
     rgb_led_set_color(&rgb_led_dev, RGB_LED_COLOR_GREEN);
 }
 

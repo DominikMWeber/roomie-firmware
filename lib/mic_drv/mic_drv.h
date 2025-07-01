@@ -53,11 +53,11 @@ extern "C"
      *          Copies relevant configuration fields to the driver instance struct.
      *
      * @param[out]  dev     Driver instance struct
-     * @param[in]   config  Configuration struct
+     * @param[in]   cfg  Configuration struct
      *
      * @return  Error code (0 or -1)
      */
-    int mic_drv_open(mic_drv_t *dev, const mic_drv_config_t *config);
+    int mic_drv_open(mic_drv_t *dev, const mic_drv_config_t *cfg);
 
     /**
      * @brief   Reads 256 samples (NOTE: not bytes!) from the I2S interface to the provided buffer.

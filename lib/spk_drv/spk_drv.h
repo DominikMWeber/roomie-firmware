@@ -54,11 +54,11 @@ extern "C"
      *          Copies relevant configuration fields to the driver instance struct.
      *
      * @param[out]  dev     Driver instance struct
-     * @param[in]   config  Configuration struct
+     * @param[in]   cfg  Configuration struct
      *
      * @return  Error code (0 or -1)
      */
-    int spk_drv_open(spk_drv_t *dev, const spk_drv_config_t *config);
+    int spk_drv_open(spk_drv_t *dev, const spk_drv_config_t *cfg);
 
     /**
      * @brief   Writes 512 samples (NOTE: not bytes!) from the the provided buffer to the I2S interface.

@@ -23,15 +23,16 @@ extern "C"
 #define RGB_LED_DRV_OK 0     ///< Simple HAL level error: OK!
 #define RGB_LED_DRV_ERROR -1 ///< Simple HAL level error: ERROR!
 
-#define RGB_LED_BLINK_INTERVAL_ALWAYS_ON 0
-#define RGB_LED_BLINK_INTERVAL_FAST 250
-#define RGB_LED_BLINK_INTERVAL_MEDIUM 500
-#define RGB_LED_BLINK_INTERVAL_SLOW 1000
+#define RGB_LED_PULSE_INTERVAL_ALWAYS_ON 0
+#define RGB_LED_PULSE_INTERVAL_FAST 400
+#define RGB_LED_PULSE_INTERVAL_MEDIUM 700
+#define RGB_LED_PULSE_INTERVAL_SLOW 1000
 
 #define RGB_LED_COLOR_OFF 0, 0, 0
 #define RGB_LED_COLOR_RED 255, 0, 0
 #define RGB_LED_COLOR_GREEN 0, 255, 0
 #define RGB_LED_COLOR_BLUE 0, 0, 255
+#define RGB_LED_COLOR_PURPLE 160, 0, 128
 #define RGB_LED_COLOR_WHITE 255, 255, 255
 
     /* ###### Global variables and structs ###### */
@@ -63,12 +64,8 @@ extern "C"
         /* Animation state */
         bool animation_enabled;
 
-        volatile bool blink_on;
-        volatile uint32_t blink_counter;
-        uint32_t blink_interval_ticks;
-
-        volatile uint8_t pulse_brightness;
-        volatile int8_t pulse_direction;
+        volatile int16_t pulse_brightness;
+        volatile uint16_t pulse_increment;
 
         /* Pulse color */
         volatile uint8_t pulse_color_r;
@@ -117,7 +114,7 @@ extern "C"
      *
      * @return  Error code (0 or -1)
      */
-    int rgb_led_set_blink_interval(rgb_led_drv_t *dev, uint32_t interval_ms);
+    int rgb_led_set_pulse_interval(rgb_led_drv_t *dev, uint32_t interval_ms);
 
     /**
      * @brief   Sets the led color as RGB values.
