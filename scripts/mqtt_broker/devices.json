@@ -1,0 +1,12 @@
+[
+  {
+    "name": "intercom_1",
+    "ip": "192.168.178.85",
+    "location": "gallery"
+  },
+  {
+    "name": "intercom_2",
+    "ip": "192.168.178.87",
+    "location": "bedroom"
+  }
+]
