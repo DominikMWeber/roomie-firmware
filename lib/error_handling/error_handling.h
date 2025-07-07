@@ -1,6 +1,6 @@
 /** @file error_handling.h
  *
- * @brief TODO
+ * @brief Application error handling for the Intercom firmware.
  *
  * @par
  * COPYRIGHT NOTICE: (c) 2025 Dominik Weber. All rights reserved.

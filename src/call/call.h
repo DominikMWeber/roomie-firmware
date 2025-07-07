@@ -1,6 +1,6 @@
 /** @file call.h
  *
- * @brief This module establishes a call.
+ * @brief This module establishes and maintains a call.
  *
  * @par
  * COPYRIGHT NOTICE: (c) 2025 Dominik Weber. All rights reserved.
@@ -21,14 +21,42 @@ extern "C"
     /* ###### Global variables and structs ###### */
 
     /* ###### Header functions ###### */
+
+    /**
+     * @brief   Initializes the module for establishing a call.
+     *
+     * @return  void
+     */
     void call_init();
 
+    /**
+     * @brief   Call this function periodically in the main loop to stream audio data over UDP.
+     *
+     * @return  void
+     */
     void call_loop();
 
+    /**
+     * @brief   Call this function periodically in the main loop to indicate an incoming call.
+     *
+     * @return  void
+     */
     void call_incoming_loop();
 
+    /**
+     * @brief   Call this function periodically in the main loop to indicate an outgoing call.
+     *
+     * @return  void
+     */
     void call_outgoing_loop();
 
+    /**
+     * @brief   Sets and stores the remote IP address within this module.
+     *
+     * @param[in]   ip  Remote IP address
+     *
+     * @return  void
+     */
     void call_set_remote_ip(IPAddress ip);
 
 #ifdef __cplusplus

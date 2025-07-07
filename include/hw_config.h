@@ -14,6 +14,7 @@ extern "C"
 {
 #endif
 
+// TODO: Refactor with ..._PIN
 #define MIC_WS 15
 #define MIC_SD 32
 #define MIC_SCK 14

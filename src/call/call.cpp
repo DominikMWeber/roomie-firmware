@@ -71,6 +71,7 @@ void call_init()
 
 void call_loop()
 {
+    // TODO: Check all if's for proper conditions
     if (remote_ip)
     {
         /* Read microphone and write to UDP port. */

@@ -112,7 +112,7 @@ void loop()
   {
     mqtt_reconnect();
   }
-  mqtt_dispatch(); // Publish pending mqtt messages.
+  mqtt_dispatch(); // Publish pending MQTT messages to broker.
 
   /* Poll for events and dispatch FSM */
   poll_system_events();

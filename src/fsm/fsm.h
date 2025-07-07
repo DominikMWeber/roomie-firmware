@@ -106,6 +106,8 @@ extern "C"
     /* ###### Header functions ###### */
     /**
      * @brief   Initialize the FSM and call initial state function.
+     *
+     * @return  void
      */
     void fsm_init();
 
@@ -113,16 +115,22 @@ extern "C"
      * @brief   Dispatch FSM events. Call this function for every incoming event.
      *
      * @param[in]   e   Event to dispatch.
+     *
+     * @return  void
      */
     void fsm_dispatch(fsm_event_t const *const e);
 
     /**
      * @brief Register callback functions for FSM actions. Call this once during system initialization.
+     *
+     * @return  void
      */
     void fsm_register_callbacks(const fsm_callbacks_t *cb);
 
     /**
      * @brief Returns the current state as defined in struct fsm_state_id_t.
+     *
+     * @return  Current state
      */
     fsm_state_id_t fsm_get_state();
 

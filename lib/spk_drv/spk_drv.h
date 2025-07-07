@@ -62,7 +62,7 @@ extern "C"
 
     /**
      * @brief   Writes 512 samples (NOTE: not bytes!) from the the provided buffer to the I2S interface.
-     *          NOTE: This function extends an 256 elements mono buffer to an 512 elements stereo buffer with 2x mono channel.
+     *          NOTE: This function extends an 256 elements mono buffer to an 512 elements stereo buffer with 2x mono channels.
      *          NOTE: Be sure to use the correct channel configuration (left, right or stereo).
      *
      * @param[in]   dev         Driver instance struct

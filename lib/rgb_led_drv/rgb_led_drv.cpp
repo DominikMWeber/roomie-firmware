@@ -25,7 +25,7 @@ int rgb_led_open(rgb_led_drv_t *dev, const rgb_led_drv_config_t *cfg)
     dev->config = *cfg;
     dev->mutex = portMUX_INITIALIZER_UNLOCKED;
 
-    dev->channel_r = 0; // TODO: use different channels for every driver instance.
+    dev->channel_r = 0; // TODO: use different channels for every driver instance (right?)
     dev->channel_g = 1;
     dev->channel_b = 2;
     dev->timer_id = 0;
@@ -94,6 +94,11 @@ void rgb_led_loop(rgb_led_drv_t *dev)
         return;
     }
 
+    /*
+    NOTE:
+    The device struct is also accessed by the timer interrupt routine, which updates the LED state variables.
+    To avoid race conditions, this section is blocked by a mutex (= interrupts blocked, atomic access).
+    */
     portENTER_CRITICAL(&dev->mutex);
 
     bool local_animation_enabled = dev->animation_enabled;
@@ -106,6 +111,11 @@ void rgb_led_loop(rgb_led_drv_t *dev)
 
     if (local_animation_enabled)
     {
+        /*
+        NOTE:
+        Be aware that local_pulse_brightness and PULSE_COUNT_LIMIT may contain values outside the range of uint8_t.
+        Since both values are used to scale the color between 0 and 1 the result will still fit into a uint8_t.
+        */
         uint8_t r = (local_pulse_brightness * color_r) / PULSE_COUNT_LIMIT;
         uint8_t g = (local_pulse_brightness * color_g) / PULSE_COUNT_LIMIT;
         uint8_t b = (local_pulse_brightness * color_b) / PULSE_COUNT_LIMIT;
@@ -125,6 +135,7 @@ int rgb_led_set_pulse_interval(rgb_led_drv_t *dev, uint32_t interval_ms)
         return RGB_LED_DRV_ERROR;
     }
 
+    /* Aquire spinlock to avoid race conditions. See comment above. */
     portENTER_CRITICAL(&dev->mutex);
 
     if (interval_ms == RGB_LED_PULSE_INTERVAL_ALWAYS_ON)
@@ -134,7 +145,10 @@ int rgb_led_set_pulse_interval(rgb_led_drv_t *dev, uint32_t interval_ms)
     else
     {
         dev->animation_enabled = true;
+
         /* Calculate pulse increment based on the defined timing constants. */
+        // TODO: Check neccessary casts and use 1000.0f instead of 1000.0 (double):
+        // float pulse_increment_f = ((TIMER_PERIOD_US / 1000.0f) / interval_ms) * PULSE_COUNT_LIMIT;
         float pulse_increment_f = (((float)TIMER_PERIOD_US / 1000.0) / ((float)interval_ms)) * PULSE_COUNT_LIMIT;
         dev->pulse_increment = (uint8_t)pulse_increment_f;
 
@@ -154,6 +168,7 @@ int rgb_led_set_color(rgb_led_drv_t *dev, uint8_t r, uint8_t g, uint8_t b)
         return RGB_LED_DRV_ERROR;
     }
 
+    /* Aquire spinlock to avoid race conditions. See comment above. */
     portENTER_CRITICAL(&dev->mutex);
     dev->pulse_color_r = r;
     dev->pulse_color_g = g;
@@ -170,6 +185,7 @@ int rgb_led_force_off(rgb_led_drv_t *dev)
         return RGB_LED_DRV_ERROR;
     }
 
+    /* Aquire spinlock to avoid race conditions. See comment above. */
     portENTER_CRITICAL(&dev->mutex);
     dev->animation_enabled = false;
     dev->pulse_color_r = 0;
@@ -194,6 +210,7 @@ static void rgb_led_timer_callback(void *arg)
 {
     rgb_led_drv_t *dev = (rgb_led_drv_t *)arg;
 
+    /* Aquire spinlock to avoid race conditions. See comment above. */
     portENTER_CRITICAL(&dev->mutex);
 
     if (dev->animation_enabled)

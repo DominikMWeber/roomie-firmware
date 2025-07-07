@@ -1,6 +1,6 @@
 /** @file btn_drv.h
  *
- * @brief HAL driver for a simple button with GPIO interface.
+ * @brief HAL driver for a simple button with GPIO interface and debouncing logic.
  *
  * @par
  * COPYRIGHT NOTICE: (c) 2025 Dominik Weber. All rights reserved.
