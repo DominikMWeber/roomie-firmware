@@ -1,3 +1,5 @@
+// TODO: Use FreeRTOS tick interrupt for debouncing when porting to ESP32 IDF
+
 /* ###### Includes ###### */
 #include "btn_drv.h"
 
