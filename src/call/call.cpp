@@ -8,6 +8,7 @@
 #include "mic_drv.h"
 #include "spk_drv.h"
 #include "rgb_led_drv.h"
+#include "sd_drv.h"
 #include "call_led_control.h"
 
 /* ###### Private defines ###### */
@@ -16,6 +17,7 @@
 #define I2S_SPK_PORT I2S_NUM_1
 
 /* ###### Private functions ###### */
+static void sd_to_speaker(bool incoming);
 
 /* ###### Private variables ###### */
 
@@ -24,10 +26,12 @@ static WiFiUDP udp;
 static const int UDP_PORT = 4210;
 static IPAddress remote_ip; // Remote intercom device.
 
-// Hardware drivers.
-static mic_drv_t mic_drv_dev;     // Microphone.
-static spk_drv_t spk_drv_dev;     // Speaker.
-static rgb_led_drv_t rgb_led_dev; // RGB led.
+/* Hardware driver instances. */
+static mic_drv_t mic_drv_dev;
+static spk_drv_t spk_drv_dev;
+static rgb_led_drv_t rgb_led_dev;
+static sd_drv_t sd_drv_in_dev;  // Audio file on SD card for incoming call
+static sd_drv_t sd_drv_out_dev; // Audio file on SD card for outgoing call
 
 /* ###### Public function implementation ###### */
 void call_init()
@@ -67,6 +71,35 @@ void call_init()
 
     // TODO: Check for relevant error codes in firmware.
     rgb_led_open(&rgb_led_dev, &rgb_led_config);
+
+    /* SD card SPI setup. */
+    const sd_drv_config_t sd_cfg = {
+        .cs_pin = SD_SPI_CS_PIN};
+
+    // TODO: Check for error codes with error handling macros
+    if (sd_drv_open(&sd_drv_in_dev, &sd_cfg) != SD_DRV_OK)
+    {
+        Serial.println("SD init failed");
+        return;
+    }
+
+    if (sd_drv_open_file(&sd_drv_in_dev, "/in.raw") != SD_DRV_OK)
+    {
+        Serial.println("File open failed");
+        return;
+    }
+
+    if (sd_drv_open(&sd_drv_out_dev, &sd_cfg) != SD_DRV_OK)
+    {
+        Serial.println("SD init failed");
+        return;
+    }
+
+    if (sd_drv_open_file(&sd_drv_out_dev, "/out.raw") != SD_DRV_OK)
+    {
+        Serial.println("File open failed");
+        return;
+    }
 }
 
 void call_loop()
@@ -107,14 +140,21 @@ void call_incoming_loop()
 {
     rgb_led_loop(&rgb_led_dev);
 
-    // TODO: Implement ringing
+    /* Read audio file in chunks and play */
+    sd_to_speaker(true);
+
+    // TODO: reset file pointer when leave this state
 }
 
 void call_outgoing_loop()
 {
+    /* Update RGB LED. */
     rgb_led_loop(&rgb_led_dev);
 
-    // TODO: Implement ringing
+    /* Read audio file in chunks and play */
+    sd_to_speaker(false);
+
+    // TODO: reset file pointer when leave this state
 }
 
 void call_set_remote_ip(IPAddress ip)
@@ -149,3 +189,29 @@ void call_led_control_set_during_call()
 }
 
 /* ###### Private functions implementation ###### */
+static void sd_to_speaker(bool incoming)
+{
+    /* Read audio file in chunks and play */
+    uint8_t read_sd_buffer[512];
+    int16_t pcm_buffer[256];
+
+    int bytes_read = 0;
+
+    if (incoming == true)
+    {
+        bytes_read = sd_drv_read(&sd_drv_in_dev, read_sd_buffer, sizeof(read_sd_buffer));
+    }
+    else
+    {
+        bytes_read = sd_drv_read(&sd_drv_out_dev, read_sd_buffer, sizeof(read_sd_buffer));
+    }
+
+    if (bytes_read <= 0)
+    {
+        // TODO: Restart audio playback.
+    }
+
+    /* Play over I2S */
+    memcpy(pcm_buffer, read_sd_buffer, sizeof(pcm_buffer));
+    spk_drv_write_256_to_512(&spk_drv_dev, pcm_buffer);
+}
