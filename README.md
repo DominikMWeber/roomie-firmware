@@ -23,3 +23,5 @@
 - `src/mqtt/mqtt.cpp:31` move to config file.
 - `src/fsm/fsm.h:88` implement all transition functions.
 - `src/fsm/fsm_actions.cpp:13` move to this module
+- `include/hw_config.h:17` Refactor defines with ..._PIN
+- `include/hw_config.h:33` Be aware that the current Arduino code uses the standard VSPI pins for the SD card (see comments below).

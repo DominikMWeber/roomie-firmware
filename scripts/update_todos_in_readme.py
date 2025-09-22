@@ -5,7 +5,7 @@ import re
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 # Folders to search
-folders = ["lib", "src"]
+folders = ["lib", "src", "include"]
 
 # Regex to match TODO comments
 todo_pattern = re.compile(r"//\s*TODO[: ](.*)")
