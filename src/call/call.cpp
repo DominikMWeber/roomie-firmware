@@ -143,7 +143,7 @@ void call_incoming_loop()
     /* Read audio file in chunks and play */
     sd_to_speaker(true);
 
-    // TODO: reset file pointer when leave this state
+    // TODO: reset file pointer when leaving this state
 }
 
 void call_outgoing_loop()

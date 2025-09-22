@@ -19,7 +19,11 @@ extern "C"
     /* ###### Global variables and structs ###### */
 
     /* ###### Header functions ###### */
-    // TODO: Write documentation
+    /**
+     * @brief Register callback functions to the FSM.
+     *
+     * @return  void
+     */
     void fsm_actions_register_actions();
 
 #ifdef __cplusplus

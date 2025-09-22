@@ -46,15 +46,15 @@ static const char *timeout_topic = "intercom/broker/timeout";
 /* ###### Public function implementation ###### */
 void mqtt_init()
 {
-    /* Setup mqtt communication. */
+    /* Setup MQTT communication. */
     mqtt_client.setServer(mqtt_server, mqtt_port);
     mqtt_client.setCallback(mqtt_callback);
 
-    /* Receive local addresses which will be attached to the published mqtt messages and for registration. */
+    /* Receive local addresses which will be attached to the published MQTT messages and for registration. */
     local_ip = WiFi.localIP();
     local_ip.toString().toCharArray(local_ip_char, 16);
 
-    local_id = "esp32-intercom-" + String(WiFi.macAddress());
+    local_id = "esp32-intercom-" + String(WiFi.macAddress()); // Attach MAC address for unique identification when connecting to the MQTT server.
 }
 
 void mqtt_reconnect()

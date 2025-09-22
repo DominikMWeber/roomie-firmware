@@ -72,13 +72,13 @@ void poll_system_events()
 }
 
 /* Init function will be called by the FSM at startup */
-// TODO: move this to fsm_actions module (after all other modules are ready)
+// TODO: move this to fsm_actions module (after all other modules are done)
 void fsm_handle_init()
 {
   Serial.begin(115200);
 
   /* ===== Button setup. ===== */
-  // TODO: write button driver with debouncing
+  // TODO: write button driver with debouncing logic
   pinMode(BTN_GREEN, INPUT_PULLUP);
   pinMode(BTN_RED, INPUT_PULLUP);
 

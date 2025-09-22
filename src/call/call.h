@@ -21,7 +21,6 @@ extern "C"
     /* ###### Global variables and structs ###### */
 
     /* ###### Header functions ###### */
-
     /**
      * @brief   Initializes the module for establishing a call.
      *

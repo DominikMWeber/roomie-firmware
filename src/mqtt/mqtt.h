@@ -21,23 +21,69 @@ extern "C"
     /* ###### Global variables and structs ###### */
 
     /* ###### Header functions ###### */
-    // TODO: write documentation
+    /**
+     * @brief   Initialize MQTT communication on this device and register static MQTT callback function.
+     *
+     * @return  void
+     */
     void mqtt_init();
 
+    /**
+     * @brief   Re-establish MQTT connection to server. Can be used for initial connection also.
+     *
+     *          NOTE: This function blocks and waits until a connection is established.
+     *
+     * @return  void
+     */
     void mqtt_reconnect();
 
+    /**
+     * @brief   Publish MQTT message for 'calling'.
+     *
+     * @return  void
+     */
     void mqtt_publish_calling();
 
+    /**
+     * @brief   Publish MQTT message for 'reject'.
+     *
+     * @return  void
+     */
     void mqtt_publish_reject();
 
+    /**
+     * @brief   Publish MQTT message for 'accept'.
+     *
+     * @return  void
+     */
     void mqtt_publish_accept();
 
+    /**
+     * @brief   Dispatch MQTT messages. Must be called after a message is published.
+     *
+     * @return  void
+     */
     void mqtt_dispatch();
 
+    /**
+     * @brief   Returns whether this device is connected to a MQTT server or not.
+     *
+     * @return  bool
+     */
     bool mqtt_is_connected();
 
+    /**
+     * @brief   Poll pending incoming MQTT events. If events are pending, this function dispatches the FSM to process the events.
+     *
+     * @return  void
+     */
     void mqtt_poll_fsm_events();
 
+    /**
+     * @brief   Retreive last known IP address of the remote device.
+     *
+     * @return  IP address of remote device
+     */
     IPAddress mqtt_get_last_remote_ip();
 
 #ifdef __cplusplus
