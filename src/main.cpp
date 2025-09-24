@@ -29,7 +29,7 @@ static void wifi_init()
 
 static void wifi_reconnect()
 {
-  // TODO:
+  // TODO: Implement wifi reconnect
   delay(2000);
 }
 
@@ -54,7 +54,7 @@ void poll_system_events()
     // Serial.println("Button Green pressed!");
     green_button_pressed = false;
 
-    /* Trigger both possible events since the FSM ignores irrelevant events. */
+    /* Trigger both possible events (accept and request) since the FSM ignores irrelevant events. */
     fsm_event_t fsm_event_accept = {.sig = HOST_ACCEPT_SIG, .from_local = true};
     fsm_event_t fsm_event_request = {.sig = HOST_REQUEST_SIG, .from_local = true};
 
@@ -72,7 +72,7 @@ void poll_system_events()
 }
 
 /* Init function will be called by the FSM at startup */
-// TODO: move this to fsm_actions module (after all other modules are done)
+// TODO: Move this code to fsm_actions module (after all other modules are complete)
 void fsm_handle_init()
 {
   Serial.begin(115200);
@@ -104,7 +104,7 @@ void loop()
   if (WiFi.status() != WL_CONNECTED)
   {
     wifi_reconnect();
-    return;
+    return; // TODO: is returning neccessary here? ...after wifi_reconnect() the connection should be established, right?
   }
 
   /* Maintain MQTT link. */

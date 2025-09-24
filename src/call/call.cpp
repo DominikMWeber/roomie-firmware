@@ -140,7 +140,7 @@ void call_incoming_loop()
 {
     rgb_led_loop(&rgb_led_dev);
 
-    /* Read audio file in chunks and play */
+    /* Read raw audio file in chunks from SD card and play audio for incoming call */
     sd_to_speaker(true);
 
     // TODO: reset file pointer when leaving this state
@@ -151,10 +151,10 @@ void call_outgoing_loop()
     /* Update RGB LED. */
     rgb_led_loop(&rgb_led_dev);
 
-    /* Read audio file in chunks and play */
+    /* Read raw audio file in chunks from SD card and play audio for outgoing call */
     sd_to_speaker(false);
 
-    // TODO: reset file pointer when leave this state
+    // TODO: reset file pointer when leaving this state, so that the audio plays from the beginning again next time
 }
 
 void call_set_remote_ip(IPAddress ip)

@@ -13,6 +13,8 @@
 #define SPK_DRV_SAMPLE_LEN_256 256
 #define SPK_DRV_SAMPLE_LEN_512 512
 
+// TODO: Implement gain adjustment of speaker (connect to HW potentiometer if possible)
+
 /* ###### Private variables ###### */
 
 /* ###### Private functions ###### */
@@ -91,7 +93,7 @@ void spk_drv_write_256(const spk_drv_t *dev, const int16_t *spk_buffer)
 
 int spk_drv_close(spk_drv_t *dev)
 {
-   if (!dev)
+    if (!dev)
     {
         return SPK_DRV_ERROR;
     }
