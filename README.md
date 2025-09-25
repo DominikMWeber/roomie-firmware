@@ -10,10 +10,10 @@
 - `lib/spk_drv/spk_drv.c:16` Implement gain adjustment of speaker (connect to HW potentiometer if possible)
 - `src/main.cpp:11` Sketch Peripheral block diagram
 - `src/main.cpp:12` Add ressource dependencies to driver modules
-- `src/main.cpp:32` Implement wifi reconnect
-- `src/main.cpp:75` Move this code to fsm_actions module (after all other modules are complete)
-- `src/main.cpp:81` write button driver with debouncing logic
-- `src/main.cpp:107` is returning neccessary here? ...after wifi_reconnect() the connection should be established, right?
+- `src/main.cpp:34` Implement wifi reconnect
+- `src/main.cpp:77` Move this code to fsm_actions module (after all other modules are complete)
+- `src/main.cpp:83` write button driver with debouncing logic
+- `src/main.cpp:109` is returning neccessary here? ...after wifi_reconnect() the connection should be established, right?
 - `src/call/call.cpp:51` Check for relevant error codes in firmware.
 - `src/call/call.cpp:63` Check for relevant error codes in firmware.
 - `src/call/call.cpp:72` Check for relevant error codes in firmware.

@@ -2,7 +2,7 @@ from abc import ABC, abstractmethod
 import re
 import json
 
-data = [
+messages = [
     "intercom/dev/calling/192.168.178.87",
     "intercom/dev/accept/192.168.178.85",
     "intercom/dev/reject/192.168.178.87",
@@ -10,9 +10,13 @@ data = [
     "intercom/dev/reject/192.168.178.85",
     "intercom/dev/calling/192.168.178.85",
     "intercom/dev/accept/192.168.178.87",
+    "intercom/dev/accept/192.168.178.87",
+    "intercom/dev/accept/192.168.178.85",
     "intercom/dev/reject/192.168.178.85",
     "intercom/dev/calling/192.168.178.85",
     "intercom/dev/reject/192.168.178.87",
+    "intercom/dev/calling/192.168.178.85",
+    "intercom/dev/accept/192.168.178.85",
 ]
 
 
@@ -24,7 +28,7 @@ class State(ABC):
         print(f"Entering {self.name} state.")
 
     def on_exit(self):
-        print(f"Exiting {self.name} state.")
+        print(f"Exiting {self.name} state.\n")
 
     @abstractmethod
     def handle_event(self, event: dict):
@@ -59,11 +63,14 @@ class CallingState(State):
     def handle_event(self, event: dict):
 
         if event["topic"] == "accept":
-            return DuringCallState(self.calling_ip, event["ip_source"])
+            if event["ip_source"] != self.calling_ip:
+                return DuringCallState(self.calling_ip, event["ip_source"])
 
         elif event["topic"] == "reject":
-            # TODO.
-            return ReadyState()
+            # TODO: Implement publishing
+            print(f"MQTT: Published 'intercom/broker/reject/{event["ip_source"]}'")
+
+            return ReadyState()  # Change to "Ready" regardless of source
 
         return None
 
@@ -71,10 +78,11 @@ class CallingState(State):
         super().on_enter()
 
         # Notify devices about a calling device.
-        for dev in devices:
-            if dev["ip"] != self.calling_ip:  # Skip calling device.
-                # TODO: publish "intercom/broker/calling/<ip>" with dev["ip"]
-                pass
+        # for dev in devices:
+        #     if dev["ip"] != self.calling_ip:  # Skip calling device.
+        #         # TODO: Implement publishing
+        #         print(f"MQTT: Published 'intercom/broker/calling/{dev["ip"]}'")
+        print(f"MQTT: Published 'intercom/broker/calling/{self.calling_ip}'")
 
         # TODO: Set sensor state to "Calling"
 
@@ -84,20 +92,30 @@ class DuringCallState(State):
     def __init__(self, calling_ip, accepting_ip):
 
         super().__init__("DuringCall")
+
+        # Both devices in a connection:
         self.calling_ip = calling_ip
         self.accepting_ip = accepting_ip
 
     def handle_event(self, event: dict):
 
-        if event == "unlock":  # TODO.
-            pass  # return ClosedState()
+        if event["topic"] == "reject":
+            # Inform device which got rejected by remote device:
+            if event["ip_source"] == self.calling_ip:
+                # TODO: Implement publishing
+                print(f"MQTT: Published 'intercom/broker/reject/{self.calling_ip}'")
+            elif event["ip_source"] == self.accepting_ip:
+                # TODO: Implement publishing
+                print(f"MQTT: Published 'intercom/broker/reject/{self.accepting_ip}'")
+
+            return ReadyState()  # Change to "Ready" regardless of source
 
         return None
 
     def on_enter(self):
         super().on_enter()
-
-        # TODO: establish connection and publish messages to devices
+        # TODO: Implement publishing
+        print(f"MQTT: Published 'intercom/broker/accept/{self.accepting_ip}'")
         # TODO: Set sensor state to "During Call"
 
 
@@ -110,7 +128,7 @@ class StateMachine:
 
     def dispatch(self, event: dict):
 
-        print(f"\nEvent: {event}")
+        print(f"Event: {event}")
         new_state = self.current_state.handle_event(event)
 
         if new_state:
@@ -160,4 +178,6 @@ with open("devices.json") as f:
 
 # Start MQTT Handler.
 mqtt = MQTTHandler()
-mqtt.handle_mqtt(data[0])
+
+for message in messages:
+    mqtt.handle_mqtt(message)
