@@ -11,6 +11,8 @@
 
 /* ###### Private defines ###### */
 
+// TODO: Refactor MQTT messages to topic + payload -> IP address should be payload, not included in topic!!!
+
 /* ###### Private functions ###### */
 static void mqtt_callback(char *topic, byte *message, unsigned int length);
 

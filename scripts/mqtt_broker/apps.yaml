@@ -1,0 +1,4 @@
+mqtt_intercom_handler:
+  module: mqtt_intercom_handler
+  class: MQTTHandler
+
