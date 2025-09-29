@@ -22,7 +22,8 @@
 - `src/call/call.cpp:146` reset file pointer when leaving this state
 - `src/call/call.cpp:157` reset file pointer when leaving this state, so that the audio plays from the beginning again next time
 - `src/call/call.cpp:211` Restart audio playback.
-- `src/mqtt/mqtt.cpp:31` move to config file.
+- `src/mqtt/mqtt.cpp:14` Refactor MQTT messages to topic + payload -> IP address should be payload, not included in topic!!!
+- `src/mqtt/mqtt.cpp:33` move to config file.
 - `src/fsm/fsm.h:88` implement all transition functions.
 - `src/fsm/fsm_actions.cpp:13` move to this module
 - `include/hw_config.h:17` Refactor defines with ..._PIN

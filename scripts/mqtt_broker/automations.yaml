@@ -1,0 +1,15 @@
+# automations.yaml
+
+# MQTT to Intercom AppDaemon Script Event Automation:
+- id: '1664400000000' # A unique ID (use the timestamp generator in the UI for a real one)
+  alias: "MQTT to AppDaemon Event Bridge"
+  description: "Captures messages from a specific MQTT topic and fires a custom event for AppDaemon."
+  trigger:
+    - platform: mqtt
+      topic: "intercom/dev/#" # Use a wildcard (#) to capture multiple subtopics
+  action:
+    # Service to fire a custom Home Assistant event
+    - event: intercom_mqtt_message
+      event_data:
+        topic: "{{ trigger.topic }}/{{ trigger.payload }}"
+  mode: parallel # Recommended for MQTT triggers to handle fast/simultaneous messages

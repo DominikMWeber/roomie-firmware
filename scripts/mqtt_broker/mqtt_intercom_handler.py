@@ -1,7 +1,6 @@
 from abc import ABC, abstractmethod
 import re
 import json
-import time
 
 try:
     import appdaemon.plugins.hass.hassapi as hass  # On Home Assistant import AppDaemon
@@ -180,17 +179,8 @@ class MQTTHandler(hass.Hass):
 
     def initialize(self):
         """Init function for AppDaemon environment. Will be called by AppDaemon automatically."""
-        # TODO: Does not work yet in AppDaemon on HA
         try:
-            self.mqtt = self.get_plugin_api("MQTT")
-            self.mqtt.listen_event(self.handle_mqtt, "MQTT_MESSAGE")
-
-            if self.mqtt.is_client_connected():
-                self.log(
-                    "AppDaemon is connected to MQTT through HA. MQTT is connected."
-                )
-            else:
-                self.log("Error: MQTT is not connected.")
+            self.listen_event(self.handle_mqtt, "intercom_mqtt_message")
 
         except Exception as e:
             self.log(f"Error initializing MQTT API through HA plugin: {e}")
@@ -210,6 +200,8 @@ class MQTTHandler(hass.Hass):
             self.devices = []
 
     def handle_mqtt(self, event_name=None, data=None, kwargs=None):
+
+        self.log(f"Incoming MQTT message received.")
 
         topic = (
             data.get("topic") if isinstance(data, dict) else data

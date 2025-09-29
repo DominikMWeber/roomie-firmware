@@ -5,7 +5,7 @@ import re
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 # Folders to search
-folders = ["lib", "src", "include"]
+folders = ["lib", "src", "include", "scripts/mqtt_broker"]
 
 # Regex to match TODO comments
 todo_pattern = re.compile(r"//\s*TODO[: ](.*)")
@@ -19,7 +19,7 @@ for folder in folders:
 
     for root, _, files in os.walk(folder_path):
         for file in files:
-            if file.endswith((".c", ".h", ".cpp", ".hpp")):  # C/C++ source headers
+            if file.endswith((".c", ".h", ".cpp", ".hpp", ".py")):  
                 filepath = os.path.join(root, file)
                 relpath = os.path.relpath(filepath, BASE_DIR)  # relative path for README
                 with open(filepath, "r", encoding="utf-8", errors="ignore") as f:
