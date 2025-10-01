@@ -5,7 +5,7 @@ import json
 try:
     import appdaemon.plugins.hass.hassapi as hass  # On Home Assistant import AppDaemon
 except ImportError:
-    # In test environment use dummy hass class to print logs
+    # In test environment use dummy hass class to emulate HA environment.
     class hass:
         class Hass:
             def get_plugin_api(self, plugin):
@@ -69,7 +69,7 @@ class ReadyState(State):
     def on_enter(self):
         super().on_enter()
 
-        # TODO: Set sensor state to "Ready"
+        self.app.set_state("sensor.roomie_status", state=self.name)
 
 
 class CallingState(State):
@@ -106,7 +106,7 @@ class CallingState(State):
             )
             self.log(f"MQTT: Published {TOPIC_BROKER}/{EVT_CALLING}/{self.calling_ip}")
 
-        # TODO: Set sensor state to "Calling"
+        self.app.set_state("sensor.roomie_status", state=self.name)
 
 
 class DuringCallState(State):
@@ -143,7 +143,8 @@ class DuringCallState(State):
                 topic=f"{TOPIC_BROKER}/{EVT_ACCEPT}/{self.accepting_ip}",
             )
             self.log(f"MQTT: Published {TOPIC_BROKER}/{EVT_ACCEPT}/{self.accepting_ip}")
-        # TODO: Set sensor state to "During Call"
+
+        self.app.set_state("sensor.roomie_status", state=self.name)
 
 
 class StateMachine:
@@ -235,7 +236,7 @@ class MQTTHandler(hass.Hass):
         }
 
 
-if __name__ == "__main__":  # Will only be executed in test environment
+if __name__ == "__main__":  # Will only be executed in test environment.
 
     # Read device information from config file.
     with open("devices.json") as f:

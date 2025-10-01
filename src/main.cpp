@@ -8,6 +8,7 @@
 #include "hw_config.h"
 #include "call/call.h"
 
+// TODO: Rebranding from 'Intercom' to 'roomie' (MQTT messages, HA, ...)
 // TODO: Sketch Peripheral block diagram
 // TODO: Add ressource dependencies to driver modules
 
