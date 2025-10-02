@@ -1,0 +1,2 @@
+- TODO: Assemble both hardware POCs
+- TODO: Research for new speakers 

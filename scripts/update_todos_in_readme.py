@@ -5,13 +5,22 @@ import re
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 # Folders to search
-folders = ["lib", "src", "include", "scripts/mqtt_broker"]
+folders = ["lib", "src", "include", "scripts"]
 
-# Regex to match TODO comments
-todo_pattern = re.compile(r"//\s*TODO[: ](.*)")
+# Regex to match TODO comments in Python (#) and C/C++ (//)
+todo_pattern = re.compile(r"(?:#|//)\s*TODO[: ](.*)")
 
 todos = []
 
+# 1. TODOs from TODOs.txt (always first)
+todos_txt_path = os.path.join(BASE_DIR, "TODOs.txt")
+if os.path.exists(todos_txt_path):
+    with open(todos_txt_path, "r", encoding="utf-8", errors="ignore") as f:
+        for lineno, line in enumerate(f, start=1):
+            if line.strip():
+                todos.append(f"- `TODOs.txt:{lineno}` {line.strip()}")
+
+# 2. TODOs from source files
 for folder in folders:
     folder_path = os.path.join(BASE_DIR, folder)
     if not os.path.exists(folder_path):
@@ -19,7 +28,7 @@ for folder in folders:
 
     for root, _, files in os.walk(folder_path):
         for file in files:
-            if file.endswith((".c", ".h", ".cpp", ".hpp", ".py")):  
+            if file.endswith((".c", ".h", ".cpp", ".hpp", ".py")):
                 filepath = os.path.join(root, file)
                 relpath = os.path.relpath(filepath, BASE_DIR)  # relative path for README
                 with open(filepath, "r", encoding="utf-8", errors="ignore") as f:
