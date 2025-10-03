@@ -1,2 +1,2 @@
-- TODO: Assemble both hardware POCs
-- TODO: Research for new speakers 
++++ Assemble both hardware POCs with ESP32 S3
++++ Research for new speakers 

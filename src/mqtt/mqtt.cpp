@@ -11,7 +11,7 @@
 
 /* ###### Private defines ###### */
 
-// TODO: Refactor MQTT messages to topic + payload -> IP address should be payload, not included in topic!!!
+// TODO: ++ Refactor MQTT messages to topic + payload -> IP address should be payload, not included in topic!!!
 
 /* ###### Private functions ###### */
 static void mqtt_callback(char *topic, byte *message, unsigned int length);
@@ -30,7 +30,7 @@ static char local_ip_char[16];
 static String local_id; // Unique identifier string of this device using MAC address.
 
 static const char *mqtt_server = "192.168.178.81"; // IP of HA / MQTT broker, TODO: move to config file.
-static const int mqtt_port = 1883;                 // TODO: move to config file.
+static const int mqtt_port = 1883;                 // TODO: +++ move to config file.
 
 static const char *subscribe_topic = "intercom/broker/#"; // Subscribe to messages from broker only (not to own messages).
 

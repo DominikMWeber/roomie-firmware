@@ -18,11 +18,11 @@ extern "C"
 /* ###### Includes ###### */
 #include <driver/i2s.h>
 
-/* ###### Public defines ###### */
+    /* ###### Global defines and switches ###### */
 #define MIC_DRV_OK 0     ///< Simple HAL level error: OK!
 #define MIC_DRV_ERROR -1 ///< Simple HAL level error: ERROR!
 
-    /* ###### Public variables and structs ###### */
+    /* ###### Global variables and structs ###### */
 
     /**
      * @brief Struct for configuring the microphone driver instance.
@@ -46,7 +46,7 @@ extern "C"
 
     } mic_drv_t;
 
-    /* ###### Public functions ###### */
+    /* ###### Header functions ###### */
 
     /**
      * @brief   Opens and configures the microphone driver with I2S interface.

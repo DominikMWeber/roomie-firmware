@@ -85,7 +85,6 @@ extern "C"
      * @brief Callbacks for the FSM to call when a certain event happens.
      *        The callback function will be provided by the modules on higher levels.
      */
-    // TODO: implement all transition functions.
     typedef struct
     {
         void (*on_init)(void);

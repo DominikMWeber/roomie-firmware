@@ -21,7 +21,7 @@ except ImportError:
                 print(f"[DummyListen] {event} -> {cb.__name__}")
 
 
-# TODO: Handle more than 2 devices, ensure robustness
+# TODO: +++ Handle more than 2 devices, ensure robustness
 
 TOPIC_BASE = "intercom"
 TOPIC_DEV = f"{TOPIC_BASE}/dev"

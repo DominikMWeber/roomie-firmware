@@ -10,7 +10,7 @@
 /* ###### Private defines ###### */
 
 /* ###### Private functions ###### */
-extern void fsm_handle_init(); // TODO: move to this module
+extern void fsm_handle_init(); // TODO: + move to this module
 static void fsm_handle_incoming_entry();
 static void fsm_handle_incoming_exit();
 static void fsm_handle_incoming_to_ready(bool);

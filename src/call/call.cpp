@@ -48,7 +48,7 @@ void call_init()
         .data_in_pin = MIC_SD,
         .sample_rate = SAMPLE_RATE};
 
-    // TODO: Check for relevant error codes in firmware.
+    // TODO: + Check for relevant error codes in firmware.
     mic_drv_open(&mic_drv_dev, &mic_drv_config);
 
     /* Speaker setup. */
@@ -60,7 +60,7 @@ void call_init()
         .data_out_pin = SPK_SD,
         .sample_rate = SAMPLE_RATE};
 
-    // TODO: Check for relevant error codes in firmware.
+    // TODO: + Check for relevant error codes in firmware.
     spk_drv_open(&spk_drv_dev, &spk_drv_config);
 
     /* RGB LED setup. */
@@ -69,14 +69,14 @@ void call_init()
         .green_pin = RGB_LED_GREEN_PIN,
         .blue_pin = RGB_LED_BLUE_PIN};
 
-    // TODO: Check for relevant error codes in firmware.
+    // TODO: + Check for relevant error codes in firmware.
     rgb_led_open(&rgb_led_dev, &rgb_led_config);
 
     /* SD card SPI setup. */
     const sd_drv_config_t sd_cfg = {
         .cs_pin = SD_SPI_CS_PIN};
 
-    // TODO: Check for error codes with error handling macros
+    // TODO: + Check for error codes with error handling macros
     if (sd_drv_open(&sd_drv_in_dev, &sd_cfg) != SD_DRV_OK)
     {
         Serial.println("SD init failed");

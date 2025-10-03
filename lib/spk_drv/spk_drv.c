@@ -13,7 +13,7 @@
 #define SPK_DRV_SAMPLE_LEN_256 256
 #define SPK_DRV_SAMPLE_LEN_512 512
 
-// TODO: Implement gain adjustment of speaker (connect to HW potentiometer if possible)
+// TODO: +++ Implement gain adjustment of speaker (connect to HW potentiometer if possible)
 
 /* ###### Private variables ###### */
 

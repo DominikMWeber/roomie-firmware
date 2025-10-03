@@ -8,9 +8,10 @@
 #include "hw_config.h"
 #include "call/call.h"
 
-// TODO: Rebranding from 'Intercom' to 'roomie' (MQTT messages, HA, ...)
-// TODO: Sketch Peripheral block diagram
-// TODO: Add ressource dependencies to driver modules
+// TODO: + Rebranding from 'Intercom' to 'roomie' (MQTT messages, HA, ...)
+// TODO: + Sketch Peripheral block diagram
+// TODO: + Add ressource dependencies to driver modules
+// TODO: + Streamline code: Check for unneccessary includes, check coding guidelines according to BARR2018 etc., check size_t and datatypes.
 
 static fsm_state_id_t fsm_state;
 
@@ -32,8 +33,26 @@ static void wifi_init()
 
 static void wifi_reconnect()
 {
-  // TODO: Implement wifi reconnect
-  delay(2000);
+  WiFi.disconnect();
+  delay(100);
+
+  WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
+
+  unsigned long start = millis();
+  while (WiFi.status() != WL_CONNECTED && millis() - start < 10000) // Try for 10 seconds.
+  {
+    delay(500);
+    Serial.print(".");
+  }
+
+  if (WiFi.status() == WL_CONNECTED)
+  {
+    Serial.println("WiFi reconnected.");
+  }
+  else
+  {
+    Serial.println("WiFi reconnect failed.");
+  }
 }
 
 void IRAM_ATTR handleGreenButtonInterrupt()
@@ -75,13 +94,13 @@ void poll_system_events()
 }
 
 /* Init function will be called by the FSM at startup */
-// TODO: Move this code to fsm_actions module (after all other modules are complete)
+// TODO: + Move this code to fsm_actions module (after all other modules are complete)
 void fsm_handle_init()
 {
   Serial.begin(115200);
 
   /* ===== Button setup. ===== */
-  // TODO: write button driver with debouncing logic
+  // TODO: ++ write button driver with debouncing logic
   pinMode(BTN_GREEN, INPUT_PULLUP);
   pinMode(BTN_RED, INPUT_PULLUP);
 
@@ -107,7 +126,7 @@ void loop()
   if (WiFi.status() != WL_CONNECTED)
   {
     wifi_reconnect();
-    return; // TODO: is returning neccessary here? ...after wifi_reconnect() the connection should be established, right?
+    return;
   }
 
   /* Maintain MQTT link. */
@@ -127,6 +146,7 @@ void loop()
   {
   case FSM_STATE_READY:
   {
+    // Wait for a call.
     break;
   }
   case FSM_STATE_INCOMING:

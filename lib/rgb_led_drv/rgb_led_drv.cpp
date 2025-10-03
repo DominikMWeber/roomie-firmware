@@ -25,7 +25,7 @@ int rgb_led_open(rgb_led_drv_t *dev, const rgb_led_drv_config_t *cfg)
     dev->config = *cfg;
     dev->mutex = portMUX_INITIALIZER_UNLOCKED;
 
-    dev->channel_r = 0; // TODO: use different channels for every driver instance (right?)
+    dev->channel_r = 0; // TODO: + use different channels for every driver instance (right?)
     dev->channel_g = 1;
     dev->channel_b = 2;
     dev->timer_id = 0;
@@ -60,7 +60,7 @@ int rgb_led_open(rgb_led_drv_t *dev, const rgb_led_drv_config_t *cfg)
         return RGB_LED_DRV_ERROR;
     }
 
-    // TODO: Only use timer for incoming or outgoing call
+    // TODO: ++ Only use timer for incoming or outgoing call
     if (esp_timer_start_periodic(dev->timer_handle, TIMER_PERIOD_US) != ESP_OK)
     {
         esp_timer_delete(dev->timer_handle);
@@ -147,7 +147,7 @@ int rgb_led_set_pulse_interval(rgb_led_drv_t *dev, uint32_t interval_ms)
         dev->animation_enabled = true;
 
         /* Calculate pulse increment based on the defined timing constants. */
-        // TODO: Check neccessary casts and use 1000.0f instead of 1000.0 (double):
+        // TODO: + Check neccessary casts and use 1000.0f instead of 1000.0 (double):
         // float pulse_increment_f = ((TIMER_PERIOD_US / 1000.0f) / interval_ms) * PULSE_COUNT_LIMIT;
         float pulse_increment_f = (((float)TIMER_PERIOD_US / 1000.0) / ((float)interval_ms)) * PULSE_COUNT_LIMIT;
         dev->pulse_increment = (uint8_t)pulse_increment_f;
