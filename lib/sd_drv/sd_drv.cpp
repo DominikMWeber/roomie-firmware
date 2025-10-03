@@ -63,6 +63,21 @@ int sd_drv_read(sd_drv_t *dev, uint8_t *buffer, size_t len)
     return dev->file.read(buffer, len);
 }
 
+int sd_drv_seek(sd_drv_t *dev, size_t pos)
+{
+    if (!dev || !dev->file)
+    {
+        return SD_DRV_ERROR;
+    }
+
+    if (!dev->file.seek(pos)) // Arduino File::seek
+    {
+        return SD_DRV_ERROR;
+    }
+
+    return SD_DRV_OK;
+}
+
 void sd_drv_close_file(sd_drv_t *dev)
 {
     if (dev && dev->file)

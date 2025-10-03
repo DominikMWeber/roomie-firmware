@@ -58,6 +58,13 @@ extern "C"
      */
     void call_set_remote_ip(IPAddress ip);
 
+    /**
+     * @brief   Resets both audio file pointers to the start (for incoming/outgoing tones).
+     *
+     * @return  void
+     */
+    void call_reset_audio_files();
+
 #ifdef __cplusplus
 }
 #endif

@@ -104,7 +104,6 @@ void call_init()
 
 void call_loop()
 {
-    // TODO: Check all if's for proper conditions
     if (remote_ip)
     {
         /* Read microphone and write to UDP port. */
@@ -142,8 +141,6 @@ void call_incoming_loop()
 
     /* Read raw audio file in chunks from SD card and play audio for incoming call */
     sd_to_speaker(true);
-
-    // TODO: reset file pointer when leaving this state
 }
 
 void call_outgoing_loop()
@@ -153,8 +150,6 @@ void call_outgoing_loop()
 
     /* Read raw audio file in chunks from SD card and play audio for outgoing call */
     sd_to_speaker(false);
-
-    // TODO: reset file pointer when leaving this state, so that the audio plays from the beginning again next time
 }
 
 void call_set_remote_ip(IPAddress ip)
@@ -188,30 +183,45 @@ void call_led_control_set_during_call()
     rgb_led_set_color(&rgb_led_dev, RGB_LED_COLOR_GREEN);
 }
 
+void call_reset_audio_files()
+{
+    sd_drv_seek(&sd_drv_in_dev, 0);
+    sd_drv_seek(&sd_drv_out_dev, 0);
+}
+
 /* ###### Private functions implementation ###### */
 static void sd_to_speaker(bool incoming)
 {
     /* Read audio file in chunks and play */
     uint8_t read_sd_buffer[512];
     int16_t pcm_buffer[256];
-
     int bytes_read = 0;
 
     if (incoming == true)
     {
         bytes_read = sd_drv_read(&sd_drv_in_dev, read_sd_buffer, sizeof(read_sd_buffer));
+        if (bytes_read <= 0)
+        {
+            sd_drv_seek(&sd_drv_in_dev, 0); // Restart from beginning, set file pointer to beginning of file.
+            bytes_read = sd_drv_read(&sd_drv_in_dev, read_sd_buffer, sizeof(read_sd_buffer));
+        }
     }
     else
     {
         bytes_read = sd_drv_read(&sd_drv_out_dev, read_sd_buffer, sizeof(read_sd_buffer));
+        if (bytes_read <= 0)
+        {
+            sd_drv_seek(&sd_drv_out_dev, 0); // Restart from beginning, set file pointer to beginning of file.
+            bytes_read = sd_drv_read(&sd_drv_out_dev, read_sd_buffer, sizeof(read_sd_buffer));
+        }
     }
 
-    if (bytes_read <= 0)
+    if (bytes_read > 0)
     {
-        // TODO: Restart audio playback.
-    }
+        // Pad with 0 to avoid high pitch tunes when audio track replays and bytes read is less than a full buffer.
+        memset(pcm_buffer, 0, sizeof(pcm_buffer));
+        memcpy(pcm_buffer, read_sd_buffer, bytes_read);
 
-    /* Play over I2S */
-    memcpy(pcm_buffer, read_sd_buffer, sizeof(pcm_buffer));
-    spk_drv_write_256_to_512(&spk_drv_dev, pcm_buffer);
+        spk_drv_write_256_to_512(&spk_drv_dev, pcm_buffer);
+    }
 }

@@ -58,6 +58,7 @@ static void fsm_handle_incoming_exit()
     Serial.println("Exiting state: Incoming");
 
     call_led_control_set_off();
+    call_reset_audio_files();
 }
 
 static void fsm_handle_incoming_to_ready(bool from_local)
@@ -92,6 +93,7 @@ static void fsm_handle_outgoing_exit()
     Serial.println("Exiting state: Outgoing");
 
     call_led_control_set_off();
+    call_reset_audio_files();
 }
 
 static void fsm_handle_outgoing_to_ready(bool from_local)

@@ -77,6 +77,16 @@ extern "C"
     int sd_drv_read(sd_drv_t *dev, uint8_t *buffer, size_t len);
 
     /**
+     * @brief Sets the file read pointer to the given position.
+     *
+     * @param[inout] dev Driver instance
+     * @param[in]    pos Byte offset from start of file
+     *
+     * @return Error code (0 or -1)
+     */
+    int sd_drv_seek(sd_drv_t *dev, size_t pos);
+
+    /**
      * @brief Closes the open file.
      *
      * @param[inout] dev Driver instance
