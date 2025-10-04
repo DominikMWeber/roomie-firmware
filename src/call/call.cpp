@@ -114,20 +114,16 @@ void call_loop()
         udp.write((uint8_t *)mic_udp_buffer, sizeof(mic_udp_buffer));
         udp.endPacket();
 
-        int packetSize = udp.parsePacket();
-
-        if (udp.remoteIP() == WiFi.localIP())
+        int packetSize;
+        while ((packetSize = udp.parsePacket()) > 0)
         {
-            /* Skip self-received packet */
-            return;
-        }
+            if (udp.remoteIP() == WiFi.localIP())
+            {
+                continue;
+            }
 
-        if (packetSize > 0)
-        {
-            /* Read from UDP port and write to speaker. */
             int16_t recv_buffer[256];
             udp.read((char *)recv_buffer, sizeof(recv_buffer));
-
             spk_drv_write_256_to_512(&spk_drv_dev, recv_buffer);
         }
     }

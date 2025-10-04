@@ -28,6 +28,8 @@ static void wifi_init()
     delay(500);
   }
 
+  WiFi.setSleep(false); // Disable power saving, reduces UDP latency
+
   Serial.println("WiFi connected");
 }
 
@@ -132,6 +134,7 @@ void loop()
   /* Maintain MQTT link. */
   if (!mqtt_is_connected())
   {
+    // TODO: ++ This function shouldn't block completely, since the issue for not connecting to MQTT server could be Wifi too, see Wifi code above
     mqtt_reconnect();
   }
   mqtt_dispatch(); // Publish pending MQTT messages to broker.

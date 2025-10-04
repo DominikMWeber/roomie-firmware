@@ -9,7 +9,7 @@
 #include <driver/i2s.h>
 
 /* ###### Private defines ###### */
-#define SPK_DRV_DMA_BUF_LEN 1024
+#define SPK_DRV_DMA_BUF_LEN 128
 #define SPK_DRV_SAMPLE_LEN_256 256
 #define SPK_DRV_SAMPLE_LEN_512 512
 
@@ -40,7 +40,7 @@ int spk_drv_open(spk_drv_t *dev, const spk_drv_config_t *cfg)
         .channel_format = cfg->channel,
         .communication_format = I2S_COMM_FORMAT_STAND_I2S,
         .intr_alloc_flags = ESP_INTR_FLAG_LEVEL1,
-        .dma_buf_count = 8,
+        .dma_buf_count = 3,
         .dma_buf_len = SPK_DRV_DMA_BUF_LEN,
         .use_apll = false,
         .tx_desc_auto_clear = true,

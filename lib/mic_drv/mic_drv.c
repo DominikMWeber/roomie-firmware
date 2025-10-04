@@ -9,7 +9,7 @@
 #include <driver/i2s.h>
 
 /* ###### Private defines ###### */
-#define MIC_DRV_DMA_BUF_LEN 1024
+#define MIC_DRV_DMA_BUF_LEN 128
 #define MIC_DRV_SAMPLE_LEN_256 256
 
 /* ###### Private variables ###### */
@@ -38,7 +38,7 @@ int mic_drv_open(mic_drv_t *dev, const mic_drv_config_t *cfg)
         .channel_format = I2S_CHANNEL_FMT_ONLY_RIGHT, // NOTE: RIGHT is actually LEFT (it's a bug!).
         .communication_format = I2S_COMM_FORMAT_STAND_I2S,
         .intr_alloc_flags = ESP_INTR_FLAG_LEVEL1,
-        .dma_buf_count = 8,
+        .dma_buf_count = 3,
         .dma_buf_len = MIC_DRV_DMA_BUF_LEN, // TODO: Double-check this.
         .use_apll = false,
         .tx_desc_auto_clear = false,
