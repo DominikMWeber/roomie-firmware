@@ -1,19 +1,20 @@
-/** @file hw_config.h
+/** @file peripheral_config.h
  *
- * @brief Hardware configuration file.
+ * @brief Peripheral configuration file. Keeps track of all the used peripheral ressources.
  *
  * @par
  * COPYRIGHT NOTICE: (c) 2025 Dominik Weber. All rights reserved.
  */
 
-#ifndef __HW_CONFIG_H__
-#define __HW_CONFIG_H__
+#ifndef __PERIPHERAL_CONFIG_H__
+#define __PERIPHERAL_CONFIG_H__
 
 #ifdef __cplusplus
 extern "C"
 {
 #endif
 
+// TODO: +++ Put all ESP32 peripherals (Timer, I2S, GPIOs) here
 // TODO: + Refactor defines with ..._PIN
 #define MIC_WS 15
 #define MIC_SD 32
@@ -41,4 +42,4 @@ extern "C"
 }
 #endif
 
-#endif /* __HW_CONFIG_H__ */
+#endif /* __PERIPHERAL_CONFIG_H__ */

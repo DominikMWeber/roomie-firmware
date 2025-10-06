@@ -5,9 +5,10 @@
 #include "fsm/fsm_actions.h"
 #include "mqtt/mqtt.h"
 #include "credentials.h"
-#include "hw_config.h"
+#include "peripheral_config.h"
 #include "call/call.h"
 
+// TODO: ++ Check driver lib modules for interoperability, refactor them if neccessary
 // TODO: + Rebranding from 'Intercom' to 'roomie' (MQTT messages, HA, ...)
 // TODO: + Sketch Peripheral block diagram
 // TODO: + Add ressource dependencies to driver modules

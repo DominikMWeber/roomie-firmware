@@ -4,7 +4,7 @@
 #include <Arduino.h>
 #include <WiFi.h>
 #include <WiFiUdp.h>
-#include "hw_config.h"
+#include "peripheral_config.h"
 #include "mic_drv.h"
 #include "spk_drv.h"
 #include "rgb_led_drv.h"
