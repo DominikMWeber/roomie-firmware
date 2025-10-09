@@ -118,9 +118,13 @@ static void fsm_handle_duringcall_entry()
 {
     Serial.println("Entering state: During Call");
 
+    /* Clear residual audio data from input buffers. */
+    call_clear_audio_buffers();
+
     /* Retreive remote ip address from MQTT module. */
     call_set_remote_ip(mqtt_get_last_remote_ip());
 
+    /* Set LED indication to 'During Call. */
     call_led_control_set_during_call();
 }
 
@@ -128,6 +132,10 @@ static void fsm_handle_duringcall_exit()
 {
     Serial.println("Exiting state: During Call");
 
+    /* Clear residual audio data from input buffers. */
+    call_clear_audio_buffers();
+
+    /* Reset LED indication. */
     call_led_control_set_off();
 }
 

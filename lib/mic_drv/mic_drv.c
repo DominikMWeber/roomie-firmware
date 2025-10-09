@@ -9,7 +9,7 @@
 #include <driver/i2s.h>
 
 /* ###### Private defines ###### */
-#define MIC_DRV_DMA_BUF_LEN 128
+#define MIC_DRV_DMA_BUF_LEN 256
 #define MIC_DRV_SAMPLE_LEN_256 256
 
 /* ###### Private variables ###### */
@@ -107,6 +107,21 @@ void mic_drv_read_256(const mic_drv_t *dev, int16_t *mic_buffer)
             mic_buffer[i] = 0;
         }
     }
+}
+
+int mic_drv_clear_dma_buffer(const mic_drv_t *dev)
+{
+    if (!dev)
+    {
+        return MIC_DRV_ERROR;
+    }
+
+    if (i2s_zero_dma_buffer(dev->port) != 0)
+    {
+        return MIC_DRV_ERROR;
+    }
+
+    return MIC_DRV_OK;
 }
 
 int mic_drv_close(const mic_drv_t *dev)

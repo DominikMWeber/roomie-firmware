@@ -59,6 +59,13 @@ extern "C"
     void call_set_remote_ip(IPAddress ip);
 
     /**
+     * @brief   Clears any residual data in the speaker DMA buffer (e.g. after ringing).
+     *
+     * @return  void
+     */
+    void call_clear_audio_buffers();
+
+    /**
      * @brief   Resets both audio file pointers to the start (for incoming/outgoing tones).
      *
      * @return  void

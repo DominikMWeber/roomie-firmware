@@ -80,6 +80,15 @@ extern "C"
     void spk_drv_write_256(const spk_drv_t *dev, const int16_t *spk_buffer);
 
     /**
+     * @brief   Clears the I2S DMA buffer of the speaker to remove residual audio data.
+     *
+     * @param[in] dev Driver instance struct
+     * 
+     * @return  Error code (0 or -1)
+     */
+    int spk_drv_clear_dma_buffer(const spk_drv_t *dev);
+
+    /**
      * @brief   Closes the spekaer driver.
      *
      * @param[out]  dev Driver instance struct

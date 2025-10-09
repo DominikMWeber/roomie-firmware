@@ -179,6 +179,12 @@ void call_led_control_set_during_call()
     rgb_led_set_color(&rgb_led_dev, RGB_LED_COLOR_GREEN);
 }
 
+void call_clear_audio_buffers()
+{
+    mic_drv_clear_dma_buffer(&mic_drv_dev);
+    spk_drv_clear_dma_buffer(&spk_drv_dev);
+}
+
 void call_reset_audio_files()
 {
     sd_drv_seek(&sd_drv_in_dev, 0);

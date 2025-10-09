@@ -9,7 +9,7 @@
 #include <driver/i2s.h>
 
 /* ###### Private defines ###### */
-#define SPK_DRV_DMA_BUF_LEN 128
+#define SPK_DRV_DMA_BUF_LEN 256
 #define SPK_DRV_SAMPLE_LEN_256 256
 #define SPK_DRV_SAMPLE_LEN_512 512
 
@@ -89,6 +89,26 @@ void spk_drv_write_256(const spk_drv_t *dev, const int16_t *spk_buffer)
     size_t bytes_written;
 
     i2s_write(dev->port, (void *)spk_buffer, sizeof(int16_t) * SPK_DRV_SAMPLE_LEN_256, &bytes_written, portMAX_DELAY);
+}
+
+int spk_drv_clear_dma_buffer(const spk_drv_t *dev)
+{
+    if (!dev)
+    {
+        return SPK_DRV_ERROR;
+    }
+
+    if (i2s_zero_dma_buffer(dev->port) != 0)
+    {
+        return SPK_DRV_ERROR;
+    }
+
+    // Optional: Ein Frame Stille schreiben, damit der DMA-Loop aktiv bleibt
+    // int16_t silence[256] = {0};
+    // size_t bytes_written;
+    // i2s_write(dev->port, silence, sizeof(silence), &bytes_written, portMAX_DELAY);
+
+    return SPK_DRV_OK;
 }
 
 int spk_drv_close(spk_drv_t *dev)

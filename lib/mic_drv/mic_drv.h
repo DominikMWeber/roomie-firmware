@@ -70,6 +70,15 @@ extern "C"
     void mic_drv_read_256(const mic_drv_t *dev, int16_t *mic_buffer);
 
     /**
+     * @brief Clears the I2S DMA buffer of the microphone driver.
+     *
+     * @param[in] dev Microphone driver instance
+     *
+     * @return Error code (0 or -1)
+     */
+    int mic_drv_clear_dma_buffer(const mic_drv_t *dev);
+
+    /**
      * @brief   Closes the microphone driver.
      *
      * @param[in]  dev Driver instance struct
