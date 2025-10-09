@@ -104,29 +104,50 @@ void call_init()
 
 void call_loop()
 {
-    if (remote_ip)
+    if (!remote_ip)
     {
-        /* Read microphone and write to UDP port. */
-        int16_t mic_udp_buffer[256];
-        mic_drv_read_256(&mic_drv_dev, mic_udp_buffer);
-
-        udp.beginPacket(remote_ip, UDP_PORT);
-        udp.write((uint8_t *)mic_udp_buffer, sizeof(mic_udp_buffer));
-        udp.endPacket();
-
-        int packetSize;
-        while ((packetSize = udp.parsePacket()) > 0)
-        {
-            if (udp.remoteIP() == WiFi.localIP())
-            {
-                continue;
-            }
-
-            int16_t recv_buffer[256];
-            udp.read((char *)recv_buffer, sizeof(recv_buffer));
-            spk_drv_write_256_to_512(&spk_drv_dev, recv_buffer);
-        }
+        rgb_led_loop(&rgb_led_dev);
+        return;
     }
+
+    /* Read all packages to stay in sync, but play only the latest (newest one). */
+    int16_t latest_frame[256];
+    bool have_frame = false;
+    static int16_t silence[256] = {0};
+    int packetSize;
+
+    while ((packetSize = udp.parsePacket()) > 0)
+    {
+        /* Skip packets from this device (should never happen). */
+        // if (udp.remoteIP() == WiFi.localIP())
+        // {
+        //     int16_t dump[256];
+        //     udp.read((char *)dump, sizeof(dump));
+        //     continue;
+        // }
+
+        int16_t tmp[256];
+        udp.read((char *)tmp, sizeof(tmp));     // Read current package to stay in sync.
+        memcpy(latest_frame, tmp, sizeof(tmp)); // Save only the latest one.
+        have_frame = true;
+    }
+
+    if (have_frame == true)
+    {
+        spk_drv_write_256_to_512(&spk_drv_dev, latest_frame);
+    }
+    else
+    {
+        // No new audio received, play zeros (silence).
+        spk_drv_write_256_to_512(&spk_drv_dev, silence);
+    }
+
+    int16_t mic_udp_buffer[256];
+    mic_drv_read_256(&mic_drv_dev, mic_udp_buffer);
+
+    udp.beginPacket(remote_ip, UDP_PORT);
+    udp.write((uint8_t *)mic_udp_buffer, sizeof(mic_udp_buffer));
+    udp.endPacket();
 
     rgb_led_loop(&rgb_led_dev);
 }
