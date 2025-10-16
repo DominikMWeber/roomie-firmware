@@ -110,6 +110,7 @@ void fsm_handle_init()
   attachInterrupt(digitalPinToInterrupt(BTN_GREEN), handleGreenButtonInterrupt, FALLING);
   attachInterrupt(digitalPinToInterrupt(BTN_RED), handleRedButtonInterrupt, RISING);
 
+  // TODO: ++ Check if its better to init all drivers together here rather than in application modules
   wifi_init(); // WiFi only
   call_init(); // UDP + hardware drivers
   mqtt_init(); // MQTT only

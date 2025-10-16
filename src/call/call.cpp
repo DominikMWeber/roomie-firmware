@@ -5,7 +5,7 @@
 #include <WiFi.h>
 #include <WiFiUdp.h>
 #include "peripheral_config.h"
-#include "mic_drv.h"
+#include "mic_drv_i2s.h"
 #include "spk_drv.h"
 #include "rgb_led_drv.h"
 #include "sd_drv.h"
@@ -27,7 +27,7 @@ static const int UDP_PORT = 4210;
 static IPAddress remote_ip; // Remote intercom device.
 
 /* Hardware driver instances. */
-static mic_drv_t mic_drv_dev;
+static mic_drv_i2s_t mic_drv_dev;
 static spk_drv_t spk_drv_dev;
 static rgb_led_drv_t rgb_led_dev;
 static sd_drv_t sd_drv_in_dev;  // Audio file on SD card for incoming call
@@ -41,7 +41,7 @@ void call_init()
     Serial.println("UDP started.");
 
     /* Microphone setup. */
-    const mic_drv_config_t mic_drv_config = {
+    const mic_drv_i2s_config_t mic_drv_config = {
         .port = I2S_MIC_PORT,
         .bck_pin = MIC_SCK,
         .ws_pin = MIC_WS,
@@ -49,7 +49,7 @@ void call_init()
         .sample_rate = SAMPLE_RATE};
 
     // TODO: + Check for relevant error codes in firmware.
-    mic_drv_open(&mic_drv_dev, &mic_drv_config);
+    mic_drv_i2s_open(&mic_drv_dev, &mic_drv_config);
 
     /* Speaker setup. */
     const spk_drv_config_t spk_drv_config = {
@@ -143,7 +143,7 @@ void call_loop()
     }
 
     int16_t mic_udp_buffer[256];
-    mic_drv_read_256(&mic_drv_dev, mic_udp_buffer);
+    mic_drv_i2s_read_256(&mic_drv_dev, mic_udp_buffer);
 
     udp.beginPacket(remote_ip, UDP_PORT);
     udp.write((uint8_t *)mic_udp_buffer, sizeof(mic_udp_buffer));
@@ -202,7 +202,7 @@ void call_led_control_set_during_call()
 
 void call_clear_audio_buffers()
 {
-    mic_drv_clear_dma_buffer(&mic_drv_dev);
+    mic_drv_i2s_clear_dma_buffer(&mic_drv_dev);
     spk_drv_clear_dma_buffer(&spk_drv_dev);
 }
 

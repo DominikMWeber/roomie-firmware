@@ -1,6 +1,8 @@
 {
     "files.associations": {
         "i2s.h": "c",
-        "stdio.h": "c"
+        "stdio.h": "c",
+        "peripheral_config.h": "c",
+        "stdint.h": "c"
     }
 }

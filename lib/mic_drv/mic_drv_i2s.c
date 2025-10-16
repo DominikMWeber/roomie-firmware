@@ -1,6 +1,6 @@
 
 /* ###### Includes ###### */
-#include "mic_drv.h"
+#include "mic_drv_i2s.h"
 //
 #include <stdlib.h>
 #include <stdint.h>
@@ -9,20 +9,20 @@
 #include <driver/i2s.h>
 
 /* ###### Private defines ###### */
-#define MIC_DRV_DMA_BUF_LEN 256
-#define MIC_DRV_SAMPLE_LEN_256 256
+#define MIC_DRV_I2S_DMA_BUF_LEN 256
+#define MIC_DRV_I2S_SAMPLE_LEN_256 256
 
 /* ###### Private variables ###### */
-const int MIC_DRV_NOISE_THRESHOLD = 100; // According to a signed 16 bit value.
+static const int MIC_DRV_NOISE_THRESHOLD = 100; // According to a signed 16 bit value.
 
 /* ###### Private functions ###### */
 
 /* ###### Public function implementation ###### */
-int mic_drv_open(mic_drv_t *dev, const mic_drv_config_t *cfg)
+int mic_drv_i2s_open(mic_drv_i2s_t *dev, const mic_drv_i2s_config_t *cfg)
 {
     if (!dev || !cfg)
     {
-        return MIC_DRV_ERROR;
+        return MIC_DRV_I2S_ERROR;
     }
 
     /* Copy fields from config to driver handle. */
@@ -39,7 +39,7 @@ int mic_drv_open(mic_drv_t *dev, const mic_drv_config_t *cfg)
         .communication_format = I2S_COMM_FORMAT_STAND_I2S,
         .intr_alloc_flags = ESP_INTR_FLAG_LEVEL1,
         .dma_buf_count = 3,
-        .dma_buf_len = MIC_DRV_DMA_BUF_LEN, // TODO: Double-check this.
+        .dma_buf_len = MIC_DRV_I2S_DMA_BUF_LEN, // TODO: Double-check this.
         .use_apll = false,
         .tx_desc_auto_clear = false,
         .fixed_mclk = 0};
@@ -52,26 +52,26 @@ int mic_drv_open(mic_drv_t *dev, const mic_drv_config_t *cfg)
 
     if (i2s_driver_install(cfg->port, &mic_config, 0, NULL) != 0)
     {
-        return MIC_DRV_ERROR;
+        return MIC_DRV_I2S_ERROR;
     }
 
     if (i2s_set_pin(cfg->port, &mic_pins) != 0)
     {
-        return MIC_DRV_ERROR;
+        return MIC_DRV_I2S_ERROR;
     }
 
     if (i2s_zero_dma_buffer(cfg->port) != 0)
     {
-        return MIC_DRV_ERROR;
+        return MIC_DRV_I2S_ERROR;
     }
 
-    return MIC_DRV_OK;
+    return MIC_DRV_I2S_OK;
 }
 
-void mic_drv_read_256(const mic_drv_t *dev, int16_t *mic_buffer)
+void mic_drv_i2s_read_256(const mic_drv_i2s_t *dev, int16_t *mic_buffer)
 {
     /* Read 24 bit sample via I2S and DMA. */
-    static int32_t raw_buffer[MIC_DRV_SAMPLE_LEN_256];
+    static int32_t raw_buffer[MIC_DRV_I2S_SAMPLE_LEN_256];
     size_t bytes_read;
 
     i2s_read(dev->port, (void *)raw_buffer, sizeof(raw_buffer), &bytes_read, portMAX_DELAY);
@@ -80,7 +80,7 @@ void mic_drv_read_256(const mic_drv_t *dev, int16_t *mic_buffer)
         Downscale 24 bit sample to 16 bit sample, this is decent enough audio quality.
         NOTE: The I2S communication needs a 32 bit buffer, even though only 24 bits of it are used.
     */
-    for (int i = 0; i < MIC_DRV_SAMPLE_LEN_256; i++)
+    for (int i = 0; i < MIC_DRV_I2S_SAMPLE_LEN_256; i++)
     {
         /* 32 bit > 24 bit. */
         int32_t sample = raw_buffer[i] >> 8;
@@ -109,39 +109,39 @@ void mic_drv_read_256(const mic_drv_t *dev, int16_t *mic_buffer)
     }
 }
 
-int mic_drv_clear_dma_buffer(const mic_drv_t *dev)
+int mic_drv_i2s_clear_dma_buffer(const mic_drv_i2s_t *dev)
 {
     if (!dev)
     {
-        return MIC_DRV_ERROR;
+        return MIC_DRV_I2S_ERROR;
     }
 
     if (i2s_zero_dma_buffer(dev->port) != 0)
     {
-        return MIC_DRV_ERROR;
+        return MIC_DRV_I2S_ERROR;
     }
 
-    return MIC_DRV_OK;
+    return MIC_DRV_I2S_OK;
 }
 
-int mic_drv_close(const mic_drv_t *dev)
+int mic_drv_i2s_close(const mic_drv_i2s_t *dev)
 {
     if (!dev)
     {
-        return MIC_DRV_ERROR;
+        return MIC_DRV_I2S_ERROR;
     }
 
     if (i2s_zero_dma_buffer(dev->port) != 0)
     {
-        return MIC_DRV_ERROR;
+        return MIC_DRV_I2S_ERROR;
     }
 
     if (i2s_driver_uninstall(dev->port) != 0)
     {
-        return MIC_DRV_ERROR;
+        return MIC_DRV_I2S_ERROR;
     }
 
-    return MIC_DRV_OK;
+    return MIC_DRV_I2S_OK;
 }
 
 /* ###### Private functions implementation ###### */

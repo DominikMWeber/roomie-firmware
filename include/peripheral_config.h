@@ -16,6 +16,12 @@ extern "C"
 
 // TODO: +++ Put all ESP32 peripherals (Timer, I2S, GPIOs) here
 // TODO: + Refactor defines with ..._PIN
+#define USE_MIC_BACKEND_ADC 0 // Use I2S microphone instead of ADC mic.
+
+#define MIC_ADC_IN_PIN 36
+
+/* Configuration for I2S Microphone */
+#define USE_MIC_BACKEND_I2S 1 // Use I2S microphone instead of ADC mic.
 #define MIC_WS 15
 #define MIC_SD 32
 #define MIC_SCK 14

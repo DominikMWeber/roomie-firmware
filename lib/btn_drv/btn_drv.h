@@ -73,7 +73,7 @@ extern "C"
      *
      * @return  Error code (0 or -1)
      */
-    int mic_drv_close(const btn_drv_t *dev);
+    int mic_drv_i2s_close(const btn_drv_t *dev);
 
 #ifdef __cplusplus
 }

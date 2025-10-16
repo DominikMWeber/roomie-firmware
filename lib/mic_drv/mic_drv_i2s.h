@@ -1,14 +1,14 @@
-/** @file mic_drv.h
+/** @file mic_drv_i2s.h
  *
- * @brief HAL driver for the INMP441 microphone with I2S interface.
+ * @brief HAL driver for the INMP441 MEMS microphone with I2S interface.
  * This microphone driver uses one port of the I2S audio interface for each instance.
  *
  * @par
  * COPYRIGHT NOTICE: (c) 2025 Dominik Weber. All rights reserved.
  */
 
-#ifndef __MIC_DRV_H__
-#define __MIC_DRV_H__
+#ifndef __MIC_DRV_I2S_H__
+#define __MIC_DRV_I2S_H__
 
 #ifdef __cplusplus
 extern "C"
@@ -19,8 +19,8 @@ extern "C"
 #include <driver/i2s.h>
 
     /* ###### Global defines and switches ###### */
-#define MIC_DRV_OK 0     ///< Simple HAL level error: OK!
-#define MIC_DRV_ERROR -1 ///< Simple HAL level error: ERROR!
+#define MIC_DRV_I2S_OK 0     ///< Simple HAL level error: OK!
+#define MIC_DRV_I2S_ERROR -1 ///< Simple HAL level error: ERROR!
 
     /* ###### Global variables and structs ###### */
 
@@ -35,7 +35,7 @@ extern "C"
         int data_in_pin; ///< GPIO pin for input data for microphone.
         int sample_rate; ///< Sample rate for microphone in 1/s.
 
-    } mic_drv_config_t;
+    } mic_drv_i2s_config_t;
 
     /**
      * @brief Struct for handling the microphone driver instance.
@@ -44,7 +44,7 @@ extern "C"
     {
         i2s_port_t port; ///< I2S port (0 or 1 on ESP32).
 
-    } mic_drv_t;
+    } mic_drv_i2s_t;
 
     /* ###### Header functions ###### */
 
@@ -57,7 +57,7 @@ extern "C"
      *
      * @return  Error code (0 or -1)
      */
-    int mic_drv_open(mic_drv_t *dev, const mic_drv_config_t *cfg);
+    int mic_drv_i2s_open(mic_drv_i2s_t *dev, const mic_drv_i2s_config_t *cfg);
 
     /**
      * @brief   Reads 256 samples (NOTE: not bytes!) from the I2S interface to the provided buffer.
@@ -67,7 +67,7 @@ extern "C"
      * @param[in]   dev         Driver instance struct
      * @param[out]  mic_buffer  Buffer with 256 elements for storing the audio samples
      */
-    void mic_drv_read_256(const mic_drv_t *dev, int16_t *mic_buffer);
+    void mic_drv_i2s_read_256(const mic_drv_i2s_t *dev, int16_t *mic_buffer);
 
     /**
      * @brief Clears the I2S DMA buffer of the microphone driver.
@@ -76,7 +76,7 @@ extern "C"
      *
      * @return Error code (0 or -1)
      */
-    int mic_drv_clear_dma_buffer(const mic_drv_t *dev);
+    int mic_drv_i2s_clear_dma_buffer(const mic_drv_i2s_t *dev);
 
     /**
      * @brief   Closes the microphone driver.
@@ -85,12 +85,12 @@ extern "C"
      *
      * @return  Error code (0 or -1)
      */
-    int mic_drv_close(const mic_drv_t *dev);
+    int mic_drv_i2s_close(const mic_drv_i2s_t *dev);
 
 #ifdef __cplusplus
 }
 #endif
 
-#endif /* __MIC_DRV_H__ */
+#endif /* __MIC_DRV_I2S_H__ */
 
 /*** end of file ***/
