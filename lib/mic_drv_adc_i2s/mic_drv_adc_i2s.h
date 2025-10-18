@@ -74,6 +74,25 @@ extern "C"
     void mic_drv_adc_i2s_read_256(const mic_drv_adc_i2s_t *dev, int16_t *mic_buffer);
 
     /**
+     * @brief Clears (resets) the I2S DMA buffer of the ADC microphone driver.
+     *
+     * This function can be used to discard any old or residual ADC samples
+     * remaining in the DMA buffer. It calls the ESP-IDF function `i2s_zero_dma_buffer()`
+     * internally to reset the DMA ring buffer associated with the I2S peripheral.
+     *
+     * Although the ADC I2S mode automatically refreshes its DMA buffer upon
+     * reinitialization, this function provides a manual flush option to ensure
+     * clean sample acquisition after long idle periods or during mode changes.
+     *
+     * @param[in] dev   Microphone driver instance
+     *
+     * @return  Error code (0 or -1)
+     * @retval  MIC_DRV_ADC_I2S_OK     Operation successful
+     * @retval  MIC_DRV_ADC_I2S_ERROR  Invalid parameter or I2S error
+     */
+    int mic_drv_adc_i2s_clear_dma_buffer(const mic_drv_adc_i2s_t *dev);
+
+    /**
      * @brief   Closes the microphone driver and disables the I2S ADC interface.
      *
      * @param[in] dev  Driver instance struct

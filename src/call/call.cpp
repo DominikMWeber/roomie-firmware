@@ -1,18 +1,22 @@
 /* ###### Includes ###### */
 #include "call.h"
-//
+// Arduino includes
 #include <Arduino.h>
 #include <WiFi.h>
 #include <WiFiUdp.h>
+// Driver includes
 #include "peripheral_config.h"
-#include "mic_drv_i2s.h"
+#include "mic_drv_adc_i2s.h"
 #include "spk_drv.h"
 #include "rgb_led_drv.h"
 #include "sd_drv.h"
+// Application includes
 #include "call_led_control.h"
 
 /* ###### Private defines ###### */
 #define SAMPLE_RATE 8000
+
+// TODO: +++ Hardware specific defines should not be in application code
 #define I2S_MIC_PORT I2S_NUM_0
 #define I2S_SPK_PORT I2S_NUM_1
 
@@ -27,7 +31,7 @@ static const int UDP_PORT = 4210;
 static IPAddress remote_ip; // Remote intercom device.
 
 /* Hardware driver instances. */
-static mic_drv_i2s_t mic_drv_dev;
+static mic_drv_adc_i2s_t mic_drv_dev;
 static spk_drv_t spk_drv_dev;
 static rgb_led_drv_t rgb_led_dev;
 static sd_drv_t sd_drv_in_dev;  // Audio file on SD card for incoming call
@@ -40,16 +44,16 @@ void call_init()
     udp.begin(UDP_PORT);
     Serial.println("UDP started.");
 
-    /* Microphone setup. */
-    const mic_drv_i2s_config_t mic_drv_config = {
+    /* Microphone setup (ADC via I2S mode). */
+    const mic_drv_adc_i2s_config_t mic_drv_config = {
         .port = I2S_MIC_PORT,
-        .bck_pin = MIC_SCK,
-        .ws_pin = MIC_WS,
-        .data_in_pin = MIC_SD,
-        .sample_rate = SAMPLE_RATE};
+        .adc_unit = MIC_ADC_UNIT, // Use ADC1 (ADC2 conflicts with Wi-Fi)
+        .channel = (adc_channel_t)MIC_ADC_CHANNEL,
+        .sample_rate = SAMPLE_RATE // Typically 8 kHz or 16 kHz
+    };
 
     // TODO: + Check for relevant error codes in firmware.
-    mic_drv_i2s_open(&mic_drv_dev, &mic_drv_config);
+    mic_drv_adc_i2s_open(&mic_drv_dev, &mic_drv_config);
 
     /* Speaker setup. */
     const spk_drv_config_t spk_drv_config = {
@@ -102,54 +106,111 @@ void call_init()
     }
 }
 
+// void call_loop()
+// {
+//     if (!remote_ip)
+//     {
+//         rgb_led_loop(&rgb_led_dev);
+//         return;
+//     }
+
+//     /* Read all packages to stay in sync, but play only the latest (newest one). */
+//     int16_t latest_frame[256];
+//     bool have_frame = false;
+//     static int16_t silence[256] = {0};
+//     int packetSize;
+
+//     while ((packetSize = udp.parsePacket()) > 0)
+//     {
+//         /* Skip packets from this device (should never happen). */
+//         // if (udp.remoteIP() == WiFi.localIP())
+//         // {
+//         //     int16_t dump[256];
+//         //     udp.read((char *)dump, sizeof(dump));
+//         //     continue;
+//         // }
+
+//         int16_t tmp[256];
+//         udp.read((char *)tmp, sizeof(tmp));     // Read current package to stay in sync.
+//         memcpy(latest_frame, tmp, sizeof(tmp)); // Save only the latest one.
+//         have_frame = true;
+//     }
+
+//     if (have_frame == true)
+//     {
+//         spk_drv_write_256_to_512(&spk_drv_dev, latest_frame);
+//     }
+//     else
+//     {
+//         // No new audio received, play zeros (silence).
+//         spk_drv_write_256_to_512(&spk_drv_dev, silence);
+//     }
+
+//     int16_t mic_udp_buffer[256];
+//     mic_drv_adc_i2s_read_256(&mic_drv_dev, mic_udp_buffer);
+
+//     udp.beginPacket(remote_ip, UDP_PORT);
+//     udp.write((uint8_t *)mic_udp_buffer, sizeof(mic_udp_buffer));
+//     udp.endPacket();
+
+//     rgb_led_loop(&rgb_led_dev);
+// }
+
 void call_loop()
 {
-    if (!remote_ip)
+    rgb_led_loop(&rgb_led_dev);
+
+#ifdef ROLE_SENDER
+    /* --- Sender mode: capture microphone and transmit via UDP --- */
+    int16_t mic_udp_buffer[256];
+    mic_drv_adc_i2s_read_256(&mic_drv_dev, mic_udp_buffer);
+
+    Serial.println(mic_udp_buffer[0]);
+    // Serial.println(mic_udp_buffer[1]);
+    // printf("%d,", mic_udp_buffer[0]);
+
+    // Optional: reduce volume slightly to prevent clipping
+    for (int i = 0; i < 256; i++)
     {
-        rgb_led_loop(&rgb_led_dev);
-        return;
+        mic_udp_buffer[i] /= 2;
     }
 
-    /* Read all packages to stay in sync, but play only the latest (newest one). */
+    udp.beginPacket(remote_ip, 4210);
+    udp.write((uint8_t *)mic_udp_buffer, sizeof(mic_udp_buffer));
+    udp.endPacket();
+
+    // Speaker muted (silence to avoid feedback)
+    static int16_t silence[256] = {0};
+    spk_drv_write_256_to_512(&spk_drv_dev, silence);
+
+#endif
+
+#ifdef ROLE_RECEIVER
+    /* --- Receiver mode: listen for UDP audio and play on speaker --- */
     int16_t latest_frame[256];
     bool have_frame = false;
-    static int16_t silence[256] = {0};
     int packetSize;
 
     while ((packetSize = udp.parsePacket()) > 0)
     {
-        /* Skip packets from this device (should never happen). */
-        // if (udp.remoteIP() == WiFi.localIP())
-        // {
-        //     int16_t dump[256];
-        //     udp.read((char *)dump, sizeof(dump));
-        //     continue;
-        // }
-
-        int16_t tmp[256];
-        udp.read((char *)tmp, sizeof(tmp));     // Read current package to stay in sync.
-        memcpy(latest_frame, tmp, sizeof(tmp)); // Save only the latest one.
+        udp.read((char *)latest_frame, sizeof(latest_frame));
         have_frame = true;
     }
 
-    if (have_frame == true)
+    if (have_frame)
     {
         spk_drv_write_256_to_512(&spk_drv_dev, latest_frame);
     }
     else
     {
-        // No new audio received, play zeros (silence).
+        // No new data → play silence
+        static int16_t silence[256] = {0};
         spk_drv_write_256_to_512(&spk_drv_dev, silence);
     }
 
-    int16_t mic_udp_buffer[256];
-    mic_drv_i2s_read_256(&mic_drv_dev, mic_udp_buffer);
-
-    udp.beginPacket(remote_ip, UDP_PORT);
-    udp.write((uint8_t *)mic_udp_buffer, sizeof(mic_udp_buffer));
-    udp.endPacket();
-
-    rgb_led_loop(&rgb_led_dev);
+    // Microphone inactive (flush DMA to keep buffer clean)
+    mic_drv_adc_i2s_clear_dma_buffer(&mic_drv_dev);
+#endif
 }
 
 void call_incoming_loop()
@@ -202,7 +263,7 @@ void call_led_control_set_during_call()
 
 void call_clear_audio_buffers()
 {
-    mic_drv_i2s_clear_dma_buffer(&mic_drv_dev);
+    mic_drv_adc_i2s_clear_dma_buffer(&mic_drv_dev);
     spk_drv_clear_dma_buffer(&spk_drv_dev);
 }
 

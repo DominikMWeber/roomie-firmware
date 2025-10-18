@@ -8,17 +8,22 @@
 
 #ifndef __PERIPHERAL_CONFIG_H__
 #define __PERIPHERAL_CONFIG_H__
+#include "driver/adc.h"
 
 #ifdef __cplusplus
 extern "C"
 {
 #endif
 
+#define ROLE_SENDER
+// #define ROLE_RECEIVER
+
 // TODO: +++ Put all ESP32 peripherals (Timer, I2S, GPIOs) here
 // TODO: + Refactor defines with ..._PIN
 #define USE_MIC_BACKEND_ADC 0 // Use I2S microphone instead of ADC mic.
 
-#define MIC_ADC_IN_PIN 36
+#define MIC_ADC_UNIT ADC_UNIT_1
+#define MIC_ADC_CHANNEL ADC1_CHANNEL_6 // GPIO34
 
 /* Configuration for I2S Microphone */
 #define USE_MIC_BACKEND_I2S 1 // Use I2S microphone instead of ADC mic.
