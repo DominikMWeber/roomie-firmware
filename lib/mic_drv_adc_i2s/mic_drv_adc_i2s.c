@@ -56,7 +56,7 @@ int mic_drv_adc_i2s_open(mic_drv_adc_i2s_t *dev, const mic_drv_adc_i2s_config_t 
         .intr_alloc_flags = ESP_INTR_FLAG_LEVEL1,
         .dma_buf_count = 4,
         .dma_buf_len = MIC_DRV_ADC_I2S_DMA_BUF_LEN,
-        .use_apll = false,
+        .use_apll = false, // better: true
         .tx_desc_auto_clear = false,
         .fixed_mclk = 0};
 
@@ -66,6 +66,15 @@ int mic_drv_adc_i2s_open(mic_drv_adc_i2s_t *dev, const mic_drv_adc_i2s_config_t 
     }
 
     if (i2s_set_adc_mode(cfg->adc_unit, cfg->channel) != ESP_OK)
+    {
+        return MIC_DRV_ADC_I2S_ERROR;
+    }
+
+    /* Set clock again, since sample rate configuration above might not be implemented with Arduino framework (possible bug!). */
+    if (i2s_set_clk(cfg->port,
+                    cfg->sample_rate,
+                    I2S_BITS_PER_SAMPLE_16BIT,
+                    I2S_CHANNEL_MONO) != ESP_OK)
     {
         return MIC_DRV_ADC_I2S_ERROR;
     }
@@ -86,41 +95,22 @@ void mic_drv_adc_i2s_read_256(const mic_drv_adc_i2s_t *dev, int16_t *mic_buffer)
     uint8_t dma_bytes[MIC_DRV_ADC_I2S_SAMPLE_LEN_256 * 2];
     size_t bytes_read = 0;
 
-    // Liest 256 Samples (512 Bytes) aus dem I2S DMA-Buffer
+    // Read 256 samples (512 bytes) from I2S DMA buffer
     i2s_read(dev->port, dma_bytes, sizeof(dma_bytes), &bytes_read, portMAX_DELAY);
-
-    // --- DC-Tracking (langsamer Lowpass) ---
-    static float dc_offset = 1500.0f; // Startwert: ~1.25V Bias bei 12-bit (≈1420–1700)
-    const float beta = 0.001f;        // DC-Tracking Geschwindigkeit (kleiner = langsamer)
-
-    // --- Hochpass-Filter (1. Ordnung) gegen Rest-DC und "Badezimmer" ---
-    static float y_prev = 0.0f, x_prev = 0.0f;
-    const float alpha = 0.985f; // ≈200 Hz Cutoff bei 8 kHz Sampling
 
     for (int i = 0; i < MIC_DRV_ADC_I2S_SAMPLE_LEN_256; i++)
     {
-        // 1. 16-Bit-Wort im DMA-Puffer (Little-Endian zusammenbauen)
-        uint16_t sample16 = (uint16_t)dma_bytes[2 * i] | ((uint16_t)dma_bytes[2 * i + 1] << 8);
+        int16_t no_offset_sample = 0;
+        int16_t scaled_sample = 0;
+        uint16_t adc_sample_16 = (uint16_t)dma_bytes[2 * i] |           // LSB
+                                 ((uint16_t)dma_bytes[2 * i + 1] << 8); // MSB
 
-        // 2. 12-Bit-ADC-Wert extrahieren (linksjustiert → rechtsjustiert)
-        uint16_t adc12 = sample16 >> 4; // gültig: Bits [15:4]
+        adc_sample_16 = adc_sample_16 & 0x0FFF;                                        // Mask to 12 bits from ADC
+        no_offset_sample = ((int16_t)adc_sample_16) - MIC_DRV_ADC_I2S_DC_OFFSET_1_25V; // Remove DC offset.
 
-        // 3. In signed konvertieren (um 0 herum zentrieren)
-        //    DC-Offset dynamisch verfolgen und abziehen
-        dc_offset = (1.0f - beta) * dc_offset + beta * adc12;
-        float centered = (float)adc12 - dc_offset;
+        scaled_sample = no_offset_sample << 4; // Scale 12 bit to 16 bit.
 
-        // 4. Leichter Hochpass (entfernt Rest-DC + tiefe Resonanzen)
-        float y = alpha * (y_prev + centered - x_prev);
-        x_prev = centered;
-        y_prev = y;
-
-        // 5. 12-bit → 16-bit skalieren und etwas absenken, um Clipping zu vermeiden
-        int32_t sample16_out = (int32_t)(y * 16.0f); // (<<4)
-        sample16_out /= 2;                           // leichte Lautstärkereduktion
-
-        // 6. In Ausgabepuffer schreiben
-        mic_buffer[i] = (int16_t)sample16_out;
+        mic_buffer[i] = scaled_sample;
     }
 }
 

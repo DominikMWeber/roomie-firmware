@@ -58,7 +58,7 @@ void call_init()
     /* Speaker setup. */
     const spk_drv_config_t spk_drv_config = {
         .port = I2S_SPK_PORT,
-        .channel = I2S_CHANNEL_FMT_ALL_LEFT, // TODO. I2S channel description should be encapsulated in the driver module
+        .channel = I2S_CHANNEL_FMT_ONLY_LEFT, // TODO. I2S channel description should be encapsulated in the driver module
         .bck_pin = SPK_SCK,
         .ws_pin = SPK_WS,
         .data_out_pin = SPK_SD,
@@ -161,19 +161,37 @@ void call_loop()
     rgb_led_loop(&rgb_led_dev);
 
 #ifdef ROLE_SENDER
+
     /* --- Sender mode: capture microphone and transmit via UDP --- */
     int16_t mic_udp_buffer[256];
+
+    // // --- sample-rate diagnostic state (static so it persists across calls) ---
+    // static unsigned long lastPrint = 0;
+    // static unsigned long startMillis = millis();
+    // static size_t totalSamples = 0;
+
+    // // read exactly 256 samples from your driver
+    // mic_drv_adc_i2s_read_256(&mic_drv_dev, mic_udp_buffer);
+    // totalSamples += 256;
+
+    // // ---- print effective sample rate every ~2 seconds ----
+    // if (millis() - lastPrint >= 2000)
+    // {
+    //     unsigned long elapsed = millis() - startMillis;
+    //     float seconds = elapsed / 1000.0f;
+    //     float rate = (seconds > 0.0f) ? (totalSamples / seconds) : 0.0f;
+
+    //     Serial.printf("[ADC] Effective sample rate: %.1f Hz\n", rate);
+
+    //     // reset window
+    //     totalSamples = 0;
+    //     startMillis = millis();
+    //     lastPrint = millis();
+    // }
+
     mic_drv_adc_i2s_read_256(&mic_drv_dev, mic_udp_buffer);
 
     Serial.println(mic_udp_buffer[0]);
-    // Serial.println(mic_udp_buffer[1]);
-    // printf("%d,", mic_udp_buffer[0]);
-
-    // Optional: reduce volume slightly to prevent clipping
-    for (int i = 0; i < 256; i++)
-    {
-        mic_udp_buffer[i] /= 2;
-    }
 
     udp.beginPacket(remote_ip, 4210);
     udp.write((uint8_t *)mic_udp_buffer, sizeof(mic_udp_buffer));
@@ -186,30 +204,43 @@ void call_loop()
 #endif
 
 #ifdef ROLE_RECEIVER
-    /* --- Receiver mode: listen for UDP audio and play on speaker --- */
-    int16_t latest_frame[256];
-    bool have_frame = false;
-    int packetSize;
+    static int16_t latest_frame[256];
+    static bool have_frame = false;
 
+    int packetSize;
     while ((packetSize = udp.parsePacket()) > 0)
     {
-        udp.read((char *)latest_frame, sizeof(latest_frame));
-        have_frame = true;
+        // Skip packets that come from our own device
+        if (udp.remoteIP() == WiFi.localIP())
+        {
+            uint8_t dump[512];
+            udp.read((char *)dump, sizeof(dump));
+            continue;
+        }
+
+        // Read the newest packet and keep only the latest one
+        int16_t tmp[256];
+        int bytesRead = udp.read((char *)tmp, sizeof(tmp));
+        if (bytesRead == sizeof(tmp))
+        {
+            memcpy(latest_frame, tmp, sizeof(tmp));
+            have_frame = true;
+        }
     }
 
+    // Play the latest received audio frame
     if (have_frame)
     {
-        spk_drv_write_256_to_512(&spk_drv_dev, latest_frame);
-    }
-    else
-    {
-        // No new data → play silence
-        static int16_t silence[256] = {0};
-        spk_drv_write_256_to_512(&spk_drv_dev, silence);
-    }
+        size_t bytes_written = 0;
 
-    // Microphone inactive (flush DMA to keep buffer clean)
-    mic_drv_adc_i2s_clear_dma_buffer(&mic_drv_dev);
+        // --- MONO version (recommended for 8 kHz intercom) ---
+        spk_drv_write_256(&spk_drv_dev, latest_frame);
+
+        // --- OR stereo version if you configured TX as stereo ---
+        // spk_drv_write_256_to_512(&spk_drv_dev, latest_frame);
+
+        have_frame = false;
+    }
 #endif
 }
 

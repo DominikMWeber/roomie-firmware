@@ -15,8 +15,8 @@ extern "C"
 {
 #endif
 
-#define ROLE_SENDER
-// #define ROLE_RECEIVER
+// #define ROLE_SENDER
+#define ROLE_RECEIVER
 
 // TODO: +++ Put all ESP32 peripherals (Timer, I2S, GPIOs) here
 // TODO: + Refactor defines with ..._PIN
