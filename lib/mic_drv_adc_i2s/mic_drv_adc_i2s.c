@@ -13,7 +13,6 @@
 /* ###### Private defines ###### */
 #define MIC_DRV_ADC_I2S_DMA_BUF_LEN 256
 #define MIC_DRV_ADC_I2S_SAMPLE_LEN_256 256
-#define MIC_DRV_ADC_I2S_NOISE_THRESHOLD 20 // Optional: suppress very small signals
 #define MIC_DRV_ADC_I2S_DC_OFFSET_1_25V 1420
 
 /* ###### Private variables ###### */
@@ -56,7 +55,7 @@ int mic_drv_adc_i2s_open(mic_drv_adc_i2s_t *dev, const mic_drv_adc_i2s_config_t 
         .intr_alloc_flags = ESP_INTR_FLAG_LEVEL1,
         .dma_buf_count = 4,
         .dma_buf_len = MIC_DRV_ADC_I2S_DMA_BUF_LEN,
-        .use_apll = false, // better: true
+        .use_apll = true,
         .tx_desc_auto_clear = false,
         .fixed_mclk = 0};
 
