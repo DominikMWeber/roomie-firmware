@@ -15,13 +15,15 @@ extern "C"
 {
 #endif
 
-// #define ROLE_SENDER
+//#define ROLE_SENDER
 #define ROLE_RECEIVER
 
-// TODO: +++ Put all ESP32 peripherals (Timer, I2S, GPIOs) here
-// TODO: + Refactor defines with ..._PIN
-#define USE_MIC_BACKEND_ADC 0 // Use I2S microphone instead of ADC mic.
+    // TODO: +++ Put all ESP32 peripherals (Timer, I2S, GPIOs) here
 
+#define I2S_MIC_PORT I2S_NUM_0
+#define I2S_SPK_PORT I2S_NUM_1
+
+// TODO: + Refactor defines with ..._PIN
 #define MIC_ADC_UNIT ADC_UNIT_1
 #define MIC_ADC_CHANNEL ADC1_CHANNEL_6 // GPIO34
 

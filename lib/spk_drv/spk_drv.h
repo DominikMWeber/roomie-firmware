@@ -29,12 +29,11 @@ extern "C"
      */
     typedef struct
     {
-        i2s_port_t port;           ///< I2S port (0 or 1 on ESP32).
-        i2s_channel_fmt_t channel; ///< I2S channel for left, right or stereo.
-        int bck_pin;               ///< GPIO pin for bus clock for speaker.
-        int ws_pin;                ///< GPIO pin for word select for speaker.
-        int data_out_pin;          ///< GPIO pin for output data for speaker.
-        int sample_rate;           ///< Sample rate for speaker in 1/s.
+        i2s_port_t port;  ///< I2S port (0 or 1 on ESP32).
+        int bck_pin;      ///< GPIO pin for bus clock for speaker.
+        int ws_pin;       ///< GPIO pin for word select for speaker.
+        int data_out_pin; ///< GPIO pin for output data for speaker.
+        int sample_rate;  ///< Sample rate for speaker in 1/s.
 
     } spk_drv_config_t;
 
@@ -83,7 +82,7 @@ extern "C"
      * @brief   Clears the I2S DMA buffer of the speaker to remove residual audio data.
      *
      * @param[in] dev Driver instance struct
-     * 
+     *
      * @return  Error code (0 or -1)
      */
     int spk_drv_clear_dma_buffer(const spk_drv_t *dev);

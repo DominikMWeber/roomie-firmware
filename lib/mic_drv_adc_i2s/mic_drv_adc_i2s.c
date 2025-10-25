@@ -4,7 +4,6 @@
 #include <stdlib.h>
 #include <stdint.h>
 #include <stddef.h>
-#include <math.h>
 //
 #include <driver/i2s.h>
 #include <driver/adc.h>
@@ -23,7 +22,7 @@
 
 int mic_drv_adc_i2s_open(mic_drv_adc_i2s_t *dev, const mic_drv_adc_i2s_config_t *cfg)
 {
-    if (dev == NULL || cfg == NULL)
+    if (!dev || !cfg)
     {
         return MIC_DRV_ADC_I2S_ERROR;
     }
@@ -55,7 +54,7 @@ int mic_drv_adc_i2s_open(mic_drv_adc_i2s_t *dev, const mic_drv_adc_i2s_config_t 
         .intr_alloc_flags = ESP_INTR_FLAG_LEVEL1,
         .dma_buf_count = 4,
         .dma_buf_len = MIC_DRV_ADC_I2S_DMA_BUF_LEN,
-        .use_apll = true,
+        .use_apll = true, // Use APLL for correct sample rate, without that, sample rate will be ignored in Arduino framework
         .tx_desc_auto_clear = false,
         .fixed_mclk = 0};
 
@@ -89,7 +88,9 @@ int mic_drv_adc_i2s_open(mic_drv_adc_i2s_t *dev, const mic_drv_adc_i2s_config_t 
 void mic_drv_adc_i2s_read_256(const mic_drv_adc_i2s_t *dev, int16_t *mic_buffer)
 {
     if (!dev || !mic_buffer)
+    {
         return;
+    }
 
     uint8_t dma_bytes[MIC_DRV_ADC_I2S_SAMPLE_LEN_256 * 2];
     size_t bytes_read = 0;
@@ -115,7 +116,7 @@ void mic_drv_adc_i2s_read_256(const mic_drv_adc_i2s_t *dev, int16_t *mic_buffer)
 
 int mic_drv_adc_i2s_clear_dma_buffer(const mic_drv_adc_i2s_t *dev)
 {
-    if (dev == NULL)
+    if (!dev)
     {
         return MIC_DRV_ADC_I2S_ERROR;
     }
@@ -130,7 +131,7 @@ int mic_drv_adc_i2s_clear_dma_buffer(const mic_drv_adc_i2s_t *dev)
 
 int mic_drv_adc_i2s_close(const mic_drv_adc_i2s_t *dev)
 {
-    if (dev == NULL)
+    if (!dev)
     {
         return MIC_DRV_ADC_I2S_ERROR;
     }

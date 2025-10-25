@@ -37,7 +37,7 @@ int spk_drv_open(spk_drv_t *dev, const spk_drv_config_t *cfg)
         .mode = i2s_mode,
         .sample_rate = cfg->sample_rate,
         .bits_per_sample = I2S_BITS_PER_SAMPLE_16BIT,
-        .channel_format = cfg->channel,
+        .channel_format = I2S_CHANNEL_FMT_ONLY_LEFT, // TODO: + Make configurable (left, right, stereo) --- TODO: +++ Make configurable (left, right, stereo)
         .communication_format = I2S_COMM_FORMAT_STAND_I2S,
         .intr_alloc_flags = ESP_INTR_FLAG_LEVEL1,
         .dma_buf_count = 3,
@@ -102,11 +102,6 @@ int spk_drv_clear_dma_buffer(const spk_drv_t *dev)
     {
         return SPK_DRV_ERROR;
     }
-
-    // Optional: Ein Frame Stille schreiben, damit der DMA-Loop aktiv bleibt
-    // int16_t silence[256] = {0};
-    // size_t bytes_written;
-    // i2s_write(dev->port, silence, sizeof(silence), &bytes_written, portMAX_DELAY);
 
     return SPK_DRV_OK;
 }

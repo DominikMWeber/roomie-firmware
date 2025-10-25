@@ -156,7 +156,7 @@ void loop()
   }
   case FSM_STATE_INCOMING:
   {
-    // call_incoming_loop();
+    call_incoming_loop();
     break;
   }
   case FSM_STATE_DURING_CALL:
@@ -166,7 +166,7 @@ void loop()
   }
   case FSM_STATE_OUTGOING:
   {
-    // call_outgoing_loop();
+    call_outgoing_loop();
     break;
   }
   }

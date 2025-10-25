@@ -14,11 +14,7 @@
 #include "call_led_control.h"
 
 /* ###### Private defines ###### */
-#define SAMPLE_RATE 8000
-
-// TODO: +++ Hardware specific defines should not be in application code
-#define I2S_MIC_PORT I2S_NUM_0
-#define I2S_SPK_PORT I2S_NUM_1
+#define SAMPLE_RATE 8000 // 8 kHz sample rate for intercom audio
 
 /* ###### Private functions ###### */
 static void sd_to_speaker(bool incoming);
@@ -49,8 +45,7 @@ void call_init()
         .port = I2S_MIC_PORT,
         .adc_unit = MIC_ADC_UNIT, // Use ADC1 (ADC2 conflicts with Wi-Fi)
         .channel = (adc_channel_t)MIC_ADC_CHANNEL,
-        .sample_rate = SAMPLE_RATE // Typically 8 kHz or 16 kHz
-    };
+        .sample_rate = SAMPLE_RATE};
 
     // TODO: + Check for relevant error codes in firmware.
     mic_drv_adc_i2s_open(&mic_drv_dev, &mic_drv_config);
@@ -58,7 +53,6 @@ void call_init()
     /* Speaker setup. */
     const spk_drv_config_t spk_drv_config = {
         .port = I2S_SPK_PORT,
-        .channel = I2S_CHANNEL_FMT_ONLY_LEFT, // TODO. I2S channel description should be encapsulated in the driver module
         .bck_pin = SPK_SCK,
         .ws_pin = SPK_WS,
         .data_out_pin = SPK_SD,
@@ -367,6 +361,6 @@ static void sd_to_speaker(bool incoming)
         memset(pcm_buffer, 0, sizeof(pcm_buffer));
         memcpy(pcm_buffer, read_sd_buffer, bytes_read);
 
-        spk_drv_write_256_to_512(&spk_drv_dev, pcm_buffer);
+        spk_drv_write_256(&spk_drv_dev, pcm_buffer);
     }
 }
