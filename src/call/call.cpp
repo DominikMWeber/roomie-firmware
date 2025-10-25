@@ -156,6 +156,19 @@ void call_init()
 //     rgb_led_loop(&rgb_led_dev);
 // }
 
+// /* Measured sample rate (updated during recording). */
+// static float g_measured_sample_rate_hz = 0.0f;
+// /* Sample-rate measurement helpers (measures based on time between mic read blocks).
+//     Uses a small circular buffer of recent intervals to compute a moving average. */
+// #define MIC_SAMPLE_BLOCK_SIZE 256
+// #define SAMPLE_RATE_WINDOW 8
+// static unsigned long g_last_mic_read_us = 0;
+// static unsigned long g_interval_buf_us[SAMPLE_RATE_WINDOW] = {0};
+// static int g_interval_idx = 0;
+// static bool g_interval_filled = false;
+// static unsigned long g_last_rate_print_ms = 0;
+// static unsigned long g_last_delta_us = 0;
+
 void call_loop()
 {
     rgb_led_loop(&rgb_led_dev);
@@ -165,41 +178,58 @@ void call_loop()
     /* --- Sender mode: capture microphone and transmit via UDP --- */
     int16_t mic_udp_buffer[256];
 
-    // // --- sample-rate diagnostic state (static so it persists across calls) ---
-    // static unsigned long lastPrint = 0;
-    // static unsigned long startMillis = millis();
-    // static size_t totalSamples = 0;
-
-    // // read exactly 256 samples from your driver
-    // mic_drv_adc_i2s_read_256(&mic_drv_dev, mic_udp_buffer);
-    // totalSamples += 256;
-
-    // // ---- print effective sample rate every ~2 seconds ----
-    // if (millis() - lastPrint >= 2000)
-    // {
-    //     unsigned long elapsed = millis() - startMillis;
-    //     float seconds = elapsed / 1000.0f;
-    //     float rate = (seconds > 0.0f) ? (totalSamples / seconds) : 0.0f;
-
-    //     Serial.printf("[ADC] Effective sample rate: %.1f Hz\n", rate);
-
-    //     // reset window
-    //     totalSamples = 0;
-    //     startMillis = millis();
-    //     lastPrint = millis();
-    // }
-
     mic_drv_adc_i2s_read_256(&mic_drv_dev, mic_udp_buffer);
 
-    Serial.println(mic_udp_buffer[0]);
+    // // --- Measure sample rate based on time between mic read calls ---
+    // unsigned long now_us = micros();
+    // if (g_last_mic_read_us != 0)
+    // {
+    //     unsigned long delta_us = now_us - g_last_mic_read_us;
+    //     g_interval_buf_us[g_interval_idx++] = delta_us;
+    //     g_last_delta_us = delta_us;
+    //     if (g_interval_idx >= SAMPLE_RATE_WINDOW)
+    //     {
+    //         g_interval_idx = 0;
+    //         g_interval_filled = true;
+    //     }
+
+    //     int count = g_interval_filled ? SAMPLE_RATE_WINDOW : g_interval_idx;
+    //     unsigned long sum = 0;
+    //     for (int i = 0; i < count; ++i)
+    //         sum += g_interval_buf_us[i];
+
+    //     if (count > 0 && sum > 0)
+    //     {
+    //         float avg_delta_us = (float)sum / (float)count;
+    //         g_measured_sample_rate_hz = (float)MIC_SAMPLE_BLOCK_SIZE * 1000000.0f / avg_delta_us;
+    //     }
+    // }
+    // g_last_mic_read_us = now_us;
+
+    // // occasional print every 1s (print last delta and moving average)
+    // if (millis() - g_last_rate_print_ms >= 1000)
+    // {
+    //     int count = g_interval_filled ? SAMPLE_RATE_WINDOW : g_interval_idx;
+    //     unsigned long sum = 0;
+    //     for (int i = 0; i < count; ++i)
+    //         sum += g_interval_buf_us[i];
+    //     float avg_delta_us = (count > 0) ? ((float)sum / (float)count) : 0.0f;
+    //     float avg_rate = (avg_delta_us > 0.0f) ? ((float)MIC_SAMPLE_BLOCK_SIZE * 1000000.0f / avg_delta_us) : 0.0f;
+    //     Serial.printf("[ADC] Measured sample rate (moving): %.1f Hz, avg_delta=%0.1f us, last_delta=%u us\n",
+    //                   avg_rate, avg_delta_us, (unsigned)g_last_delta_us);
+    //     g_last_rate_print_ms = millis();
+    // }
+
+    // // debug: print first sample occasionally
+    // // Serial.println(mic_udp_buffer[0]);
 
     udp.beginPacket(remote_ip, 4210);
     udp.write((uint8_t *)mic_udp_buffer, sizeof(mic_udp_buffer));
     udp.endPacket();
 
-    // Speaker muted (silence to avoid feedback)
+    // Speaker muted(silence to avoid feedback)
     static int16_t silence[256] = {0};
-    spk_drv_write_256_to_512(&spk_drv_dev, silence);
+    spk_drv_write_256(&spk_drv_dev, silence);
 
 #endif
 
