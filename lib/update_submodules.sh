@@ -4,6 +4,7 @@
 # --------------------
 # Updates all git submodules to their latest remote commits.
 # Commits the updated submodule pointers in the main repository.
+# Waits for user input before closing.
 #
 # Usage:
 #   ./update_submodules.sh
@@ -36,4 +37,6 @@ fi
 
 echo
 echo "Done."
+echo
+read -p "Press ENTER to exit..."
 
