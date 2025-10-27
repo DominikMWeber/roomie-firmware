@@ -13,6 +13,9 @@
 // Application includes
 #include "call_led_control.h"
 
+// TODO: +++ Improve audio quality
+// TODO: +++ Add Automatic Voice Switch (VOX)
+
 /* ###### Private defines ###### */
 #define SAMPLE_RATE 8000 // 8 kHz sample rate for intercom audio
 

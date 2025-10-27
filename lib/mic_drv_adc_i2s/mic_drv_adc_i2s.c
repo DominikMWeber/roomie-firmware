@@ -108,6 +108,8 @@ void mic_drv_adc_i2s_read_256(const mic_drv_adc_i2s_t *dev, int16_t *mic_buffer)
         adc_sample_16 = adc_sample_16 & 0x0FFF;                                        // Mask to 12 bits from ADC
         no_offset_sample = ((int16_t)adc_sample_16) - MIC_DRV_ADC_I2S_DC_OFFSET_1_25V; // Remove DC offset.
 
+        // TODO: +++ Apply high pass filter here
+
         scaled_sample = no_offset_sample << 4; // Scale 12 bit to 16 bit.
 
         mic_buffer[i] = scaled_sample;

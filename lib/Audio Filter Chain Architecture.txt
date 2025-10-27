@@ -1,0 +1,132 @@
+Yes — I know exactly what you mean 👍
+You want a **mapping**: for each *filter block* in your *audio chain*, which **modules** (from which of the three DSP layers) you actually need to implement — i.e., a dependency breakdown that shows *what belongs where* in your new library architecture.
+
+Let’s do this cleanly for your **intercom voice chain** (the one we discussed earlier: DC blocker → band-pass → notch → spectral denoise).
+
+---
+
+# 🎧 Example Chain: “Voice Preprocessing / Noise Reduction”
+
+**Processing path:**
+
+```
+Mic Input 
+→ DC Blocker 
+→ Band-pass (HP + LP)
+→ Notch Filter (50/60 Hz)
+→ Spectral Denoiser (optional FFT stage)
+→ Output to speaker / encoder
+```
+
+Below: the detailed **module dependency list** for each block according to your 3-layer architecture.
+
+---
+
+## 1️⃣ DC Blocker Filter
+
+| Layer                      | Required Modules                           | Purpose                                                             |
+| :------------------------- | :----------------------------------------- | :------------------------------------------------------------------ |
+| **Layer 1 (core)**         | `core/onepole.c/.h` (simple IIR primitive) | 1st-order IIR structure (y[n]=x[n]-x[n-1]+a*y[n-1])                 |
+| **Layer 2 (filter types)** | `filters/dc_blocker.c/.h`                  | Wrapper computing coefficient `a = exp(-2πfc/fs)` and init function |
+| **Layer 3 (chain)**        | `chains/voice_preproc.c/.h`                | Calls `dc_blocker_process()` as first stage                         |
+
+---
+
+## 2️⃣ High-Pass Filter (Speech lower cutoff ≈ 150–300 Hz)
+
+| Layer       | Required Modules            | Purpose                                                                                       |
+| :---------- | :-------------------------- | :-------------------------------------------------------------------------------------------- |
+| **Layer 1** | `core/biquad.c/.h`          | Generic biquad process (SOS form)                                                             |
+| **Layer 2** | `filters/hp_filter.c/.h`    | Coefficient design (Butterworth/Chebyshev) using bilinear transform; creates array of biquads |
+| **Layer 3** | `chains/voice_preproc.c/.h` | Initializes HP filter with fs, fc; processes audio block                                      |
+
+*(Internally may use `filter_design.c/.h` with `butterworth_hp_design()` function to generate coefficients.)*
+
+---
+
+## 3️⃣ Low-Pass Filter (Speech upper cutoff ≈ 3–4 kHz)
+
+| Layer       | Required Modules            | Purpose                                       |
+| :---------- | :-------------------------- | :-------------------------------------------- |
+| **Layer 1** | `core/biquad.c/.h`          | Same biquad primitive                         |
+| **Layer 2** | `filters/lp_filter.c/.h`    | Coefficient generation via bilinear transform |
+| **Layer 3** | `chains/voice_preproc.c/.h` | Combines with HP to form band-pass response   |
+
+---
+
+## 4️⃣ Notch Filter (e.g., 50/60 Hz mains hum)
+
+| Layer       | Required Modules            | Purpose                                          |
+| :---------- | :-------------------------- | :----------------------------------------------- |
+| **Layer 1** | `core/biquad.c/.h`          | Biquad primitive again                           |
+| **Layer 2** | `filters/notch_filter.c/.h` | Designs notch coefficients for given f0, Q, fs   |
+| **Layer 3** | `chains/voice_preproc.c/.h` | Optional insertion (configurable enable/disable) |
+
+---
+
+## 5️⃣ Spectral Denoiser (Wiener / Spectral Subtraction)
+
+| Layer       | Required Modules                                                    | Purpose                                                                        |
+| :---------- | :------------------------------------------------------------------ | :----------------------------------------------------------------------------- |
+| **Layer 1** | `core/fft.c/.h` + `core/math_utils.c/.h`                            | FFT, magnitude computation, smoothing                                          |
+| **Layer 2** | `filters/spectral_subtraction.c/.h` or `filters/wiener_filter.c/.h` | Frame-based algorithm (noise estimation, gain computation)                     |
+| **Layer 3** | `chains/noise_reduction.c/.h`                                       | Manages windowing, overlap-add, noise adaptation; optional in intercom RX path |
+
+---
+
+## 6️⃣ Optional: Automatic Gain Control (AGC) or limiter
+
+| Layer       | Required Modules                       | Purpose                                       |
+| :---------- | :------------------------------------- | :-------------------------------------------- |
+| **Layer 1** | `core/math_utils.c/.h` (RMS, abs, log) |                                               |
+| **Layer 2** | `filters/agc.c/.h`                     | Implements envelope detector, gain update law |
+| **Layer 3** | `chains/intercom_tx_chain.c/.h`        | Keeps output amplitude stable before transmit |
+
+---
+
+# 🧭 Summary Overview
+
+| Filter Block      | Core (Layer 1)  | Filter Logic (Layer 2)        | Chain (Layer 3)   |
+| :---------------- | :-------------- | :---------------------------- | :---------------- |
+| DC Blocker        | onepole         | dc_blocker                    | voice_preproc     |
+| HP Filter         | biquad          | hp_filter + filter_design     | voice_preproc     |
+| LP Filter         | biquad          | lp_filter + filter_design     | voice_preproc     |
+| Notch             | biquad          | notch_filter                  | voice_preproc     |
+| Spectral Denoiser | fft, math_utils | spectral_subtraction / wiener | noise_reduction   |
+| AGC / Limiter     | math_utils      | agc                           | intercom_tx_chain |
+
+---
+
+## 🧰 Supporting shared modules
+
+* `filter_design.c/.h` – generic bilinear transform, Butterworth coefficient computation.
+* `window.c/.h` – Hann/Hamming window generation for spectral blocks.
+* `vec.c/.h` – vector ops for magnitude/smoothing.
+
+These are reused by multiple Layer 2 filters.
+
+---
+
+## 🔩 Example dependency flow (visual)
+
+```
+voice_preproc.c
+   ├─ dc_blocker.c  ──> onepole.c
+   ├─ hp_filter.c   ──> biquad.c + filter_design.c
+   ├─ lp_filter.c   ──> biquad.c + filter_design.c
+   └─ notch_filter.c──> biquad.c
+```
+
+and for the spectral branch:
+
+```
+noise_reduction.c
+   ├─ spectral_subtraction.c ──> fft.c + math_utils.c + window.c
+   └─ wiener_filter.c         ──> fft.c + math_utils.c
+```
+
+---
+
+If you want, I can produce a **full header outline (with struct and init/process prototypes)** for each module — so you can start implementing them consistently across all layers.
+Would you like me to generate that next?
+
