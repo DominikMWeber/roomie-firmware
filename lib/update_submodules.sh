@@ -3,7 +3,7 @@
 # update_submodules.sh
 # --------------------
 # Updates all git submodules to their latest remote commits.
-# Commits the updated submodule pointers in the main repository.
+# Does not create any commits in the main repository.
 # Waits for user input before closing.
 #
 # Usage:
@@ -24,19 +24,7 @@ git submodule update --remote --merge
 
 echo
 echo "Submodules updated successfully."
-
-# Check if any changes were made
-if [[ -n "$(git status --porcelain)" ]]; then
-    echo "Committing updated submodule references..."
-    git add .
-    git commit -m "Update all submodules to latest remote commits"
-    echo "Commit created."
-else
-    echo "No submodule updates found. Everything is up to date."
-fi
-
-echo
-echo "Done."
+echo "No commits were made to the main repository."
 echo
 read -p "Press ENTER to exit..."
 

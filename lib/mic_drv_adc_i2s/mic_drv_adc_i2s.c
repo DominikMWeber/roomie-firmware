@@ -12,7 +12,6 @@
 /* ###### Private defines ###### */
 #define MIC_DRV_ADC_I2S_DMA_BUF_LEN 256
 #define MIC_DRV_ADC_I2S_SAMPLE_LEN_256 256
-#define MIC_DRV_ADC_I2S_DC_OFFSET_1_25V 1420
 
 /* ###### Private variables ###### */
 
@@ -32,10 +31,19 @@ int mic_drv_adc_i2s_open(mic_drv_adc_i2s_t *dev, const mic_drv_adc_i2s_config_t 
     dev->adc_unit = cfg->adc_unit;
     dev->channel = cfg->channel;
 
+    /* Calculate DC offset in ADC counts from bias voltage
+     * For 12-bit ADC with ADC_ATTEN_DB_12 (0-3.6V range):
+     * ADC counts = (voltage / 3.6V) * 4096 */
+    const float adc_max_voltage = 3.6f;   // ADC_ATTEN_DB_12 max voltage
+    const uint16_t adc_max_counts = 4096; // 12-bit ADC
+    dev->dc_offset = (uint16_t)(cfg->dc_bias_voltage * adc_max_counts / adc_max_voltage);
+
     /* Configure ADC unit and channel */
     if (cfg->adc_unit == ADC_UNIT_1)
     {
         adc1_config_width(ADC_WIDTH_BIT_12);
+
+        // NOTE: Change DC offset calculation if attenuation changes!
         adc1_config_channel_atten(cfg->channel, ADC_ATTEN_DB_12); // 0-3.6V input range
     }
     else
@@ -105,10 +113,8 @@ void mic_drv_adc_i2s_read_256(const mic_drv_adc_i2s_t *dev, int16_t *mic_buffer)
         uint16_t adc_sample_16 = (uint16_t)dma_bytes[2 * i] |           // LSB
                                  ((uint16_t)dma_bytes[2 * i + 1] << 8); // MSB
 
-        adc_sample_16 = adc_sample_16 & 0x0FFF;                                        // Mask to 12 bits from ADC
-        no_offset_sample = ((int16_t)adc_sample_16) - MIC_DRV_ADC_I2S_DC_OFFSET_1_25V; // Remove DC offset.
-
-        // TODO: +++ Apply high pass filter here
+        adc_sample_16 = adc_sample_16 & 0x0FFF;                                // Mask to 12 bits from ADC
+        no_offset_sample = ((int16_t)adc_sample_16) - (int16_t)dev->dc_offset; // Remove DC offset.
 
         scaled_sample = no_offset_sample << 4; // Scale 12 bit to 16 bit.
 

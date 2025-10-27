@@ -48,7 +48,9 @@ void call_init()
         .port = I2S_MIC_PORT,
         .adc_unit = MIC_ADC_UNIT, // Use ADC1 (ADC2 conflicts with Wi-Fi)
         .channel = (adc_channel_t)MIC_ADC_CHANNEL,
-        .sample_rate = SAMPLE_RATE};
+        .sample_rate = SAMPLE_RATE,
+        .dc_bias_voltage = 1.25f, // MAX9814 microphone DC bias voltage
+    };
 
     // TODO: + Check for relevant error codes in firmware.
     mic_drv_adc_i2s_open(&mic_drv_dev, &mic_drv_config);

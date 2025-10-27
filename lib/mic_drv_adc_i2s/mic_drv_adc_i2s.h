@@ -1,6 +1,6 @@
 /** @file mic_drv_adc_i2s.h
  *
- * @brief HAL driver for the MAX9814 microphone with analog output using the ESP32 ADC via I2S interface.
+ * @brief HAL driver for microphones with analog output using the ESP32 ADC via I2S interface.
  * This driver uses the internal ADC of the ESP32 in combination with the I2S peripheral (ADC-DMA mode)
  * to continuously capture analog microphone data with low CPU load.
  *
@@ -35,6 +35,7 @@ extern "C"
         adc_unit_t adc_unit;   ///< ADC unit used for sampling (ADC_UNIT_1 or ADC_UNIT_2).
         adc_channel_t channel; ///< ADC channel corresponding to GPIO pin (e.g. ADC1_CHANNEL_0 for GPIO36).
         int sample_rate;       ///< Sampling rate for the ADC in Hz.
+        float dc_bias_voltage; ///< DC bias voltage of microphone in volts (e.g. 1.25 for MAX9814).
 
     } mic_drv_adc_i2s_config_t;
 
@@ -46,6 +47,7 @@ extern "C"
         i2s_port_t port;       ///< I2S port used for ADC sampling.
         adc_unit_t adc_unit;   ///< ADC unit used.
         adc_channel_t channel; ///< ADC channel used.
+        uint16_t dc_offset;    ///< Calculated DC offset in ADC counts to subtract from samples.
 
     } mic_drv_adc_i2s_t;
 
