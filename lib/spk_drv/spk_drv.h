@@ -1,6 +1,6 @@
 /** @file spk_drv.h
  *
- * @brief HAL driver for the MAX98357a speaker amplifier with I2S interface.
+ * @brief HAL driver for a speaker amplifier with I2S interface.
  * This speaker driver uses one port of the I2S audio interface for each instance.
  *
  * @par

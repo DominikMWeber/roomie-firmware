@@ -26,6 +26,22 @@ int mic_drv_adc_i2s_open(mic_drv_adc_i2s_t *dev, const mic_drv_adc_i2s_config_t 
         return MIC_DRV_ADC_I2S_ERROR;
     }
 
+    /* Validate configuration parameters */
+    if (cfg->sample_rate <= 0 || cfg->sample_rate > 192000)
+    {
+        return MIC_DRV_ADC_I2S_ERROR;
+    }
+
+    if (cfg->port != I2S_NUM_0 && cfg->port != I2S_NUM_1)
+    {
+        return MIC_DRV_ADC_I2S_ERROR;
+    }
+
+    if (cfg->dc_bias_voltage < 0.0f || cfg->dc_bias_voltage > 3.6f)
+    {
+        return MIC_DRV_ADC_I2S_ERROR;
+    }
+
     /* Copy configuration to driver handle */
     dev->port = cfg->port;
     dev->adc_unit = cfg->adc_unit;
@@ -73,6 +89,7 @@ int mic_drv_adc_i2s_open(mic_drv_adc_i2s_t *dev, const mic_drv_adc_i2s_config_t 
 
     if (i2s_set_adc_mode(cfg->adc_unit, cfg->channel) != ESP_OK)
     {
+        i2s_driver_uninstall(cfg->port);
         return MIC_DRV_ADC_I2S_ERROR;
     }
 
@@ -82,11 +99,13 @@ int mic_drv_adc_i2s_open(mic_drv_adc_i2s_t *dev, const mic_drv_adc_i2s_config_t 
                     I2S_BITS_PER_SAMPLE_16BIT,
                     I2S_CHANNEL_MONO) != ESP_OK)
     {
+        i2s_driver_uninstall(cfg->port);
         return MIC_DRV_ADC_I2S_ERROR;
     }
 
     if (i2s_adc_enable(cfg->port) != ESP_OK)
     {
+        i2s_driver_uninstall(cfg->port);
         return MIC_DRV_ADC_I2S_ERROR;
     }
 
