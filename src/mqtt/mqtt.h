@@ -59,6 +59,20 @@ extern "C"
     void mqtt_publish_accept();
 
     /**
+     * @brief   Publish MQTT message for 'voice_activity_start'.
+     *
+     * @return  void
+     */
+    void mqtt_publish_voice_activity_start();
+
+    /**
+     * @brief   Publish MQTT message for 'voice_activity_stop'.
+     *
+     * @return  void
+     */
+    void mqtt_publish_voice_activity_stop();
+
+    /**
      * @brief   Dispatch MQTT messages. Must be called after a message is published.
      *
      * @return  void

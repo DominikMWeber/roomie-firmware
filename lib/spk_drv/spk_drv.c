@@ -53,7 +53,7 @@ int spk_drv_open(spk_drv_t *dev, const spk_drv_config_t *cfg)
         .intr_alloc_flags = ESP_INTR_FLAG_LEVEL1,
         .dma_buf_count = 3,
         .dma_buf_len = SPK_DRV_DMA_BUF_LEN,
-        .use_apll = false, // TODO: +++ Consider APLL with speaker for better clock accuracy (and better audio quality?)
+        .use_apll = true, // TODO: +++ Consider APLL with speaker for better clock accuracy (and better audio quality?)
         .tx_desc_auto_clear = true,
         .fixed_mclk = 0};
 
