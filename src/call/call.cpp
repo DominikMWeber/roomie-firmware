@@ -17,7 +17,7 @@
 #include "mqtt/mqtt.h"
 
 // TODO: +++ Improve audio quality
-// TODO: + Use VOX state to control audio transmission (currently always transmitting)
+// TODO: + Implement adaptive VOX threshold based on ambient noise
 
 /* ###### Private defines ###### */
 #define SAMPLE_RATE 8000 // 8 kHz sample rate for intercom audio
@@ -40,8 +40,8 @@ static sd_drv_t sd_drv_in_dev;        // Audio file on SD card for incoming call
 static sd_drv_t sd_drv_out_dev;       // Audio file on SD card for outgoing call
 
 /* DSP algorithm instances. */
-static vox_t vox_instance;       // Voice activity detection instance
-static bool role_sender = false; // Sending audio is only allowed when in sender role (half-duplex mode, managed via MQTT by roomie server).
+static vox_t vox_instance;                // Voice activity detection instance
+static volatile bool role_sender = false; // Sending audio is only allowed when in sender role (half-duplex mode, managed via MQTT by roomie server).
 
 /* ###### Public function implementation ###### */
 void call_init()
@@ -131,94 +131,15 @@ void call_init()
     }
 }
 
-// void call_loop()
-// {
-//     if (!remote_ip)
-//     {
-//         rgb_led_loop(&rgb_led_dev);
-//         return;
-//     }
-
-//     /* Read all packages to stay in sync, but play only the latest (newest one). */
-//     int16_t latest_frame[256];
-//     bool have_frame = false;
-//     static int16_t silence[256] = {0};
-//     int packetSize;
-
-//     while ((packetSize = udp.parsePacket()) > 0)
-//     {
-//         /* Skip packets from this device (should never happen). */
-//         // if (udp.remoteIP() == WiFi.localIP())
-//         // {
-//         //     int16_t dump[256];
-//         //     udp.read((char *)dump, sizeof(dump));
-//         //     continue;
-//         // }
-
-//         int16_t tmp[256];
-//         udp.read((char *)tmp, sizeof(tmp));     // Read current package to stay in sync.
-//         memcpy(latest_frame, tmp, sizeof(tmp)); // Save only the latest one.
-//         have_frame = true;
-//     }
-
-//     if (have_frame == true)
-//     {
-//         spk_drv_write_256_to_512(&spk_drv_dev, latest_frame);
-//     }
-//     else
-//     {
-//         // No new audio received, play zeros (silence).
-//         spk_drv_write_256_to_512(&spk_drv_dev, silence);
-//     }
-
-//     int16_t mic_udp_buffer[256];
-//     mic_drv_adc_i2s_read_256(&mic_drv_dev, mic_udp_buffer);
-
-//     udp.beginPacket(remote_ip, UDP_PORT);
-//     udp.write((uint8_t *)mic_udp_buffer, sizeof(mic_udp_buffer));
-//     udp.endPacket();
-
-//     rgb_led_loop(&rgb_led_dev);
-// }
-
-// /* Measured sample rate (updated during recording). */
-// static float g_measured_sample_rate_hz = 0.0f;
-// /* Sample-rate measurement helpers (measures based on time between mic read blocks).
-//     Uses a small circular buffer of recent intervals to compute a moving average. */
-// #define MIC_SAMPLE_BLOCK_SIZE 256
-// #define SAMPLE_RATE_WINDOW 8
-// static unsigned long g_last_mic_read_us = 0;
-// static unsigned long g_interval_buf_us[SAMPLE_RATE_WINDOW] = {0};
-// static int g_interval_idx = 0;
-// static bool g_interval_filled = false;
-// static unsigned long g_last_rate_print_ms = 0;
-// static unsigned long g_last_delta_us = 0;
-
-/**
- * @brief Main call processing loop with VOX-based voice activity detection
- *
- * Features:
- * - Voice activity detection with proper millisecond timing
- * - MQTT publishing on voice activity state changes
- * - Real-time audio transmission when voice detected
- * - Integration with Home Automation system
- */
 void call_loop()
 {
     rgb_led_loop(&rgb_led_dev);
 
-#ifdef ROLE_SENDER
-
-    /* --- Sender mode: capture microphone and transmit via UDP --- */
+    /* Always read microphone for VOX detection regardless of role */
     int16_t mic_udp_buffer[256];
     mic_drv_adc_i2s_read_256(&mic_drv_dev, mic_udp_buffer);
 
-    // Time-critical: Send audio data immediately to minimize latency
-    udp.beginPacket(remote_ip, 4210);
-    udp.write((uint8_t *)mic_udp_buffer, sizeof(mic_udp_buffer));
-    udp.endPacket();
-
-    /* VOX processing - detect voice activity */
+    /* VOX processing - detect voice activity (always active for role switching) */
     bool voice_active = vox_process_int16(&vox_instance, mic_udp_buffer, 256);
 
     static bool last_voice_state = false;
@@ -239,73 +160,54 @@ void call_loop()
         last_voice_state = voice_active;
     }
 
-    // Enhanced debug output to understand VOX behavior
-    // static unsigned long last_vox_print = 0;
-    // if (millis() - last_vox_print > 500) // Print every 500ms for better tuning
-    // {
-    //     // Calculate current RMS energy for debugging
-    //     float sum_squares = 0.0f;
-    //     for (int i = 0; i < 256; i++)
-    //     {
-    //         float sample = (float)mic_udp_buffer[i] / 32768.0f; // Normalize to -1.0 to +1.0
-    //         sum_squares += sample * sample;
-    //     }
-    //     float rms_energy = sqrtf(sum_squares / 256.0f);
-
-    //     // Show VOX internal state for debugging
-    //     Serial.printf("VOX: %s | RMS: %.4f | Thresh: %.3f | Smoothed: %.4f | AttackCnt: %d/%d | ReleaseCnt: %d/%d\n",
-    //                   voice_active ? "VOICE" : "quiet",
-    //                   rms_energy, vox_instance.threshold, vox_instance.smoothed_energy,
-    //                   vox_instance.attack_counter, vox_instance.attack_samples,
-    //                   vox_instance.release_counter, vox_instance.release_samples);
-    //     last_vox_print = millis();
-    // }
-
-    // Speaker muted(silence to avoid feedback)
-    static int16_t silence[256] = {0};
-    spk_drv_write_256(&spk_drv_dev, silence);
-
-#endif
-
-#ifdef ROLE_RECEIVER
-    static int16_t latest_frame[256];
-    static bool have_frame = false;
-
-    int packetSize;
-    while ((packetSize = udp.parsePacket()) > 0)
+    if (role_sender == true)
     {
-        // Skip packets that come from our own device
-        if (udp.remoteIP() == WiFi.localIP())
+        /* --- Sender mode: transmit microphone audio via UDP --- */
+        // Time-critical: Send audio data immediately to minimize latency
+        udp.beginPacket(remote_ip, 4210);
+        udp.write((uint8_t *)mic_udp_buffer, sizeof(mic_udp_buffer));
+        udp.endPacket();
+
+        // Speaker muted (silence to avoid feedback)
+        static int16_t silence[256] = {0};
+        spk_drv_write_256(&spk_drv_dev, silence);
+    }
+    else
+    {
+        /* --- Receiver mode: receive and play audio via UDP --- */
+        static int16_t latest_frame[256];
+        static bool have_frame = false;
+
+        int packetSize;
+        while ((packetSize = udp.parsePacket()) > 0)
         {
-            uint8_t dump[512];
-            udp.read((char *)dump, sizeof(dump));
-            continue;
+            // Skip packets that come from our own device
+            if (udp.remoteIP() == WiFi.localIP())
+            {
+                uint8_t dump[512];
+                udp.read((char *)dump, sizeof(dump));
+                continue;
+            }
+
+            // Read the newest packet and keep only the latest one
+            int16_t tmp[256];
+            int bytesRead = udp.read((char *)tmp, sizeof(tmp));
+            if (bytesRead == sizeof(tmp))
+            {
+                memcpy(latest_frame, tmp, sizeof(tmp));
+                have_frame = true;
+            }
         }
 
-        // Read the newest packet and keep only the latest one
-        int16_t tmp[256];
-        int bytesRead = udp.read((char *)tmp, sizeof(tmp));
-        if (bytesRead == sizeof(tmp))
+        // Play the latest received audio frame
+        if (have_frame)
         {
-            memcpy(latest_frame, tmp, sizeof(tmp));
-            have_frame = true;
+            // --- MONO version (recommended for 8 kHz intercom) ---
+            spk_drv_write_256(&spk_drv_dev, latest_frame);
+
+            have_frame = false;
         }
     }
-
-    // Play the latest received audio frame
-    if (have_frame)
-    {
-        size_t bytes_written = 0;
-
-        // --- MONO version (recommended for 8 kHz intercom) ---
-        spk_drv_write_256(&spk_drv_dev, latest_frame);
-
-        // --- OR stereo version if you configured TX as stereo ---
-        // spk_drv_write_256_to_512(&spk_drv_dev, latest_frame);
-
-        have_frame = false;
-    }
-#endif
 }
 
 void call_incoming_loop()

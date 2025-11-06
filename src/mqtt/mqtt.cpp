@@ -35,7 +35,7 @@ static const int mqtt_port = 1883;                 // TODO: +++ move to config f
 
 static const char *subscribe_topic = "intercom/broker/#"; // Subscribe to messages from broker only (not to own messages).
 
-/* For publishing device messages */
+/* For publishing device messages */ // ++ TODO: Put these MQTT messages in a separate file
 static const char *calling_topic = "intercom/dev/calling";
 static const char *accept_topic = "intercom/dev/accept";
 static const char *reject_topic = "intercom/dev/reject";
