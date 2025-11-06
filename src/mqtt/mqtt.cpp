@@ -6,7 +6,8 @@
 #include <Arduino.h>
 #include <WiFi.h>
 #include <PubSubClient.h>
-#include "fsm/fsm.h"
+#include "call/call.h" // For setting the role (sender / receiver) of the device
+#include "fsm/fsm.h"   // For dispatching events received via MQTT to the FSM
 #include "credentials.h"
 
 /* ###### Private defines ###### */
@@ -38,13 +39,15 @@ static const char *subscribe_topic = "intercom/broker/#"; // Subscribe to messag
 static const char *calling_topic = "intercom/dev/calling";
 static const char *accept_topic = "intercom/dev/accept";
 static const char *reject_topic = "intercom/dev/reject";
-static const char *voice_activity_start_topic = "intercom/dev/voice_activity_start";
-static const char *voice_activity_stop_topic = "intercom/dev/voice_activity_stop";
+static const char *voice_activity_start_topic = "intercom/dev/vox_start";
+static const char *voice_activity_stop_topic = "intercom/dev/vox_stop";
 
 /* For matching broker-published topics */
 static const char *broker_calling_prefix = "intercom/broker/calling";
 static const char *broker_accept_prefix = "intercom/broker/accept";
 static const char *broker_reject_prefix = "intercom/broker/reject";
+static const char *broker_role_sender_prefix = "intercom/broker/role_sender";
+static const char *broker_role_receiver_prefix = "intercom/broker/role_receiver";
 static const char *timeout_topic = "intercom/broker/timeout";
 
 /* ###### Public function implementation ###### */
@@ -154,6 +157,30 @@ static void mqtt_callback(char *topic, byte *message, unsigned int length)
         return;
     }
 
+    /* Role assignment by broker (non-FSM messages). */
+    if (strncmp(topic, broker_role_sender_prefix, strlen(broker_role_sender_prefix)) == 0 &&
+        topic[strlen(broker_role_sender_prefix)] == '/')
+    {
+        const char *ip_part = topic + strlen(broker_role_sender_prefix) + 1;
+        if (strcmp(ip_part, local_ip_char) == 0)
+        {
+            call_set_role_sender();
+        }
+        return;
+    }
+
+    if (strncmp(topic, broker_role_receiver_prefix, strlen(broker_role_receiver_prefix)) == 0 &&
+        topic[strlen(broker_role_receiver_prefix)] == '/')
+    {
+        const char *ip_part = topic + strlen(broker_role_receiver_prefix) + 1;
+        if (strcmp(ip_part, local_ip_char) == 0)
+        {
+            call_set_role_receiver();
+        }
+        return;
+    }
+
+    /* Parse FSM event messages. */
     const char *matched_prefix = nullptr;
     fsm_signal_t matched_signal;
 

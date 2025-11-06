@@ -72,6 +72,20 @@ extern "C"
      */
     void call_reset_audio_files();
 
+    /**
+     * @brief   Sets the device role to sender (can transmit audio).
+     *
+     * @return  void
+     */
+    void call_set_role_sender();
+
+    /**
+     * @brief   Sets the device role to receiver (can receive audio).
+     *
+     * @return  void
+     */
+    void call_set_role_receiver();
+
 #ifdef __cplusplus
 }
 #endif

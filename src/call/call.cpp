@@ -33,14 +33,15 @@ static const int UDP_PORT = 4210;
 static IPAddress remote_ip; // Remote intercom device.
 
 /* Hardware driver instances. */
-static mic_drv_adc_i2s_t mic_drv_dev;
-static spk_drv_t spk_drv_dev;
-static rgb_led_drv_t rgb_led_dev;
-static sd_drv_t sd_drv_in_dev;  // Audio file on SD card for incoming call
-static sd_drv_t sd_drv_out_dev; // Audio file on SD card for outgoing call
+static mic_drv_adc_i2s_t mic_drv_dev; // Microphone driver instance
+static spk_drv_t spk_drv_dev;         // Speaker driver instance
+static rgb_led_drv_t rgb_led_dev;     // RGB LED for call status indication
+static sd_drv_t sd_drv_in_dev;        // Audio file on SD card for incoming call
+static sd_drv_t sd_drv_out_dev;       // Audio file on SD card for outgoing call
 
 /* DSP algorithm instances. */
-static vox_t vox_instance;
+static vox_t vox_instance;       // Voice activity detection instance
+static bool role_sender = false; // Sending audio is only allowed when in sender role (half-duplex mode, managed via MQTT by roomie server).
 
 /* ###### Public function implementation ###### */
 void call_init()
@@ -116,7 +117,7 @@ void call_init()
         return;
     }
 
-    /* DSP Algorithm Setup */
+    /* Voice Activity (VOX) Algorithm Setup */
     const vox_config_t vox_config = {
         .threshold = 0.02f,
         .attack_time_ms = 5.0f,
@@ -367,7 +368,39 @@ void call_reset_audio_files()
     sd_drv_seek(&sd_drv_out_dev, 0);
 }
 
+void call_set_role_sender()
+{
+    role_sender = true;
+    Serial.println("CALL: Role set to SENDER");
+}
+
+void call_set_role_receiver()
+{
+    role_sender = false;
+    Serial.println("CALL: Role set to RECEIVER");
+}
+
 /* ###### Private functions implementation ###### */
+/**
+ * @brief Streams audio data from SD card to speaker in real-time chunks
+ *
+ * This function reads raw audio data from SD card files and outputs it to the speaker
+ * driver. It handles automatic file looping for continuous playback during call states.
+ * The function manages two separate audio files for incoming and outgoing call scenarios.
+ *
+ * @param incoming Boolean flag to select audio source:
+ *                 - true: Play incoming call audio (from "/in.raw" file)
+ *                 - false: Play outgoing call audio (from "/out.raw" file)
+ *
+ * @details
+ * - Reads 512 bytes from SD card per call (256 samples × 2 bytes/sample)
+ * - Automatically loops audio file when reaching end-of-file
+ * - Zero-padds partial buffers to prevent audio artifacts
+ * - Outputs 256 samples to speaker driver for consistent audio flow
+ *
+ * @note This function is designed for blocking I/O and should be called from
+ *       the appropriate call state loops (incoming/outgoing) at audio sample rate
+ */
 static void sd_to_speaker(bool incoming)
 {
     /* Read audio file in chunks and play */
