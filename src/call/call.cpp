@@ -6,7 +6,7 @@
 #include <WiFiUdp.h>
 // Driver includes
 #include "peripheral_config.h"
-#include "mic_drv_adc_i2s.h"
+#include "mic_drv_timer_adc.h" // Using timer-based ADC instead of I2S-ADC
 #include "max98357a_drv.h"
 #include "rgb_led_drv.h"
 #include "sd_drv.h"
@@ -33,11 +33,11 @@ static const int UDP_PORT = 4210;
 static IPAddress remote_ip; // Remote intercom device.
 
 /* Hardware driver instances. */
-static mic_drv_adc_i2s_t mic_drv_dev; // Microphone driver instance
-static max98357a_drv_t spk_drv_dev;   // Speaker driver instance
-static rgb_led_drv_t rgb_led_dev;     // RGB LED for call status indication
-static sd_drv_t sd_drv_in_dev;        // Audio file on SD card for incoming call
-static sd_drv_t sd_drv_out_dev;       // Audio file on SD card for outgoing call
+static mic_drv_timer_adc_t mic_drv_dev; // Microphone driver instance (timer-based ADC)
+static max98357a_drv_t spk_drv_dev;     // Speaker driver instance
+static rgb_led_drv_t rgb_led_dev;       // RGB LED for call status indication
+static sd_drv_t sd_drv_in_dev;          // Audio file on SD card for incoming call
+static sd_drv_t sd_drv_out_dev;         // Audio file on SD card for outgoing call
 
 /* DSP algorithm instances. */
 static vox_t vox_instance;                // Voice activity detection instance
@@ -50,15 +50,14 @@ void call_init()
     udp.begin(UDP_PORT);
 
     /* Audio Hardware Setup */
-    const mic_drv_adc_i2s_config_t mic_drv_config = {
-        .port = I2S_MIC_PORT,
+    const mic_drv_timer_adc_config_t mic_drv_config = {
         .adc_unit = MIC_ADC_UNIT,
         .channel = (adc_channel_t)MIC_ADC_CHANNEL,
         .sample_rate = SAMPLE_RATE,
-        .dc_bias_voltage = 1.25f, // MAX9814 microphone DC bias voltage
+        .dc_bias_voltage = 1.65f, // MAX9814 microphone DC bias voltage (VDD/2)
     };
 
-    if (mic_drv_adc_i2s_open(&mic_drv_dev, &mic_drv_config) != MIC_DRV_ADC_I2S_OK)
+    if (mic_drv_timer_adc_open(&mic_drv_dev, &mic_drv_config) != MIC_DRV_TIMER_ADC_OK)
     {
         // TODO: + Implement proper error handling and recovery
         return;
@@ -139,7 +138,7 @@ void call_loop()
 
     /* Always read microphone for VOX detection regardless of role */
     int16_t mic_udp_buffer[256];
-    mic_drv_adc_i2s_read_256(&mic_drv_dev, mic_udp_buffer);
+    mic_drv_timer_adc_read_256(&mic_drv_dev, mic_udp_buffer);
 
     /* VOX processing - detect voice activity (always active for role switching) */
     bool voice_active = vox_process_int16(&vox_instance, mic_udp_buffer, 256);
@@ -260,7 +259,7 @@ void call_led_control_set_during_call()
 
 void call_clear_audio_buffers()
 {
-    mic_drv_adc_i2s_clear_dma_buffer(&mic_drv_dev);
+    // Timer-based ADC doesn't need DMA buffer clearing
     max98357a_drv_clear_dma_buffer(&spk_drv_dev);
     vox_reset(&vox_instance);
 }
@@ -281,6 +280,106 @@ void call_set_role_receiver()
 {
     role_sender = false;
     vox_reset(&vox_instance);
+}
+
+void call_loopback_test()
+{
+    rgb_led_loop(&rgb_led_dev);
+
+    /* Local loopback test: Record for 2 seconds, then playback */
+    static bool loopback_recording = true;
+    static bool loopback_playing = false;
+    static uint32_t loopback_start_time = 0;
+    static uint32_t loopback_record_count = 0;
+    static uint32_t loopback_play_count = 0;
+
+// Audio buffer for 2 seconds at 8kHz with 256 samples per frame
+// 8000 samples/sec ÷ 256 samples/frame = ~31.25 frames/sec
+// 2 seconds × 31.25 frames/sec = ~62.5 frames, round up to 64 frames
+#define LOOPBACK_BUFFER_FRAMES 64
+    static int16_t loopback_buffer[LOOPBACK_BUFFER_FRAMES][256];
+
+    if (loopback_start_time == 0)
+    {
+        loopback_start_time = millis();
+        loopback_recording = true;
+        loopback_playing = false;
+        loopback_record_count = 0;
+        loopback_play_count = 0;
+        Serial.println("[LOOPBACK] Starting 2-second recording...");
+    }
+
+    uint32_t current_time = millis();
+
+    if (loopback_recording && (current_time - loopback_start_time < 2000))
+    {
+        /* Recording phase: Store microphone input */
+        int16_t mic_buffer[256];
+        mic_drv_timer_adc_read_256(&mic_drv_dev, mic_buffer);
+
+        // Store in circular buffer
+        if (loopback_record_count < LOOPBACK_BUFFER_FRAMES)
+        {
+            memcpy(loopback_buffer[loopback_record_count], mic_buffer, sizeof(mic_buffer));
+            loopback_record_count++;
+        }
+
+        // Debug: Check for sample rate accuracy
+        static uint32_t last_time = 0;
+        static int frame_count = 0;
+        frame_count++;
+        if (frame_count % 32 == 0)
+        { // Every ~1 second at 31.25 fps
+            uint32_t now = millis();
+            if (last_time > 0)
+            {
+                float actual_fps = 32000.0 / (now - last_time);
+                float actual_sample_rate = actual_fps * 256;
+                Serial.printf("[TIMING] Target: 8000Hz, Actual: %.1fHz, Deviation: %.1f%%\n",
+                              actual_sample_rate, (actual_sample_rate - 8000) / 80.0);
+            }
+            last_time = now;
+        }
+
+        // Mute speaker during recording to avoid feedback
+        static int16_t silence[256] = {0};
+        max98357a_drv_write_256(&spk_drv_dev, silence);
+    }
+    else if (loopback_recording)
+    {
+        /* Switch to playback phase */
+        loopback_recording = false;
+        loopback_playing = true;
+        loopback_start_time = current_time;
+        loopback_play_count = 0;
+        Serial.print("[LOOPBACK] Recording complete, captured ");
+        Serial.print(loopback_record_count);
+        Serial.println(" frames. Starting playback...");
+    }
+
+    if (loopback_playing && (current_time - loopback_start_time < 2000))
+    {
+        /* Playback phase: Play recorded audio */
+        if (loopback_play_count < loopback_record_count)
+        {
+            max98357a_drv_write_256(&spk_drv_dev, loopback_buffer[loopback_play_count]);
+            loopback_play_count++;
+        }
+        else
+        {
+            // Play silence if we've played all recorded frames
+            static int16_t silence[256] = {0};
+            max98357a_drv_write_256(&spk_drv_dev, silence);
+        }
+    }
+    else if (loopback_playing)
+    {
+        /* Test complete, reset for next cycle */
+        loopback_playing = false;
+        loopback_start_time = 0;
+        Serial.println("[LOOPBACK] Playback complete. Test cycle finished.");
+        Serial.println("[LOOPBACK] Ready for next test cycle...");
+    }
 }
 
 /* ###### Private functions implementation ###### */

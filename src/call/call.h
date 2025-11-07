@@ -86,6 +86,14 @@ extern "C"
      */
     void call_set_role_receiver();
 
+    /**
+     * @brief   Performs local loopback test to verify hardware audio chain.
+     *          Records audio for 2 seconds, then plays it back through speaker.
+     *
+     * @return  void
+     */
+    void call_loopback_test();
+
 #ifdef __cplusplus
 }
 #endif

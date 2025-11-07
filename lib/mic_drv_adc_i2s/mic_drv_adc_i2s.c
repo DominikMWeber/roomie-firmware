@@ -10,7 +10,7 @@
 #include <esp_adc_cal.h>
 
 /* ###### Private defines ###### */
-#define MIC_DRV_ADC_I2S_DMA_BUF_LEN 256
+#define MIC_DRV_ADC_I2S_DMA_BUF_LEN 64 // Smaller for reduced jitter
 #define MIC_DRV_ADC_I2S_SAMPLE_LEN_256 256
 
 /* ###### Private variables ###### */
@@ -68,17 +68,17 @@ int mic_drv_adc_i2s_open(mic_drv_adc_i2s_t *dev, const mic_drv_adc_i2s_config_t 
         return MIC_DRV_ADC_I2S_ERROR;
     }
 
-    /* Configure I2S for ADC mode */
+    /* Configure I2S for ADC mode - optimized for reduced jitter */
     const i2s_config_t i2s_config = {
         .mode = I2S_MODE_MASTER | I2S_MODE_RX | I2S_MODE_ADC_BUILT_IN,
         .sample_rate = cfg->sample_rate,
         .bits_per_sample = I2S_BITS_PER_SAMPLE_16BIT,
         .channel_format = I2S_CHANNEL_FMT_ONLY_LEFT,
         .communication_format = I2S_COMM_FORMAT_STAND_I2S,
-        .intr_alloc_flags = ESP_INTR_FLAG_LEVEL1,
-        .dma_buf_count = 4,
-        .dma_buf_len = MIC_DRV_ADC_I2S_DMA_BUF_LEN,
-        .use_apll = true, // Use APLL for correct sample rate, without that, sample rate will be ignored in Arduino framework
+        .intr_alloc_flags = ESP_INTR_FLAG_LEVEL1, // Higher priority interrupt
+        .dma_buf_count = 8,                       // More buffers to reduce timing sensitivity
+        .dma_buf_len = 64,                        // Smaller buffers for lower latency/jitter
+        .use_apll = true,                         // Use APLL for more stable clock
         .tx_desc_auto_clear = false,
         .fixed_mclk = 0};
 
