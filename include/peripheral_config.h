@@ -28,7 +28,6 @@ extern "C"
 #define MIC_ADC_CHANNEL ADC1_CHANNEL_6 // GPIO34
 
 /* Configuration for I2S Microphone */
-#define USE_MIC_BACKEND_I2S 1 // Use I2S microphone instead of ADC mic.
 #define MIC_WS 15
 #define MIC_SD 32
 #define MIC_SCK 14
@@ -36,6 +35,7 @@ extern "C"
 #define SPK_WS 22
 #define SPK_SD 25
 #define SPK_SCK 26
+#define SPK_GAIN_PIN 27 // GPIO for MAX98357A gain control
 
 #define RGB_LED_RED_PIN 4
 #define RGB_LED_GREEN_PIN 2

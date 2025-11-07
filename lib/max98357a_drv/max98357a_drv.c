@@ -1,0 +1,201 @@
+/* ###### Includes ###### */
+#include "max98357a_drv.h"
+//
+#include <stdint.h>
+#include <stddef.h>
+//
+#include <driver/i2s.h>
+#include <driver/gpio.h>
+
+/* ###### Private defines ###### */
+#define MAX98357A_DRV_DMA_BUF_LEN 256
+#define MAX98357A_DRV_SAMPLE_LEN_256 256
+#define MAX98357A_DRV_SAMPLE_LEN_512 512
+
+/* ###### Private variables ###### */
+
+/* ###### Private functions ###### */
+
+/* ###### Public function implementation ###### */
+int max98357a_drv_open(max98357a_drv_t *dev, const max98357a_drv_config_t *cfg)
+{
+    if (!dev || !cfg)
+    {
+        return MAX98357A_DRV_ERROR;
+    }
+
+    /* Validate configuration parameters */
+    if (cfg->sample_rate <= 0 || cfg->sample_rate > 192000)
+    {
+        return MAX98357A_DRV_ERROR;
+    }
+
+    if (cfg->port != I2S_NUM_0 && cfg->port != I2S_NUM_1)
+    {
+        return MAX98357A_DRV_ERROR;
+    }
+
+    /* Copy fields from config to driver handle. */
+    dev->port = cfg->port;
+    dev->gain_pin = cfg->gain_pin;
+
+    /* Configure speaker and I2S settings. */
+    i2s_mode_t i2s_mode = (I2S_MODE_MASTER | I2S_MODE_TX);
+
+    const i2s_config_t spk_config = {
+        .mode = i2s_mode,
+        .sample_rate = cfg->sample_rate,
+        .bits_per_sample = I2S_BITS_PER_SAMPLE_16BIT,
+        .channel_format = I2S_CHANNEL_FMT_ONLY_LEFT,
+        .communication_format = I2S_COMM_FORMAT_STAND_I2S,
+        .intr_alloc_flags = ESP_INTR_FLAG_LEVEL1,
+        .dma_buf_count = 3,
+        .dma_buf_len = MAX98357A_DRV_DMA_BUF_LEN,
+        .use_apll = true,
+        .tx_desc_auto_clear = true,
+        .fixed_mclk = 0};
+
+    const i2s_pin_config_t spk_pins = {
+        .bck_io_num = cfg->bck_pin,
+        .ws_io_num = cfg->ws_pin,
+        .data_out_num = cfg->data_out_pin,
+        .data_in_num = I2S_PIN_NO_CHANGE};
+
+    if (i2s_driver_install(cfg->port, &spk_config, 0, NULL) != ESP_OK)
+    {
+        return MAX98357A_DRV_ERROR;
+    }
+
+    if (i2s_set_pin(cfg->port, &spk_pins) != ESP_OK)
+    {
+        i2s_driver_uninstall(cfg->port);
+        return MAX98357A_DRV_ERROR;
+    }
+
+    if (i2s_zero_dma_buffer(cfg->port) != ESP_OK)
+    {
+        i2s_driver_uninstall(cfg->port);
+        return MAX98357A_DRV_ERROR;
+    }
+
+    /* Configure gain control pin for MAX98357A */
+    if (cfg->gain_pin >= 0)
+    {
+        gpio_config_t gain_pin_config = {
+            .pin_bit_mask = (1ULL << cfg->gain_pin),
+            .mode = GPIO_MODE_OUTPUT,
+            .pull_up_en = GPIO_PULLUP_DISABLE,
+            .pull_down_en = GPIO_PULLDOWN_DISABLE,
+            .intr_type = GPIO_INTR_DISABLE};
+
+        if (gpio_config(&gain_pin_config) != ESP_OK)
+        {
+            i2s_driver_uninstall(cfg->port);
+
+            return MAX98357A_DRV_ERROR;
+        }
+
+        /* Set initial gain from configuration */
+        max98357a_drv_set_gain(dev, cfg->high_gain);
+    }
+
+    return MAX98357A_DRV_OK;
+}
+
+void max98357a_drv_write_256_to_512(const max98357a_drv_t *dev, const int16_t *spk_buffer)
+{
+    if (!dev || !spk_buffer)
+    {
+        return;
+    }
+
+    static int16_t extended_spk_buffer[MAX98357A_DRV_SAMPLE_LEN_512];
+    size_t bytes_written;
+
+    for (int i = 0; i < MAX98357A_DRV_SAMPLE_LEN_256; ++i)
+    {
+        extended_spk_buffer[2 * i] = spk_buffer[i];     // Left
+        extended_spk_buffer[2 * i + 1] = spk_buffer[i]; // Right
+    }
+
+    i2s_write(dev->port, (void *)extended_spk_buffer, sizeof(extended_spk_buffer), &bytes_written, portMAX_DELAY);
+}
+
+void max98357a_drv_write_256(const max98357a_drv_t *dev, const int16_t *spk_buffer)
+{
+    if (!dev || !spk_buffer)
+    {
+        return;
+    }
+
+    size_t bytes_written;
+
+    i2s_write(dev->port, (void *)spk_buffer, sizeof(int16_t) * MAX98357A_DRV_SAMPLE_LEN_256, &bytes_written, portMAX_DELAY);
+}
+
+int max98357a_drv_clear_dma_buffer(const max98357a_drv_t *dev)
+{
+    if (!dev)
+    {
+        return MAX98357A_DRV_ERROR;
+    }
+
+    if (i2s_zero_dma_buffer(dev->port) != ESP_OK)
+    {
+        return MAX98357A_DRV_ERROR;
+    }
+
+    return MAX98357A_DRV_OK;
+}
+
+int max98357a_drv_close(max98357a_drv_t *dev)
+{
+    if (!dev)
+    {
+        return MAX98357A_DRV_ERROR;
+    }
+
+    if (i2s_zero_dma_buffer(dev->port) != ESP_OK)
+    {
+        return MAX98357A_DRV_ERROR;
+    }
+
+    if (i2s_driver_uninstall(dev->port) != ESP_OK)
+    {
+        return MAX98357A_DRV_ERROR;
+    }
+
+    return MAX98357A_DRV_OK;
+}
+
+int max98357a_drv_set_gain(max98357a_drv_t *dev, bool high_gain)
+{
+    if (!dev || dev->gain_pin < 0)
+    {
+        return MAX98357A_DRV_ERROR;
+    }
+
+    /* Set gain pin voltage based on desired gain level
+     * MAX98357A gain mapping:
+     *
+     * HIGH GAIN (high_gain = true):
+     *   - GAIN pin = GND (0V) -> 12dB gain (or 15dB if 100kΩ to GND)
+     *
+     * LOW GAIN (high_gain = false):
+     *   - GAIN pin = VDD (3.3V) -> 6dB gain (or 3dB if 100kΩ to VDD)
+     */
+    if (high_gain)
+    {
+        /* Set pin to GND for HIGH gain */
+        gpio_set_level(dev->gain_pin, 0);
+    }
+    else
+    {
+        /* Set pin to VDD for LOW gain */
+        gpio_set_level(dev->gain_pin, 1);
+    }
+
+    return MAX98357A_DRV_OK;
+}
+
+/* ###### Private functions implementation ###### */

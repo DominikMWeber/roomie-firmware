@@ -7,7 +7,7 @@
 // Driver includes
 #include "peripheral_config.h"
 #include "mic_drv_adc_i2s.h"
-#include "spk_drv.h"
+#include "max98357a_drv.h"
 #include "rgb_led_drv.h"
 #include "sd_drv.h"
 // DSP includes
@@ -34,7 +34,7 @@ static IPAddress remote_ip; // Remote intercom device.
 
 /* Hardware driver instances. */
 static mic_drv_adc_i2s_t mic_drv_dev; // Microphone driver instance
-static spk_drv_t spk_drv_dev;         // Speaker driver instance
+static max98357a_drv_t spk_drv_dev;   // Speaker driver instance
 static rgb_led_drv_t rgb_led_dev;     // RGB LED for call status indication
 static sd_drv_t sd_drv_in_dev;        // Audio file on SD card for incoming call
 static sd_drv_t sd_drv_out_dev;       // Audio file on SD card for outgoing call
@@ -64,14 +64,16 @@ void call_init()
         return;
     }
 
-    const spk_drv_config_t spk_drv_config = {
+    const max98357a_drv_config_t spk_drv_config = {
         .port = I2S_SPK_PORT,
         .bck_pin = SPK_SCK,
         .ws_pin = SPK_WS,
         .data_out_pin = SPK_SD,
+        .gain_pin = SPK_GAIN_PIN,
+        .high_gain = false, // Start with LOW gain to reduce noise
         .sample_rate = SAMPLE_RATE};
 
-    if (spk_drv_open(&spk_drv_dev, &spk_drv_config) != SPK_DRV_OK)
+    if (max98357a_drv_open(&spk_drv_dev, &spk_drv_config) != MAX98357A_DRV_OK)
     {
         // TODO: + Implement proper error handling and recovery
         return;
@@ -147,13 +149,11 @@ void call_loop()
     {
         if (voice_active)
         {
-            Serial.println("VOX: Voice activity detected - publishing MQTT");
             mqtt_publish_voice_activity_start();
             mqtt_dispatch();
         }
         else
         {
-            Serial.println("VOX: Voice activity stopped - publishing MQTT");
             mqtt_publish_voice_activity_stop();
             mqtt_dispatch();
         }
@@ -170,7 +170,7 @@ void call_loop()
 
         // Speaker muted (silence to avoid feedback)
         static int16_t silence[256] = {0};
-        spk_drv_write_256(&spk_drv_dev, silence);
+        max98357a_drv_write_256(&spk_drv_dev, silence);
     }
     else
     {
@@ -203,7 +203,7 @@ void call_loop()
         if (have_frame)
         {
             // --- MONO version (recommended for 8 kHz intercom) ---
-            spk_drv_write_256(&spk_drv_dev, latest_frame);
+            max98357a_drv_write_256(&spk_drv_dev, latest_frame);
 
             have_frame = false;
         }
@@ -261,7 +261,8 @@ void call_led_control_set_during_call()
 void call_clear_audio_buffers()
 {
     mic_drv_adc_i2s_clear_dma_buffer(&mic_drv_dev);
-    spk_drv_clear_dma_buffer(&spk_drv_dev);
+    max98357a_drv_clear_dma_buffer(&spk_drv_dev);
+    vox_reset(&vox_instance);
 }
 
 void call_reset_audio_files()
@@ -273,13 +274,13 @@ void call_reset_audio_files()
 void call_set_role_sender()
 {
     role_sender = true;
-    Serial.println("CALL: Role set to SENDER");
+    vox_reset(&vox_instance);
 }
 
 void call_set_role_receiver()
 {
     role_sender = false;
-    Serial.println("CALL: Role set to RECEIVER");
+    vox_reset(&vox_instance);
 }
 
 /* ###### Private functions implementation ###### */
@@ -329,12 +330,25 @@ static void sd_to_speaker(bool incoming)
         }
     }
 
+    // Store last valid buffer for potential replay on partial reads
+    static int16_t last_valid_buffer[256] = {0};
+
     if (bytes_read > 0)
     {
-        // Pad with 0 to avoid high pitch tunes when audio track replays and bytes read is less than a full buffer.
-        memset(pcm_buffer, 0, sizeof(pcm_buffer));
-        memcpy(pcm_buffer, read_sd_buffer, bytes_read);
-
-        spk_drv_write_256(&spk_drv_dev, pcm_buffer);
+        // Only process if we have a full buffer to avoid audio artifacts from partial reads
+        if (bytes_read == sizeof(read_sd_buffer))
+        {
+            // Convert raw bytes to int16_t samples (assuming little-endian format)
+            memcpy(pcm_buffer, read_sd_buffer, sizeof(read_sd_buffer));
+            // Store this valid buffer for potential replay
+            memcpy(last_valid_buffer, pcm_buffer, sizeof(pcm_buffer));
+            max98357a_drv_write_256(&spk_drv_dev, pcm_buffer);
+        }
+        else
+        {
+            // Partial read detected - repeat the last valid buffer to avoid gaps
+            // This prevents noise from zero-padding
+            max98357a_drv_write_256(&spk_drv_dev, last_valid_buffer);
+        }
     }
 }
