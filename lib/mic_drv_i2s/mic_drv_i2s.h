@@ -22,6 +22,15 @@ extern "C"
 #define MIC_DRV_I2S_OK 0     ///< Simple HAL level error: OK!
 #define MIC_DRV_I2S_ERROR -1 ///< Simple HAL level error: ERROR!
 
+    /* ###### Gain presets for easy configuration ###### */
+
+#define MIC_DRV_I2S_GAIN_1X 8  ///< 1x gain (original level)
+#define MIC_DRV_I2S_GAIN_2X 7  ///< 2x gain boost
+#define MIC_DRV_I2S_GAIN_4X 6  ///< 4x gain boost
+#define MIC_DRV_I2S_GAIN_8X 5  ///< 8x gain boost
+#define MIC_DRV_I2S_GAIN_16X 4 ///< 16x gain boost (recommended for quiet mics)
+#define MIC_DRV_I2S_GAIN_64X 2 ///< 64x gain boost (very high, may cause saturation)
+
     /* ###### Global variables and structs ###### */
 
     /**
@@ -34,6 +43,7 @@ extern "C"
         int ws_pin;      ///< GPIO pin for word select for microphone.
         int data_in_pin; ///< GPIO pin for input data for microphone.
         int sample_rate; ///< Sample rate for microphone in 1/s.
+        int gain_shift;  ///< Gain control: 8=1x gain, 6=4x gain, 4=16x gain, 2=64x gain
 
     } mic_drv_i2s_config_t;
 
@@ -43,6 +53,7 @@ extern "C"
     typedef struct
     {
         i2s_port_t port; ///< I2S port (0 or 1 on ESP32).
+        int gain_shift;  ///< Stored gain shift value from configuration
 
     } mic_drv_i2s_t;
 

@@ -6,7 +6,7 @@
 #include <WiFiUdp.h>
 // Driver includes
 #include "peripheral_config.h"
-#include "mic_drv_timer_adc.h" // Using timer-based ADC instead of I2S-ADC
+#include "mic_drv_i2s.h"
 #include "max98357a_drv.h"
 #include "rgb_led_drv.h"
 #include "sd_drv.h"
@@ -33,11 +33,11 @@ static const int UDP_PORT = 4210;
 static IPAddress remote_ip; // Remote intercom device.
 
 /* Hardware driver instances. */
-static mic_drv_timer_adc_t mic_drv_dev; // Microphone driver instance (timer-based ADC)
-static max98357a_drv_t spk_drv_dev;     // Speaker driver instance
-static rgb_led_drv_t rgb_led_dev;       // RGB LED for call status indication
-static sd_drv_t sd_drv_in_dev;          // Audio file on SD card for incoming call
-static sd_drv_t sd_drv_out_dev;         // Audio file on SD card for outgoing call
+static mic_drv_i2s_t mic_drv_dev;   // Microphone driver instance (INMP MEMS I2S)
+static max98357a_drv_t spk_drv_dev; // Speaker driver instance
+static rgb_led_drv_t rgb_led_dev;   // RGB LED for call status indication
+static sd_drv_t sd_drv_in_dev;      // Audio file on SD card for incoming call
+static sd_drv_t sd_drv_out_dev;     // Audio file on SD card for outgoing call
 
 /* DSP algorithm instances. */
 static vox_t vox_instance;                // Voice activity detection instance
@@ -50,14 +50,16 @@ void call_init()
     udp.begin(UDP_PORT);
 
     /* Audio Hardware Setup */
-    const mic_drv_timer_adc_config_t mic_drv_config = {
-        .adc_unit = MIC_ADC_UNIT,
-        .channel = (adc_channel_t)MIC_ADC_CHANNEL,
+    const mic_drv_i2s_config_t mic_drv_config = {
+        .port = I2S_MIC_PORT,
+        .bck_pin = MIC_SCK,
+        .ws_pin = MIC_WS,
+        .data_in_pin = MIC_SD,
         .sample_rate = SAMPLE_RATE,
-        .dc_bias_voltage = 1.65f, // MAX9814 microphone DC bias voltage (VDD/2)
+        .gain_shift = MIC_DRV_I2S_GAIN_16X,
     };
 
-    if (mic_drv_timer_adc_open(&mic_drv_dev, &mic_drv_config) != MIC_DRV_TIMER_ADC_OK)
+    if (mic_drv_i2s_open(&mic_drv_dev, &mic_drv_config) != MIC_DRV_I2S_OK)
     {
         // TODO: + Implement proper error handling and recovery
         return;
@@ -138,7 +140,7 @@ void call_loop()
 
     /* Always read microphone for VOX detection regardless of role */
     int16_t mic_udp_buffer[256];
-    mic_drv_timer_adc_read_256(&mic_drv_dev, mic_udp_buffer);
+    mic_drv_i2s_read_256(&mic_drv_dev, mic_udp_buffer);
 
     /* VOX processing - detect voice activity (always active for role switching) */
     bool voice_active = vox_process_int16(&vox_instance, mic_udp_buffer, 256);
@@ -259,7 +261,8 @@ void call_led_control_set_during_call()
 
 void call_clear_audio_buffers()
 {
-    // Timer-based ADC doesn't need DMA buffer clearing
+    // Clear I2S DMA buffers for INMP MEMS microphone
+    mic_drv_i2s_clear_dma_buffer(&mic_drv_dev);
     max98357a_drv_clear_dma_buffer(&spk_drv_dev);
     vox_reset(&vox_instance);
 }
@@ -315,7 +318,7 @@ void call_loopback_test()
     {
         /* Recording phase: Store microphone input */
         int16_t mic_buffer[256];
-        mic_drv_timer_adc_read_256(&mic_drv_dev, mic_buffer);
+        mic_drv_i2s_read_256(&mic_drv_dev, mic_buffer);
 
         // Store in circular buffer
         if (loopback_record_count < LOOPBACK_BUFFER_FRAMES)

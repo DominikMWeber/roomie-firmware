@@ -27,6 +27,7 @@ int mic_drv_i2s_open(mic_drv_i2s_t *dev, const mic_drv_i2s_config_t *cfg)
 
     /* Copy fields from config to driver handle. */
     dev->port = cfg->port;
+    dev->gain_shift = cfg->gain_shift;
 
     /* Configure microhpone and I2S settings. */
     i2s_mode_t i2s_mode = (I2S_MODE_MASTER | I2S_MODE_RX);
@@ -40,7 +41,7 @@ int mic_drv_i2s_open(mic_drv_i2s_t *dev, const mic_drv_i2s_config_t *cfg)
         .intr_alloc_flags = ESP_INTR_FLAG_LEVEL1,
         .dma_buf_count = 3,
         .dma_buf_len = MIC_DRV_I2S_DMA_BUF_LEN, // TODO: Double-check this.
-        .use_apll = false,
+        .use_apll = true,
         .tx_desc_auto_clear = false,
         .fixed_mclk = 0};
 
@@ -94,8 +95,20 @@ void mic_drv_i2s_read_256(const mic_drv_i2s_t *dev, int16_t *mic_buffer)
             sample &= 0x00FFFFFF;
         }
 
-        /* 24 bit > 16bit. */
-        int16_t final_sample = sample >> 8;
+        /* 24 bit > 16bit with software gain and saturation protection. */
+        int32_t amplified_sample = sample >> dev->gain_shift; // Configurable gain boost
+
+        /* Apply saturation to prevent overflow/underflow for signed 16-bit */
+        if (amplified_sample > 32767)
+        {
+            amplified_sample = 32767; // Max positive value for int16_t
+        }
+        else if (amplified_sample < -32768)
+        {
+            amplified_sample = -32768; // Max negative value for int16_t
+        }
+
+        int16_t final_sample = (int16_t)amplified_sample;
 
         /* Apply noise threshold to avoid echoes. */
         if (abs(final_sample) > MIC_DRV_NOISE_THRESHOLD)
