@@ -1,4 +1,4 @@
-/** @file mic_drv_i2s.h
+/** @file inmp441_drv.h
  *
  * @brief HAL driver for the INMP441 MEMS microphone with I2S interface.
  * This microphone driver uses one port of the I2S audio interface for each instance.
@@ -7,8 +7,8 @@
  * COPYRIGHT NOTICE: (c) 2025 Dominik Weber. All rights reserved.
  */
 
-#ifndef __MIC_DRV_I2S_H__
-#define __MIC_DRV_I2S_H__
+#ifndef __INMP441_DRV_H__
+#define __INMP441_DRV_H__
 
 #ifdef __cplusplus
 extern "C"
@@ -19,17 +19,20 @@ extern "C"
 #include <driver/i2s.h>
 
     /* ###### Global defines and switches ###### */
-#define MIC_DRV_I2S_OK 0     ///< Simple HAL level error: OK!
-#define MIC_DRV_I2S_ERROR -1 ///< Simple HAL level error: ERROR!
+#define INMP441_DRV_OK 0     ///< Simple HAL level error: OK!
+#define INMP441_DRV_ERROR -1 ///< Simple HAL level error: ERROR!
+
+    /* ###### Configuration constants ###### */
+#define INMP441_DRV_MIN_GAIN_SHIFT 0  ///< Minimum gain shift value
+#define INMP441_DRV_MAX_GAIN_SHIFT 16 ///< Maximum gain shift value
 
     /* ###### Gain presets for easy configuration ###### */
-
-#define MIC_DRV_I2S_GAIN_1X 8  ///< 1x gain (original level)
-#define MIC_DRV_I2S_GAIN_2X 7  ///< 2x gain boost
-#define MIC_DRV_I2S_GAIN_4X 6  ///< 4x gain boost
-#define MIC_DRV_I2S_GAIN_8X 5  ///< 8x gain boost
-#define MIC_DRV_I2S_GAIN_16X 4 ///< 16x gain boost (recommended for quiet mics)
-#define MIC_DRV_I2S_GAIN_64X 2 ///< 64x gain boost (very high, may cause saturation)
+#define INMP441_DRV_GAIN_1X 8  ///< 1x gain (original level)
+#define INMP441_DRV_GAIN_2X 7  ///< 2x gain boost
+#define INMP441_DRV_GAIN_4X 6  ///< 4x gain boost
+#define INMP441_DRV_GAIN_8X 5  ///< 8x gain boost
+#define INMP441_DRV_GAIN_16X 4 ///< 16x gain boost (recommended for quiet mics)
+#define INMP441_DRV_GAIN_64X 2 ///< 64x gain boost (very high, may cause saturation)
 
     /* ###### Global variables and structs ###### */
 
@@ -45,7 +48,7 @@ extern "C"
         int sample_rate; ///< Sample rate for microphone in 1/s.
         int gain_shift;  ///< Gain control: 8=1x gain, 6=4x gain, 4=16x gain, 2=64x gain
 
-    } mic_drv_i2s_config_t;
+    } inmp441_drv_config_t;
 
     /**
      * @brief Struct for handling the microphone driver instance.
@@ -55,7 +58,7 @@ extern "C"
         i2s_port_t port; ///< I2S port (0 or 1 on ESP32).
         int gain_shift;  ///< Stored gain shift value from configuration
 
-    } mic_drv_i2s_t;
+    } inmp441_drv_t;
 
     /* ###### Header functions ###### */
 
@@ -68,7 +71,7 @@ extern "C"
      *
      * @return  Error code (0 or -1)
      */
-    int mic_drv_i2s_open(mic_drv_i2s_t *dev, const mic_drv_i2s_config_t *cfg);
+    int inmp441_drv_open(inmp441_drv_t *dev, const inmp441_drv_config_t *cfg);
 
     /**
      * @brief   Reads 256 samples (NOTE: not bytes!) from the I2S interface to the provided buffer.
@@ -77,8 +80,10 @@ extern "C"
      *
      * @param[in]   dev         Driver instance struct
      * @param[out]  mic_buffer  Buffer with 256 elements for storing the audio samples
+     *
+     * @return  Error code (0 or -1)
      */
-    void mic_drv_i2s_read_256(const mic_drv_i2s_t *dev, int16_t *mic_buffer);
+    int inmp441_drv_read_256(const inmp441_drv_t *dev, int16_t *mic_buffer);
 
     /**
      * @brief Clears the I2S DMA buffer of the microphone driver.
@@ -87,7 +92,7 @@ extern "C"
      *
      * @return Error code (0 or -1)
      */
-    int mic_drv_i2s_clear_dma_buffer(const mic_drv_i2s_t *dev);
+    int inmp441_drv_clear_dma_buffer(const inmp441_drv_t *dev);
 
     /**
      * @brief   Closes the microphone driver.
@@ -96,12 +101,12 @@ extern "C"
      *
      * @return  Error code (0 or -1)
      */
-    int mic_drv_i2s_close(const mic_drv_i2s_t *dev);
+    int inmp441_drv_close(const inmp441_drv_t *dev);
 
 #ifdef __cplusplus
 }
 #endif
 
-#endif /* __MIC_DRV_I2S_H__ */
+#endif /* __INMP441_DRV_H__ */
 
 /*** end of file ***/

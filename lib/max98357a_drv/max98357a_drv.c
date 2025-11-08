@@ -50,6 +50,8 @@ int max98357a_drv_open(max98357a_drv_t *dev, const max98357a_drv_config_t *cfg)
         .communication_format = I2S_COMM_FORMAT_STAND_I2S,
         .intr_alloc_flags = ESP_INTR_FLAG_LEVEL1,
         .dma_buf_count = 3,
+        /* Application -> [Buffer 1] -> [Buffer 2] -> [Buffer 3] -> I2S Hardware
+                            Filling       Ready         Reading */
         .dma_buf_len = MAX98357A_DRV_DMA_BUF_LEN,
         .use_apll = true,
         .tx_desc_auto_clear = true,

@@ -10,7 +10,7 @@
 - `lib/btn_drv/btn_drv.c:21` Use button device struct variables here.
 - `lib/btn_drv/btn_drv.c:25` Debounce 6 times for 60 ms.
 - `lib/btn_drv/btn_drv.h:30` Add timer instance define here.
-- `lib/mic_drv_i2s/mic_drv_i2s.c:42` Double-check this.
+- `lib/inmp441_drv/inmp441_drv.c:42` Double-check this.
 - `lib/rgb_led_drv/rgb_led_drv.cpp:28` + use different channels for every driver instance (right?)
 - `lib/rgb_led_drv/rgb_led_drv.cpp:63` ++ Only use timer for incoming or outgoing call
 - `lib/rgb_led_drv/rgb_led_drv.cpp:150` + Check neccessary casts and use 1000.0f instead of 1000.0 (double):

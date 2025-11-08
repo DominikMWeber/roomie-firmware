@@ -6,7 +6,7 @@
 #include <WiFiUdp.h>
 // Driver includes
 #include "peripheral_config.h"
-#include "mic_drv_i2s.h"
+#include "inmp441_drv.h"
 #include "max98357a_drv.h"
 #include "rgb_led_drv.h"
 #include "sd_drv.h"
@@ -16,24 +16,25 @@
 #include "call_led_control.h"
 #include "mqtt/mqtt.h"
 
-// TODO: +++ Improve audio quality
+// TODO ++ Improve audio quality: Make a diagram of the audio processing chain with latency etc.
 // TODO: + Implement adaptive VOX threshold based on ambient noise
 
 /* ###### Private defines ###### */
-#define SAMPLE_RATE 8000 // 8 kHz sample rate for intercom audio
+#define SAMPLE_RATE_HZ 8000
+#define AUDIO_BUFFER_SAMPLE_LEN 256 // Audio buffer len with 16 bit samples, WARNING: When changing the sample length, modify read- and write-functions accordingly
 
 /* ###### Private functions ###### */
 static void sd_to_speaker(bool incoming);
 
 /* ###### Private variables ###### */
 
-// UDP link for audio stream.
+/* UDP link for audio stream. */
 static WiFiUDP udp;
-static const int UDP_PORT = 4210;
-static IPAddress remote_ip; // Remote intercom device.
+static const int UDP_PORT = 4210; // Standard UDO Port
+static IPAddress remote_ip;       // IP adresse of remote intercom device
 
 /* Hardware driver instances. */
-static mic_drv_i2s_t mic_drv_dev;   // Microphone driver instance (INMP MEMS I2S)
+static inmp441_drv_t mic_drv_dev;   // Microphone driver instance (INMP MEMS I2S)
 static max98357a_drv_t spk_drv_dev; // Speaker driver instance
 static rgb_led_drv_t rgb_led_dev;   // RGB LED for call status indication
 static sd_drv_t sd_drv_in_dev;      // Audio file on SD card for incoming call
@@ -50,16 +51,16 @@ void call_init()
     udp.begin(UDP_PORT);
 
     /* Audio Hardware Setup */
-    const mic_drv_i2s_config_t mic_drv_config = {
+    const inmp441_drv_config_t mic_drv_config = {
         .port = I2S_MIC_PORT,
         .bck_pin = MIC_SCK,
         .ws_pin = MIC_WS,
         .data_in_pin = MIC_SD,
-        .sample_rate = SAMPLE_RATE,
-        .gain_shift = MIC_DRV_I2S_GAIN_16X,
+        .sample_rate = SAMPLE_RATE_HZ,
+        .gain_shift = INMP441_DRV_GAIN_16X,
     };
 
-    if (mic_drv_i2s_open(&mic_drv_dev, &mic_drv_config) != MIC_DRV_I2S_OK)
+    if (inmp441_drv_open(&mic_drv_dev, &mic_drv_config) != INMP441_DRV_OK)
     {
         // TODO: + Implement proper error handling and recovery
         return;
@@ -72,7 +73,7 @@ void call_init()
         .data_out_pin = SPK_SD,
         .gain_pin = SPK_GAIN_PIN,
         .high_gain = false, // Start with LOW gain to reduce noise
-        .sample_rate = SAMPLE_RATE};
+        .sample_rate = SAMPLE_RATE_HZ};
 
     if (max98357a_drv_open(&spk_drv_dev, &spk_drv_config) != MAX98357A_DRV_OK)
     {
@@ -125,7 +126,7 @@ void call_init()
         .threshold = 0.02f,
         .attack_time_ms = 5.0f,
         .release_time_ms = 50.0f,
-        .sample_rate = SAMPLE_RATE};
+        .sample_rate = SAMPLE_RATE_HZ};
 
     if (vox_open(&vox_instance, &vox_config) != VOX_OK)
     {
@@ -139,11 +140,11 @@ void call_loop()
     rgb_led_loop(&rgb_led_dev);
 
     /* Always read microphone for VOX detection regardless of role */
-    int16_t mic_udp_buffer[256];
-    mic_drv_i2s_read_256(&mic_drv_dev, mic_udp_buffer);
+    int16_t mic_udp_buffer[AUDIO_BUFFER_SAMPLE_LEN];
+    (void)inmp441_drv_read_256(&mic_drv_dev, mic_udp_buffer); // TODO: Handle error return
 
     /* VOX processing - detect voice activity (always active for role switching) */
-    bool voice_active = vox_process_int16(&vox_instance, mic_udp_buffer, 256);
+    bool voice_active = vox_process_int16(&vox_instance, mic_udp_buffer, AUDIO_BUFFER_SAMPLE_LEN);
 
     static bool last_voice_state = false;
     if (voice_active != last_voice_state)
@@ -163,20 +164,22 @@ void call_loop()
 
     if (role_sender == true)
     {
-        /* --- Sender mode: transmit microphone audio via UDP --- */
+        /* SENDER MODE: transmit microphone audio via UDP */
+
         // Time-critical: Send audio data immediately to minimize latency
-        udp.beginPacket(remote_ip, 4210);
+        udp.beginPacket(remote_ip, UDP_PORT);
         udp.write((uint8_t *)mic_udp_buffer, sizeof(mic_udp_buffer));
         udp.endPacket();
 
         // Speaker muted (silence to avoid feedback)
-        static int16_t silence[256] = {0};
+        static int16_t silence[AUDIO_BUFFER_SAMPLE_LEN] = {0};
         max98357a_drv_write_256(&spk_drv_dev, silence);
     }
     else
     {
-        /* --- Receiver mode: receive and play audio via UDP --- */
-        static int16_t latest_frame[256];
+        /* RECEIVER MODE: Receive and play audio via UDP */
+
+        static int16_t latest_frame[AUDIO_BUFFER_SAMPLE_LEN];
         static bool have_frame = false;
 
         int packetSize;
@@ -191,7 +194,7 @@ void call_loop()
             }
 
             // Read the newest packet and keep only the latest one
-            int16_t tmp[256];
+            int16_t tmp[AUDIO_BUFFER_SAMPLE_LEN];
             int bytesRead = udp.read((char *)tmp, sizeof(tmp));
             if (bytesRead == sizeof(tmp))
             {
@@ -203,9 +206,7 @@ void call_loop()
         // Play the latest received audio frame
         if (have_frame)
         {
-            // --- MONO version (recommended for 8 kHz intercom) ---
             max98357a_drv_write_256(&spk_drv_dev, latest_frame);
-
             have_frame = false;
         }
     }
@@ -261,8 +262,7 @@ void call_led_control_set_during_call()
 
 void call_clear_audio_buffers()
 {
-    // Clear I2S DMA buffers for INMP MEMS microphone
-    mic_drv_i2s_clear_dma_buffer(&mic_drv_dev);
+    inmp441_drv_clear_dma_buffer(&mic_drv_dev);
     max98357a_drv_clear_dma_buffer(&spk_drv_dev);
     vox_reset(&vox_instance);
 }
@@ -300,7 +300,7 @@ void call_loopback_test()
 // 8000 samples/sec ÷ 256 samples/frame = ~31.25 frames/sec
 // 2 seconds × 31.25 frames/sec = ~62.5 frames, round up to 64 frames
 #define LOOPBACK_BUFFER_FRAMES 64
-    static int16_t loopback_buffer[LOOPBACK_BUFFER_FRAMES][256];
+    static int16_t loopback_buffer[LOOPBACK_BUFFER_FRAMES][AUDIO_BUFFER_SAMPLE_LEN];
 
     if (loopback_start_time == 0)
     {
@@ -317,8 +317,8 @@ void call_loopback_test()
     if (loopback_recording && (current_time - loopback_start_time < 2000))
     {
         /* Recording phase: Store microphone input */
-        int16_t mic_buffer[256];
-        mic_drv_i2s_read_256(&mic_drv_dev, mic_buffer);
+        int16_t mic_buffer[AUDIO_BUFFER_SAMPLE_LEN];
+        (void)inmp441_drv_read_256(&mic_drv_dev, mic_buffer); // TODO: Handle error return
 
         // Store in circular buffer
         if (loopback_record_count < LOOPBACK_BUFFER_FRAMES)
@@ -337,7 +337,7 @@ void call_loopback_test()
             if (last_time > 0)
             {
                 float actual_fps = 32000.0 / (now - last_time);
-                float actual_sample_rate = actual_fps * 256;
+                float actual_sample_rate = actual_fps * AUDIO_BUFFER_SAMPLE_LEN;
                 Serial.printf("[TIMING] Target: 8000Hz, Actual: %.1fHz, Deviation: %.1f%%\n",
                               actual_sample_rate, (actual_sample_rate - 8000) / 80.0);
             }
@@ -345,7 +345,7 @@ void call_loopback_test()
         }
 
         // Mute speaker during recording to avoid feedback
-        static int16_t silence[256] = {0};
+        static int16_t silence[AUDIO_BUFFER_SAMPLE_LEN] = {0};
         max98357a_drv_write_256(&spk_drv_dev, silence);
     }
     else if (loopback_recording)
@@ -371,7 +371,7 @@ void call_loopback_test()
         else
         {
             // Play silence if we've played all recorded frames
-            static int16_t silence[256] = {0};
+            static int16_t silence[AUDIO_BUFFER_SAMPLE_LEN] = {0};
             max98357a_drv_write_256(&spk_drv_dev, silence);
         }
     }
@@ -409,8 +409,8 @@ void call_loopback_test()
 static void sd_to_speaker(bool incoming)
 {
     /* Read audio file in chunks and play */
-    uint8_t read_sd_buffer[512];
-    int16_t pcm_buffer[256];
+    uint8_t read_sd_buffer[2 * AUDIO_BUFFER_SAMPLE_LEN];
+    int16_t pcm_buffer[AUDIO_BUFFER_SAMPLE_LEN];
     int bytes_read = 0;
 
     if (incoming == true)
@@ -433,7 +433,7 @@ static void sd_to_speaker(bool incoming)
     }
 
     // Store last valid buffer for potential replay on partial reads
-    static int16_t last_valid_buffer[256] = {0};
+    static int16_t last_valid_buffer[AUDIO_BUFFER_SAMPLE_LEN] = {0};
 
     if (bytes_read > 0)
     {
