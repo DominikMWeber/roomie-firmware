@@ -1,4 +1,4 @@
-mqtt_intercom_handler:
-  module: mqtt_intercom_handler
+roomie_mqtt_handler:
+  module: roomie_mqtt_handler
   class: MQTTHandler
 
