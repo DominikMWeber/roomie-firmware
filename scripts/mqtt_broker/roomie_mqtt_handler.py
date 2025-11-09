@@ -146,6 +146,16 @@ class DuringCallState(State):
 
         self.app.set_state("sensor.roomie_status", state=self.name)
 
+    # TODO: Implement complete role manager code in this state.
+    def on_exit(self):
+        super().on_exit()
+        self.cleanup()  #   # TODO:
+
+    def cleanup(self):  # Explicit desctructur to free role manager object
+        if hasattr(self, "role_manager"):
+            self.role_manager.stop_monitor_loop()
+            self.role_manager = None  # Explicit "free"
+
 
 class StateMachine:
 
