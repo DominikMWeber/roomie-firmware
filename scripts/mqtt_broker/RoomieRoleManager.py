@@ -121,7 +121,10 @@ class RoomieRoleManager:
                 continue  # Timeout, check if still running
 
     def _process_event(self, evt_type, ip):
-        """Process role management events and update device states accordingly."""
+        """
+        Role manager logic goes here.
+        Process role management events and update device states accordingly.
+        """
         # Check if IP address is known.
         if ip not in self.devices.keys():
             return
@@ -164,6 +167,7 @@ class RoomieRoleManager:
                     # Set all devices to receiver first, then set requesting device to sender
                     for device_ip in self.devices:
                         self.devices[device_ip] = RECEIVER_ROLE
+
                     self.devices[ip] = SENDER_ROLE
 
                     # Notify devices of role change
@@ -203,27 +207,3 @@ if __name__ == "__main__":  # Will only be executed in test environment.
                 rrm.release_sender_role(release_ip)
 
     rrm.stop_monitor_loop()
-
-
-# class DuringCallState(State):
-#     def __init__(self, calling_ip, accepting_ip, app=None):
-#         super().__init__("DuringCall", app)
-#         self.calling_ip = calling_ip
-#         self.accepting_ip = accepting_ip
-
-#         # Create role manager
-#         self.role_manager = class RoomieRoleManager:(
-#             calling_ip, accepting_ip, self._publish_role_assignments
-#         )
-
-#     def on_enter(self):
-#         super().on_enter()
-#         self.role_manager.start_monitor_loop()
-
-#     def on_exit(self):
-#         super().on_exit()
-#         self.role_manager.stop_monitor_loop()
-
-#     def _publish_role_assignments(device_roles):
-#         for ip, role in device_roles.items():
-#             print(f"intercom/broker/role_{role}/{ip}")
