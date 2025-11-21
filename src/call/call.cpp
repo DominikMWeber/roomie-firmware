@@ -123,7 +123,8 @@ void call_init()
 
     /* Voice Activity (VOX) Algorithm Setup */
     const vox_config_t vox_config = {
-        .threshold = 0.02f,
+        .attack_threshold = 0.015f,
+        .release_threshold = 0.010f,
         .attack_time_ms = 5.0f,
         .release_time_ms = 50.0f,
         .sample_rate = SAMPLE_RATE_HZ};
@@ -146,16 +147,22 @@ void call_loop()
     /* VOX processing - detect voice activity (always active for role switching) */
     bool voice_active = vox_process_int16(&vox_instance, mic_udp_buffer, AUDIO_BUFFER_SAMPLE_LEN);
 
+    // Serial.println(vox_instance.smoothed_energy);
+    printf("%f\n", vox_instance.smoothed_energy);
+    // printf("%d\n", mic_udp_buffer[0]);
+
     static bool last_voice_state = false;
     if (voice_active != last_voice_state)
     {
         if (voice_active)
         {
+            // Serial.println("[VOX] Voice activity START - requesting sender role");
             mqtt_publish_voice_activity_start();
             mqtt_dispatch();
         }
         else
         {
+            // Serial.println("[VOX] Voice activity STOP - releasing sender role");
             mqtt_publish_voice_activity_stop();
             mqtt_dispatch();
         }
@@ -276,13 +283,11 @@ void call_reset_audio_files()
 void call_set_role_sender()
 {
     role_sender = true;
-    vox_reset(&vox_instance);
 }
 
 void call_set_role_receiver()
 {
     role_sender = false;
-    vox_reset(&vox_instance);
 }
 
 void call_loopback_test()

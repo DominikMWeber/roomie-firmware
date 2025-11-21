@@ -13,7 +13,7 @@
 #define INMP441_DRV_SAMPLE_LEN_256 256 // Application read size in samples
 
 /* ###### Private variables ###### */
-static const int INMP441_DRV_NOISE_THRESHOLD = 100; // According to a signed 16 bit value.
+static const int INMP441_DRV_NOISE_THRESHOLD = 0; // According to a signed 16 bit value.
 
 /* ###### Private functions ###### */
 

@@ -147,7 +147,7 @@ void loop()
   /* Execute actions according to current state. */
   fsm_state = fsm_get_state();
 
-  call_loopback_test();
+  // call_loopback_test();
 
   switch (fsm_state)
   {
@@ -163,7 +163,7 @@ void loop()
   }
   case FSM_STATE_DURING_CALL:
   {
-    // call_loop();
+    call_loop();
     break;
   }
   case FSM_STATE_OUTGOING:

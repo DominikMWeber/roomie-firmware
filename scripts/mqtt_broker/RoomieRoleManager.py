@@ -27,6 +27,9 @@ from queue import Empty
 from enum import Enum
 
 PROTECTED_SPEAKING_DURATION_S = 5
+MIN_ROLE_HOLD_DURATION_S = (
+    0.5  # TODO. Prevent from switching roles too often, implement appropriate algorithm
+)
 
 
 class EventType(Enum):
@@ -58,6 +61,7 @@ class RoomieRoleManager:
         self.monitor_thread = None
         self.running = False
         self.protected_time = 0
+        self.role_assigned_time = 0  # Track when sender role was assigned
 
     def start_monitor_loop(self):
         """
