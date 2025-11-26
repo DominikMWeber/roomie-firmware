@@ -61,8 +61,7 @@ extern "C"
 #define BTN_DRV_INPUT_PULLUP 0
 #define BTN_DRV_INPUT_PULLDOWN 1
 
-#define BTN_DRV_DEBOUNCE_TIME_MS 50 // NOTE: Must be multiple of BTN_DRV_TIMER_PERIOD_MS
-#define BTN_DRV_TIMER_PERIOD_MS 10
+#define BTN_DRV_DEBOUNCE_TIME_MS 50 // NOTE: Must be multiples of 10 and at max 150 ms.
 
     /* GPIO pin limits for ESP32 */
 #define BTN_DRV_GPIO_MIN 0
@@ -89,11 +88,12 @@ extern "C"
      */
     typedef struct
     {
-        int gpio_pin;            ///< GPIO pin number
-        bool active_low;         ///< Button active state logic
-        uint16_t debounce_state; ///< Debounce shift register
-        bool current_state;      ///< Current debounced button state
-        bool is_initialized;     ///< Initialization flag
+        int gpio_pin;                     ///< GPIO pin number
+        bool active_low;                  ///< Button active state logic
+        uint16_t debounce_state_pressed;  ///< Debounce shift register for button press
+        uint16_t debounce_state_released; ///< Debounce shift register for button release
+        bool current_state;               ///< Current debounced button state
+        bool is_initialized;              ///< Initialization flag
     } btn_drv_t;
 
     /* ###### Header functions ###### */
