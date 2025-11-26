@@ -10,7 +10,8 @@
 /* ###### Private defines ###### */
 
 /* ###### Private functions ###### */
-extern void fsm_handle_init(); // TODO: + move to this module
+extern void fsm_handle_init(); // extern in main application file
+
 static void fsm_handle_incoming_entry();
 static void fsm_handle_incoming_exit();
 static void fsm_handle_incoming_to_ready(bool);
@@ -74,6 +75,8 @@ static void fsm_handle_incoming_to_ready(bool from_local)
 static void fsm_handle_incoming_to_duringcall()
 {
     Serial.println("Transition: Incoming > During Call");
+
+    // TODO: (Optional) Play start of call sound here
 
     mqtt_publish_accept();
 }
