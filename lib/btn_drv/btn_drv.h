@@ -67,7 +67,7 @@ extern "C"
 #define BTN_DRV_GPIO_MIN 0
 #define BTN_DRV_GPIO_MAX 39
 
-    /* Button state transition helper macros */
+    /* Button state transition helper macros (better use instance-level helpers for edge detection, see below)*/
 #define BTN_DRV_PRESSED(current, previous) ((current) && !(previous))
 #define BTN_DRV_RELEASED(current, previous) (!(current) && (previous))
 
@@ -93,8 +93,45 @@ extern "C"
         uint16_t debounce_state_pressed;  ///< Debounce shift register for button press
         uint16_t debounce_state_released; ///< Debounce shift register for button release
         bool current_state;               ///< Current debounced button state
+        bool previous_state;              ///< Previous debounced state (for edge detection)
         bool is_initialized;              ///< Initialization flag
     } btn_drv_t;
+
+    /*
+     * NOTE: Concurrency / ownership:
+     * - Each `btn_drv_t` instance is intended to be owned and actively accessed
+     *   by a single task (the task that calls `btn_drv_update_debounce()` and
+     *   performs edge checks). This avoids data races on the instance fields
+     *   (`current_state`, `previous_state`, etc.).
+     * - If two or more tasks must access the same `btn_drv_t` concurrently,
+     *   the caller must provide synchronization (for example by taking the
+     *   driver's `btn_mutex`, using a per-instance mutex, or consuming events
+     *   from a queue). Failing to synchronize concurrent access can lead to
+     *   missed edges, stale reads, or other race conditions on SMP systems.
+     */
+
+    /**
+     * @brief Instance-level helpers for edge detection.
+     */
+    static inline bool BTN_DRV_PRESSED_DEV(btn_drv_t *dev)
+    {
+        if (dev == 0 || !dev->is_initialized)
+            return false;
+        bool cur = dev->current_state;
+        bool prev = dev->previous_state;
+        dev->previous_state = cur;
+        return (cur && !prev);
+    }
+
+    static inline bool BTN_DRV_RELEASED_DEV(btn_drv_t *dev)
+    {
+        if (dev == 0 || !dev->is_initialized)
+            return false;
+        bool cur = dev->current_state;
+        bool prev = dev->previous_state;
+        dev->previous_state = cur;
+        return (!cur && prev);
+    }
 
     /* ###### Header functions ###### */
 

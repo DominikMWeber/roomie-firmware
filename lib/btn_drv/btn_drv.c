@@ -77,6 +77,7 @@ int btn_drv_open(btn_drv_t *dev, const btn_drv_config_t *cfg)
     dev->debounce_state_pressed = 0x0000u;
     dev->debounce_state_released = 0x0000u;
     dev->current_state = false;
+    dev->previous_state = false;
     dev->is_initialized = false;
 
     // Configure GPIO

@@ -22,8 +22,6 @@ static fsm_state_id_t fsm_state;
 /* Buttons */
 static btn_drv_t green_button;
 static btn_drv_t red_button;
-static bool green_was_pressed = false;
-static bool red_was_pressed = false;
 
 static void wifi_init()
 {
@@ -68,12 +66,10 @@ void poll_system_events()
   /* Poll remote events. */
   mqtt_poll_fsm_events();
 
-  /* Poll local button events with edge detection. */
-  bool green_current = btn_drv_is_pressed(&green_button);
-  bool red_current = btn_drv_is_pressed(&red_button);
+  /* Poll local button events with edge detection (per-instance helpers). */
 
   // Green button just pressed
-  if (BTN_DRV_PRESSED(green_current, green_was_pressed))
+  if (BTN_DRV_PRESSED_DEV(&green_button))
   {
     /* Trigger both possible events (accept and request) since the FSM ignores irrelevant events. */
     fsm_event_t fsm_event_accept = {.sig = HOST_ACCEPT_SIG, .from_local = true};
@@ -84,15 +80,11 @@ void poll_system_events()
   }
 
   // Red button just released (better UX - prevents accidental hang-ups)
-  if (BTN_DRV_RELEASED(red_current, red_was_pressed))
+  if (BTN_DRV_RELEASED_DEV(&red_button))
   {
     fsm_event_t fsm_event_reject = {.sig = HOST_REJECT_SIG, .from_local = true};
     fsm_dispatch(&fsm_event_reject);
   }
-
-  // Update previous states for edge detection
-  green_was_pressed = green_current;
-  red_was_pressed = red_current;
 }
 
 /* Init function will be called by the FSM at startup */
@@ -164,7 +156,7 @@ void loop()
   /* Execute actions according to current state. */
   fsm_state = fsm_get_state();
 
-  // call_loopback_test();
+  // call_loopback_test(); // NOTE: Use this for local loopback on one device; comment out call_loop() then.
 
   switch (fsm_state)
   {
