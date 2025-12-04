@@ -10,6 +10,7 @@
 #define __MQTT_H__
 
 #include <Arduino.h>
+#include <stdbool.h>
 
 #ifdef __cplusplus
 extern "C"
@@ -26,16 +27,17 @@ extern "C"
      *
      * @return  void
      */
-    void mqtt_init();
+    void mqtt_init_network();
 
+    // TODO: Update docstring
     /**
-     * @brief   Re-establish MQTT connection to server. Can be used for initial connection also.
+     * @brief   Establish MQTT connection to server. Can be used for initial connection also.
      *
-     *          NOTE: This function blocks and waits until a connection is established.
+     *          NOTE: This function makes a single connection attempt.
      *
-     * @return  void
+     * @return  bool: True if connection attempt was successfull, else false.
      */
-    void mqtt_reconnect();
+    bool mqtt_connect();
 
     /**
      * @brief   Publish MQTT message for 'calling'.

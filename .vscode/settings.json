@@ -26,5 +26,6 @@
         "system_error": "c",
         "typeinfo": "c",
         "utility": "c"
-    }
+    },
+    "cmake.ignoreCMakeListsMissing": true
 }

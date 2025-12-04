@@ -51,7 +51,7 @@ static const char *broker_role_receiver_prefix = "intercom/broker/role_receiver"
 static const char *timeout_topic = "intercom/broker/timeout";
 
 /* ###### Public function implementation ###### */
-void mqtt_init()
+void mqtt_init_network()
 {
     /* Setup MQTT communication. */
     mqtt_client.setServer(mqtt_server, mqtt_port);
@@ -64,24 +64,27 @@ void mqtt_init()
     local_id = "esp32-intercom-" + String(WiFi.macAddress()); // Attach MAC address for unique identification when connecting to the MQTT server.
 }
 
-void mqtt_reconnect()
+bool mqtt_connect()
 {
-    while (!mqtt_client.connected())
-    {
-        Serial.print("Attempting MQTT connection...");
+    Serial.print("Attempting MQTT connection...");
 
-        if (mqtt_client.connect(local_id.c_str(), MQTT_USER, MQTT_PASSWORD))
-        {
-            Serial.println("MQTT connected!");
-            mqtt_client.subscribe(subscribe_topic);
-        }
-        else
-        {
-            Serial.print("failed, rc=");
-            Serial.print(mqtt_client.state());
-            Serial.println(" try again in 2s");
-            delay(2000);
-        }
+    if (mqtt_client.connected())
+    {
+        return true;
+    }
+
+    if (mqtt_client.connect(local_id.c_str(), MQTT_USER, MQTT_PASSWORD))
+    {
+        Serial.println("MQTT connected!");
+        mqtt_client.subscribe(subscribe_topic); // TODO: Check error codes
+        return true;
+    }
+    else
+    {
+        Serial.print("failed, rc=");
+        Serial.print(mqtt_client.state());
+        Serial.println(" try again...");
+        return false;
     }
 }
 

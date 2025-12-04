@@ -27,6 +27,8 @@ extern "C"
         INIT_SIG = 0, ///<    Signal for init state
         ENTRY_SIG,    ///<    Signal for entering a state
         EXIT_SIG,     ///<    Signal for exiting a state
+        // System init done
+        INIT_DONE_SIG, ///<    Signal for completed system init process
         // Incoming calls
         PEER_REQUEST_SIG, ///<    Signal for peer device is requesting a call
         HOST_ACCEPT_SIG,  ///<    Signal for requested incoming call accepted
@@ -35,6 +37,9 @@ extern "C"
         HOST_REQUEST_SIG, ///<    Signal for this device is requesting a call
         PEER_ACCEPT_SIG,  ///<    Signal for outgoing call accepted by peer device
         PEER_REJECT_SIG,  ///<    Signal for outgoing call rejected by peer device
+        // Reconnect / Connect
+        CONN_NO_CONN_SIG,     ///<    Signal for connection loss / no connection to WiFi or MQTT broker
+        CONN_ESTABLISHED_SIG, ///<    Signal for connection established to WiFi or MQTT broker
         // Timeout from Server
         SERVER_TIMEOUT ///<    Signal for timeout from Server (TODO: Think of dropping this, use PEER_REJECT_SIG instead?)
 
@@ -59,6 +64,7 @@ extern "C"
     typedef enum
     {
         FSM_STATE_INIT,        ///<    Init state, not relevant for user operation
+        FSM_STATE_CONNECT,     ///<    Connecting to network services
         FSM_STATE_READY,       ///<    Ready for operation, waiting for user interaction
         FSM_STATE_INCOMING,    ///<    Incoming call
         FSM_STATE_DURING_CALL, ///<    In a call
@@ -99,6 +105,7 @@ extern "C"
         void (*on_duringcall_entry)();
         void (*on_duringcall_exit)();
         void (*on_duringcall_to_ready)(bool);
+        void (*on_connect_entry)(void);
 
     } fsm_callbacks_t;
 

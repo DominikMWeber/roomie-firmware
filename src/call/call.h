@@ -26,7 +26,10 @@ extern "C"
      *
      * @return  void
      */
-    void call_init();
+    void call_init_hardware();
+
+    // TODO:
+    void call_init_network();
 
     /**
      * @brief   Call this function periodically in the main loop to stream audio data over UDP.

@@ -45,11 +45,8 @@ static vox_t vox_instance;                // Voice activity detection instance
 static volatile bool role_sender = false; // Sending audio is only allowed when in sender role (half-duplex mode, managed via MQTT by roomie server).
 
 /* ###### Public function implementation ###### */
-void call_init()
+void call_init_hardware()
 {
-    /* Network Setup */
-    udp.begin(UDP_PORT);
-
     /* Audio Hardware Setup */
     const inmp441_drv_config_t mic_drv_config = {
         .port = I2S_MIC_PORT,
@@ -134,6 +131,12 @@ void call_init()
         // TODO: + Implement proper error handling and recovery
         return;
     }
+}
+
+void call_init_network()
+{
+    /* Network Setup */
+    udp.begin(UDP_PORT);
 }
 
 void call_loop()

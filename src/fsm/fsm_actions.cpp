@@ -2,6 +2,7 @@
 #include "fsm_actions.h"
 //
 #include <Arduino.h>
+#include <WiFi.h>
 #include "fsm.h"
 #include "mqtt/mqtt.h"
 #include "call/call.h"
@@ -23,6 +24,7 @@ static void fsm_handle_outgoing_to_duringcall();
 static void fsm_handle_duringcall_entry();
 static void fsm_handle_duringcall_exit();
 static void fsm_handle_duringcall_to_ready(bool);
+static void fsm_handle_connect_entry();
 
 /* ###### Private variables ###### */
 static fsm_callbacks_t fsm_callbacks =
@@ -38,7 +40,9 @@ static fsm_callbacks_t fsm_callbacks =
         .on_outgoing_to_duringcall = fsm_handle_outgoing_to_duringcall,
         .on_duringcall_entry = fsm_handle_duringcall_entry,
         .on_duringcall_exit = fsm_handle_duringcall_exit,
-        .on_duringcall_to_ready = fsm_handle_duringcall_to_ready};
+        .on_duringcall_to_ready = fsm_handle_duringcall_to_ready,
+        .on_connect_entry = fsm_handle_connect_entry,
+};
 
 /* ###### Public function implementation ###### */
 void fsm_actions_register_actions()
@@ -151,4 +155,9 @@ static void fsm_handle_duringcall_to_ready(bool from_local)
     {
         mqtt_publish_reject();
     }
+}
+
+static void fsm_handle_connect_entry()
+{
+    Serial.println("Entering state: Connection.");
 }

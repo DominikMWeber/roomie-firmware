@@ -66,6 +66,7 @@ fsm_state_id_t fsm_get_state()
 /* ###### Private functions implementation ###### */
 static fsm_state_t fsm_state_init(fsm_event_t const *const e)
 {
+    // TODO: Rewrite init state function
     if (fsm_cb && fsm_cb->on_init)
     {
         fsm_cb->on_init();
@@ -264,6 +265,39 @@ static fsm_state_t fsm_state_outgoing(fsm_event_t const *const e)
         }
 
         status = TRAN(fsm_state_during_call, FSM_STATE_DURING_CALL);
+        break;
+    }
+    default:
+    {
+        status = IGNORED_STATE;
+        break;
+    }
+    }
+
+    return status;
+}
+
+static fsm_state_t fsm_state_connect(fsm_event_t const *const e)
+{
+    fsm_state_t status;
+
+    switch (e->sig)
+    {
+    case ENTRY_SIG:
+    {
+        if (fsm_cb && fsm_cb->on_connect_entry)
+        {
+            fsm_cb->on_connect_entry();
+        }
+
+        status = HANDLED_STATE;
+        break;
+    }
+    case CONN_ESTABLISHED_SIG: // Connection established, go to ready state.
+    {
+        // TODO: Maybe do someting here, I have to think about what to do...
+
+        status = TRAN(fsm_state_ready, FSM_STATE_READY);
         break;
     }
     default:

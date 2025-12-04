@@ -4,6 +4,7 @@
 #include "fsm/fsm.h"
 #include "fsm/fsm_actions.h"
 #include "mqtt/mqtt.h"
+#include "wifi_manager/wifi_manager.h"
 #include "credentials.h"
 #include "peripheral_config.h"
 #include "call/call.h"
@@ -23,41 +24,60 @@ static fsm_state_id_t fsm_state;
 static btn_drv_t green_button;
 static btn_drv_t red_button;
 
-static void wifi_init()
+/* Network */
+enum ConnectStep
 {
-  WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
+  CONNECT_STEP_WIFI,
+  CONNECT_STEP_MQTT,
+  CONNECT_STEP_DONE
+};
+static ConnectStep connect_step = CONNECT_STEP_WIFI;
 
-  while (WiFi.status() != WL_CONNECTED)
+void network_connection_watchdog()
+{
+  static bool was_connected = true;
+  bool wifi_ok = (WiFi.status() == WL_CONNECTED);
+  bool mqtt_ok = mqtt_is_connected();
+
+  if ((!wifi_ok || !mqtt_ok) && was_connected)
   {
-    delay(500);
+    fsm_event_t evt = {.sig = CONN_NO_CONN_SIG, .from_local = true};
+    fsm_dispatch(&evt);
+    was_connected = false;
   }
 
-  WiFi.setSleep(false); // Disable power saving, reduces UDP latency
-
-  Serial.println("WiFi connected");
+  if (wifi_ok && mqtt_ok)
+  {
+    was_connected = true;
+  }
 }
 
-static void wifi_reconnect()
+void handle_connect_state()
 {
-  WiFi.disconnect();
-  delay(100);
-
-  WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
-
-  unsigned long start = millis();
-  while (WiFi.status() != WL_CONNECTED && millis() - start < 10000) // Try for 10 seconds.
+  switch (connect_step)
   {
-    delay(500);
-    Serial.print(".");
-  }
+  case CONNECT_STEP_WIFI:
+    if (wifi_connect())
+    {
+      connect_step = CONNECT_STEP_MQTT;
+    }
+    // else: keep trying, nothing blocks
+    break;
 
-  if (WiFi.status() == WL_CONNECTED)
-  {
-    Serial.println("WiFi reconnected.");
-  }
-  else
-  {
-    Serial.println("WiFi reconnect failed.");
+  case CONNECT_STEP_MQTT:
+    if (mqtt_connect())
+    {
+      connect_step = CONNECT_STEP_DONE;
+      Serial.println("WiFi and MQTT connected.");
+      fsm_event_t evt = {.sig = CONN_ESTABLISHED_SIG, .from_local = true};
+      fsm_dispatch(&evt);
+    }
+    // else: keep trying, nothing blocks
+    break;
+
+  case CONNECT_STEP_DONE:
+    // Connection established, nothing to do
+    break;
   }
 }
 
@@ -67,8 +87,6 @@ void poll_system_events()
   mqtt_poll_fsm_events();
 
   /* Poll local button events with edge detection (per-instance helpers). */
-
-  // Green button just pressed
   if (BTN_DRV_PRESSED_DEV(&green_button))
   {
     /* Trigger both possible events (accept and request) since the FSM ignores irrelevant events. */
@@ -79,7 +97,6 @@ void poll_system_events()
     fsm_dispatch(&fsm_event_request);
   }
 
-  // Red button just released (better UX - prevents accidental hang-ups)
   if (BTN_DRV_RELEASED_DEV(&red_button))
   {
     fsm_event_t fsm_event_reject = {.sig = HOST_REJECT_SIG, .from_local = true};
@@ -116,9 +133,8 @@ void fsm_handle_init()
   }
 
   // TODO: ++ Check if its better to init all drivers together here rather than in application modules
-  wifi_init(); // WiFi only
-  call_init(); // UDP + hardware drivers
-  mqtt_init(); // MQTT only
+
+  call_init_hardware(); // UDP + hardware drivers
 
   Serial.println("Audio Passthrough Ready");
 }
@@ -131,35 +147,39 @@ void setup()
 
 void loop()
 {
+  /* Check WiFi and MQTT connection and inform FSM if connection was lost. */
+  network_connection_watchdog();
+
   /* Update button debouncing. */
   btn_drv_update_debounce();
 
-  /* Maintain WiFi connection. */
-  if (WiFi.status() != WL_CONNECTED)
-  {
-    wifi_reconnect();
-    return;
-  }
-
-  /* Maintain MQTT link. */
-  if (!mqtt_is_connected())
-  {
-    // TODO: +++ This function shouldn't block completely, since the issue for not connecting to MQTT server could be Wifi too, see Wifi code above
-    // TODO: +++ Implement RECONNECT state
-    mqtt_reconnect();
-  }
   mqtt_dispatch(); // Publish pending MQTT messages to broker.
 
   /* Poll for events and dispatch FSM */
   poll_system_events();
 
+  // call_loopback_test(); // NOTE: Use this for local loopback on one device; comment out call_loop() then.
+
   /* Execute actions according to current state. */
   fsm_state = fsm_get_state();
 
-  // call_loopback_test(); // NOTE: Use this for local loopback on one device; comment out call_loop() then.
-
   switch (fsm_state)
   {
+  case FSM_STATE_INIT:
+  {
+    // TODO: Put network inits here
+    // Massive TODO: WIFI HAS TO BE CONNECTED BEFORE TRYING TO CONNECT TO THE MQTT OR UDP OR ANYTHING!
+    // TODO: Separate HW and Network init, provide network init functions
+    // TODO: Wifi connect is missing here
+    // mqtt_init_network();
+    // call_init_network();
+    break;
+  }
+  case FSM_STATE_CONNECT:
+  {
+    handle_connect_state();
+    break;
+  }
   case FSM_STATE_READY:
   {
     // Wait for a call.
