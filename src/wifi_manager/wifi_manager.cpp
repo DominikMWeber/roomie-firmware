@@ -10,33 +10,46 @@
 #include <WiFi.h>
 #include "credentials.h"
 
-void wifi_init()
-{
-    // No hardware init needed for ESP32 WiFi.
-    // Placeholder for future use.
-}
-
 bool wifi_connect()
 {
+    static bool connection_started = false;
+    static unsigned long start_time = 0;
+
     wl_status_t status = WiFi.status();
 
+    // Already connected
     if (status == WL_CONNECTED)
     {
+        connection_started = false;
+        Serial.println("WiFi connected.");
         return true;
     }
 
-    // Only start connection if not already connecting or connected
-    if (status != WL_IDLE_STATUS && status != WL_DISCONNECTED)
+    // Reset and retry on failure
+    if (status == WL_CONNECT_FAILED || status == WL_NO_SSID_AVAIL)
     {
-        // Already connecting, just wait
-        return false;
+        Serial.println("WiFi connection failed, retrying...");
+        connection_started = false;
+    }
+    // Reset and retry on timeout
+    else if (connection_started && (millis() - start_time > WIFI_CONNECT_TIMEOUT_MS))
+    {
+        Serial.println("WiFi connection timeout, retrying...");
+        connection_started = false;
     }
 
-    WiFi.disconnect();
-    delay(100);
-    WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
-    WiFi.setSleep(false); // Disable power saving, reduces UDP latency
-    Serial.println("WiFi connecting...");
+    // Start connection only once (or after reset/timeout)
+    if (!connection_started)
+    {
+        WiFi.disconnect();
+        delay(100);
+        WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
+        WiFi.setSleep(false);
+        Serial.println("WiFi connecting...");
+        connection_started = true;
+        start_time = millis(); // Record when we started
+    }
+
     return false;
 }
 

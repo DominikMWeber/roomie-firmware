@@ -10,6 +10,7 @@ static fsm_state_t fsm_state_ready(fsm_event_t const *const e);
 static fsm_state_t fsm_state_incoming(fsm_event_t const *const e);
 static fsm_state_t fsm_state_during_call(fsm_event_t const *const e);
 static fsm_state_t fsm_state_outgoing(fsm_event_t const *const e);
+static fsm_state_t fsm_state_connect(fsm_event_t const *const e);
 
 /* ###### Private variables ###### */
 static state_handler state = &fsm_state_init;                // States are represented as functions, default state is init state
@@ -66,13 +67,12 @@ fsm_state_id_t fsm_get_state()
 /* ###### Private functions implementation ###### */
 static fsm_state_t fsm_state_init(fsm_event_t const *const e)
 {
-    // TODO: Rewrite init state function
     if (fsm_cb && fsm_cb->on_init)
     {
         fsm_cb->on_init();
     }
 
-    return TRAN(fsm_state_ready, FSM_STATE_READY); // Automatic transition to ready state
+    return TRAN(fsm_state_connect, FSM_STATE_CONNECT); // Automatic transition to connect state
 }
 
 static fsm_state_t fsm_state_ready(fsm_event_t const *const e)
@@ -102,6 +102,11 @@ static fsm_state_t fsm_state_ready(fsm_event_t const *const e)
     {
         // NOTE: Relevant transitions are performed in entry function of outgoing state.
         status = TRAN(fsm_state_outgoing, FSM_STATE_OUTGOING);
+        break;
+    }
+    case CONN_NO_CONN_SIG:
+    {
+        status = TRAN(fsm_state_connect, FSM_STATE_CONNECT);
         break;
     }
     default:
@@ -162,6 +167,11 @@ static fsm_state_t fsm_state_incoming(fsm_event_t const *const e)
         status = TRAN(fsm_state_ready, FSM_STATE_READY);
         break;
     }
+    case CONN_NO_CONN_SIG:
+    {
+        status = TRAN(fsm_state_connect, FSM_STATE_CONNECT);
+        break;
+    }
     default:
     {
         status = IGNORED_STATE;
@@ -207,6 +217,11 @@ static fsm_state_t fsm_state_during_call(fsm_event_t const *const e)
         }
 
         status = TRAN(fsm_state_ready, FSM_STATE_READY);
+        break;
+    }
+    case CONN_NO_CONN_SIG:
+    {
+        status = TRAN(fsm_state_connect, FSM_STATE_CONNECT);
         break;
     }
     default:
@@ -265,6 +280,11 @@ static fsm_state_t fsm_state_outgoing(fsm_event_t const *const e)
         }
 
         status = TRAN(fsm_state_during_call, FSM_STATE_DURING_CALL);
+        break;
+    }
+    case CONN_NO_CONN_SIG:
+    {
+        status = TRAN(fsm_state_connect, FSM_STATE_CONNECT);
         break;
     }
     default:

@@ -3,6 +3,7 @@
 //
 #include <Arduino.h>
 #include <WiFi.h>
+#include "main.h"
 #include "fsm.h"
 #include "mqtt/mqtt.h"
 #include "call/call.h"
@@ -11,8 +12,6 @@
 /* ###### Private defines ###### */
 
 /* ###### Private functions ###### */
-extern void fsm_handle_init(); // extern in main application file
-
 static void fsm_handle_incoming_entry();
 static void fsm_handle_incoming_exit();
 static void fsm_handle_incoming_to_ready(bool);
@@ -159,5 +158,8 @@ static void fsm_handle_duringcall_to_ready(bool from_local)
 
 static void fsm_handle_connect_entry()
 {
-    Serial.println("Entering state: Connection.");
+    Serial.println("Entering state: Connect");
+
+    /* Reset connection state machine to start from WiFi */
+    reset_connect_step();
 }

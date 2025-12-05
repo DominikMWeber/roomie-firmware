@@ -17,12 +17,8 @@ extern "C"
 {
 #endif
 
-    /**
-     * @brief   Initialize WiFi subsystem on this device.
-     *
-     * @return  void
-     */
-    void wifi_init();
+/* WiFi connection timeout in milliseconds */
+#define WIFI_CONNECT_TIMEOUT_MS 10000
 
     /**
      * @brief   Attempt to connect to WiFi network. Single attempt, non-blocking.

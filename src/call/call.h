@@ -22,13 +22,17 @@ extern "C"
 
     /* ###### Header functions ###### */
     /**
-     * @brief   Initializes the module for establishing a call.
+     * @brief   Initializes the hardware for establishing a call.
      *
      * @return  void
      */
     void call_init_hardware();
 
-    // TODO:
+    /**
+     * @brief   Initializes the network functionality for establishing a call.
+     *
+     * @return  void
+     */
     void call_init_network();
 
     /**

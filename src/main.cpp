@@ -1,6 +1,7 @@
 #include <Arduino.h>
 #include <WiFi.h>
 //
+#include "main.h"
 #include "fsm/fsm.h"
 #include "fsm/fsm_actions.h"
 #include "mqtt/mqtt.h"
@@ -25,24 +26,30 @@ static btn_drv_t green_button;
 static btn_drv_t red_button;
 
 /* Network */
-enum ConnectStep
+enum ConnectStep // Connection order has to be: 1. WiFi, 2. UDP/MQTT init (only on startup), 3. MQTT connect to server
 {
   CONNECT_STEP_WIFI,
+  CONNECT_STEP_INIT_MODULES,
   CONNECT_STEP_MQTT,
   CONNECT_STEP_DONE
 };
+
 static ConnectStep connect_step = CONNECT_STEP_WIFI;
+static bool network_modules_initialized = false;
 
 void network_connection_watchdog()
 {
   static bool was_connected = true;
+
   bool wifi_ok = (WiFi.status() == WL_CONNECTED);
   bool mqtt_ok = mqtt_is_connected();
 
   if ((!wifi_ok || !mqtt_ok) && was_connected)
   {
+    /* Inform FSM that network connection was lost. */
     fsm_event_t evt = {.sig = CONN_NO_CONN_SIG, .from_local = true};
     fsm_dispatch(&evt);
+
     was_connected = false;
   }
 
@@ -52,47 +59,69 @@ void network_connection_watchdog()
   }
 }
 
-void handle_connect_state()
+void connect_loop()
 {
   switch (connect_step)
   {
   case CONNECT_STEP_WIFI:
+  {
     if (wifi_connect())
     {
-      connect_step = CONNECT_STEP_MQTT;
+      if (network_modules_initialized)
+      {
+        connect_step = CONNECT_STEP_MQTT;
+      }
+      else
+      {
+        connect_step = CONNECT_STEP_INIT_MODULES;
+      }
     }
     // else: keep trying, nothing blocks
     break;
+  }
+
+  case CONNECT_STEP_INIT_MODULES:
+  {
+    mqtt_init_network();
+    call_init_network();
+    network_modules_initialized = true;
+    connect_step = CONNECT_STEP_MQTT;
+    break;
+  }
 
   case CONNECT_STEP_MQTT:
+  {
     if (mqtt_connect())
     {
       connect_step = CONNECT_STEP_DONE;
       Serial.println("WiFi and MQTT connected.");
+
       fsm_event_t evt = {.sig = CONN_ESTABLISHED_SIG, .from_local = true};
       fsm_dispatch(&evt);
     }
     // else: keep trying, nothing blocks
     break;
+  }
 
   case CONNECT_STEP_DONE:
+  {
     // Connection established, nothing to do
     break;
   }
+  }
 }
 
-void poll_system_events()
+void reset_connect_step()
 {
-  /* Poll remote events. */
-  mqtt_poll_fsm_events();
+  connect_step = CONNECT_STEP_WIFI;
+}
 
-  /* Poll local button events with edge detection (per-instance helpers). */
+void poll_button_events()
+{
   if (BTN_DRV_PRESSED_DEV(&green_button))
   {
-    /* Trigger both possible events (accept and request) since the FSM ignores irrelevant events. */
     fsm_event_t fsm_event_accept = {.sig = HOST_ACCEPT_SIG, .from_local = true};
     fsm_event_t fsm_event_request = {.sig = HOST_REQUEST_SIG, .from_local = true};
-
     fsm_dispatch(&fsm_event_accept);
     fsm_dispatch(&fsm_event_request);
   }
@@ -109,34 +138,24 @@ void fsm_handle_init()
 {
   Serial.begin(115200);
 
-  /* ===== Button setup with debouncing driver. ===== */
-  // Configure green button (active low - pressed = GND)
+  /* Initialize button drivers */
   btn_drv_config_t green_cfg = {
       .gpio_pin = BTN_GREEN,
       .active_low = true,
       .pull_mode = BTN_DRV_INPUT_PULLUP};
 
-  // Configure red button (active low - pressed = GND)
   btn_drv_config_t red_cfg = {
       .gpio_pin = BTN_RED,
       .active_low = true,
       .pull_mode = BTN_DRV_INPUT_PULLUP};
 
-  if (btn_drv_open(&green_button, &green_cfg) != BTN_DRV_OK)
-  {
-    Serial.println("Failed to initialize green button");
-  }
+  btn_drv_open(&green_button, &green_cfg); // TODO: Check error codes
+  btn_drv_open(&red_button, &red_cfg);     // TODO: Check error codes
 
-  if (btn_drv_open(&red_button, &red_cfg) != BTN_DRV_OK)
-  {
-    Serial.println("Failed to initialize red button");
-  }
+  /* Initialize hardware drivers */
+  call_init_hardware();
 
-  // TODO: ++ Check if its better to init all drivers together here rather than in application modules
-
-  call_init_hardware(); // UDP + hardware drivers
-
-  Serial.println("Audio Passthrough Ready");
+  Serial.println("Hardware drivers initialized.");
 }
 
 void setup()
@@ -147,18 +166,9 @@ void setup()
 
 void loop()
 {
-  /* Check WiFi and MQTT connection and inform FSM if connection was lost. */
-  network_connection_watchdog();
-
-  /* Update button debouncing. */
+  /* Update button debouncing and poll button events - always safe, hardware is always initialized after startup. */
   btn_drv_update_debounce();
-
-  mqtt_dispatch(); // Publish pending MQTT messages to broker.
-
-  /* Poll for events and dispatch FSM */
-  poll_system_events();
-
-  // call_loopback_test(); // NOTE: Use this for local loopback on one device; comment out call_loop() then.
+  poll_button_events();
 
   /* Execute actions according to current state. */
   fsm_state = fsm_get_state();
@@ -167,37 +177,47 @@ void loop()
   {
   case FSM_STATE_INIT:
   {
-    // TODO: Put network inits here
-    // Massive TODO: WIFI HAS TO BE CONNECTED BEFORE TRYING TO CONNECT TO THE MQTT OR UDP OR ANYTHING!
-    // TODO: Separate HW and Network init, provide network init functions
-    // TODO: Wifi connect is missing here
-    // mqtt_init_network();
-    // call_init_network();
+    // Nothing to do - FSM handles init
     break;
   }
+
   case FSM_STATE_CONNECT:
   {
-    handle_connect_state();
+    connect_loop();
+    // Don't do MQTT operations or watchdog here
     break;
   }
+
   case FSM_STATE_READY:
-  {
-    // Wait for a call.
-    break;
-  }
   case FSM_STATE_INCOMING:
-  {
-    call_incoming_loop();
-    break;
-  }
   case FSM_STATE_DURING_CALL:
-  {
-    call_loop();
-    break;
-  }
   case FSM_STATE_OUTGOING:
   {
-    call_outgoing_loop();
+    /* Check if WiFi and MQTT are still up - only when we expect them to be. */
+    network_connection_watchdog();
+
+    /* Publish pending MQTT messages to broker. */
+    mqtt_dispatch();
+
+    /* Poll for remote MQTT events. */
+    mqtt_poll_fsm_events();
+
+    /* Execute state-specific behavior. */
+    switch (fsm_state)
+    {
+    case FSM_STATE_READY:
+      // Wait for a call.
+      break;
+    case FSM_STATE_INCOMING:
+      call_incoming_loop();
+      break;
+    case FSM_STATE_DURING_CALL:
+      call_loop();
+      break;
+    case FSM_STATE_OUTGOING:
+      call_outgoing_loop();
+      break;
+    }
     break;
   }
   }
