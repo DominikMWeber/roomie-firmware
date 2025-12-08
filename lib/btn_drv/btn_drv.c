@@ -172,6 +172,25 @@ bool btn_drv_is_pressed(const btn_drv_t *dev)
     return dev->current_state;
 }
 
+inline btn_drv_edge_t btn_drv_get_edges(btn_drv_t *dev)
+{
+    btn_drv_edge_t edges = {0, 0};
+
+    if (dev == NULL || !dev->is_initialized)
+    {
+        return edges;
+    }
+
+    bool cur = dev->current_state;
+    bool prev = dev->previous_state;
+
+    edges.pressed_edge = (cur && !prev);
+    edges.released_edge = (!cur && prev);
+    dev->previous_state = cur;
+
+    return edges;
+}
+
 void btn_drv_update_debounce(void)
 {
     // Check if update is needed (set by timer callback)

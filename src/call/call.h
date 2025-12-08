@@ -10,6 +10,7 @@
 #define __CALL_H__
 
 #include <WiFi.h>
+#include <stdbool.h>
 
 #ifdef __cplusplus
 extern "C"
@@ -73,6 +74,13 @@ extern "C"
     void call_clear_audio_buffers();
 
     /**
+     * @brief   Flushes any pending packets from the UDP receive buffer.
+     *
+     * @return  void
+     */
+    void call_flush_network_buffers();
+
+    /**
      * @brief   Resets both audio file pointers to the start (for incoming/outgoing tones).
      *
      * @return  void
@@ -100,6 +108,16 @@ extern "C"
      * @return  void
      */
     void call_loopback_test();
+
+    /**
+     * @brief   Set push-to-talk state
+     *
+     *          When active (true), the device transmits audio and mutes playback.
+     *          When inactive (false), the device receives audio and enables playback.
+     *
+     * @param active true to activate PTT (transmit), false to deactivate (receive)
+     */
+    void call_set_push_to_talk(bool active);
 
 #ifdef __cplusplus
 }

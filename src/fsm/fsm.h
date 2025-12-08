@@ -64,7 +64,7 @@ extern "C"
     typedef enum
     {
         FSM_STATE_INIT,        ///<    Init state, not relevant for user operation
-        FSM_STATE_CONNECT,     ///<    Connecting to network services
+        FSM_STATE_CONNECT,     ///<    Connecting to network services (both after init or connection loss)
         FSM_STATE_READY,       ///<    Ready for operation, waiting for user interaction
         FSM_STATE_INCOMING,    ///<    Incoming call
         FSM_STATE_DURING_CALL, ///<    In a call

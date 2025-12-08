@@ -17,6 +17,7 @@
 // TODO: + Sketch Peripheral block diagram
 // TODO: + Add ressource dependencies to driver modules
 // TODO: ++ Streamline code: Check for unneccessary includes, check coding guidelines according to BARR2018 etc., check size_t and datatypes.
+// TODO: ++ Add connection manager module.
 
 /* FSM */
 static fsm_state_id_t fsm_state;
@@ -118,22 +119,40 @@ void reset_connect_step()
 
 void poll_button_events()
 {
-  if (BTN_DRV_PRESSED_DEV(&green_button))
+  /* Read edges once, reading the edge consumes it. */
+  btn_drv_edge_t green_edges = btn_drv_get_edges(&green_button);
+  btn_drv_edge_t red_edges = btn_drv_get_edges(&red_button);
+
+  if (green_edges.pressed_edge)
   {
-    fsm_event_t fsm_event_accept = {.sig = HOST_ACCEPT_SIG, .from_local = true};
-    fsm_event_t fsm_event_request = {.sig = HOST_REQUEST_SIG, .from_local = true};
-    fsm_dispatch(&fsm_event_accept);
-    fsm_dispatch(&fsm_event_request);
+    fsm_event_t acc = {.sig = HOST_ACCEPT_SIG, .from_local = true};
+    fsm_dispatch(&acc);
+
+    fsm_event_t req = {.sig = HOST_REQUEST_SIG, .from_local = true};
+    fsm_dispatch(&req);
   }
 
-  if (BTN_DRV_RELEASED_DEV(&red_button))
+  if (red_edges.released_edge)
   {
-    fsm_event_t fsm_event_reject = {.sig = HOST_REJECT_SIG, .from_local = true};
-    fsm_dispatch(&fsm_event_reject);
+    fsm_event_t rej = {.sig = HOST_REJECT_SIG, .from_local = true};
+    fsm_dispatch(&rej);
+  }
+
+  /* Push-to-Talk only during a call */
+  if (fsm_state == FSM_STATE_DURING_CALL)
+  {
+    if (green_edges.pressed_edge)
+    {
+      call_set_role_sender();
+    }
+    if (green_edges.released_edge)
+    {
+      call_set_role_receiver();
+    }
   }
 }
 
-/* Init function will be called by the FSM at startup */
+/* NOTE: Init function will be called by the FSM at system startup. */
 void fsm_handle_init()
 {
   Serial.begin(115200);
@@ -166,12 +185,12 @@ void setup()
 
 void loop()
 {
+  /* Execute actions according to current state. */
+  fsm_state = fsm_get_state();
+
   /* Update button debouncing and poll button events - always safe, hardware is always initialized after startup. */
   btn_drv_update_debounce();
   poll_button_events();
-
-  /* Execute actions according to current state. */
-  fsm_state = fsm_get_state();
 
   switch (fsm_state)
   {
@@ -206,17 +225,25 @@ void loop()
     switch (fsm_state)
     {
     case FSM_STATE_READY:
+    {
       // Wait for a call.
       break;
+    }
     case FSM_STATE_INCOMING:
+    {
       call_incoming_loop();
       break;
+    }
     case FSM_STATE_DURING_CALL:
+    {
       call_loop();
       break;
+    }
     case FSM_STATE_OUTGOING:
+    {
       call_outgoing_loop();
       break;
+    }
     }
     break;
   }

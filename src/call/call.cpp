@@ -143,52 +143,56 @@ void call_loop()
 {
     rgb_led_loop(&rgb_led_dev);
 
-    /* Always read microphone for VOX detection regardless of role */
+    // /* VOX processing - detect voice activity (always active for role switching) */
+    // bool voice_active = vox_process_int16(&vox_instance, mic_udp_buffer, AUDIO_BUFFER_SAMPLE_LEN);
+
+    // // Serial.println(vox_instance.smoothed_energy);
+    // printf("%f\n", vox_instance.smoothed_energy);
+    // // printf("%d\n", mic_udp_buffer[0]);
+
+    // static bool last_voice_state = false;
+    // if (voice_active != last_voice_state)
+    // {
+    //     if (voice_active)
+    //     {
+    //         // Serial.println("[VOX] Voice activity START - requesting sender role");
+    //         mqtt_publish_voice_activity_start();
+    //         mqtt_dispatch();
+    //     }
+    //     else
+    //     {
+    //         // Serial.println("[VOX] Voice activity STOP - releasing sender role");
+    //         mqtt_publish_voice_activity_stop();
+    //         mqtt_dispatch();
+    //     }
+    //     last_voice_state = voice_active;
+    // }
+
+    // TODO: +++ PTT: Let the MQTT broker decide which one is sender and receiver.
+
+    static int16_t silence[AUDIO_BUFFER_SAMPLE_LEN] = {0};
     int16_t mic_udp_buffer[AUDIO_BUFFER_SAMPLE_LEN];
-    (void)inmp441_drv_read_256(&mic_drv_dev, mic_udp_buffer); // TODO: Handle error return
-
-    /* VOX processing - detect voice activity (always active for role switching) */
-    bool voice_active = vox_process_int16(&vox_instance, mic_udp_buffer, AUDIO_BUFFER_SAMPLE_LEN);
-
-    // Serial.println(vox_instance.smoothed_energy);
-    printf("%f\n", vox_instance.smoothed_energy);
-    // printf("%d\n", mic_udp_buffer[0]);
-
-    static bool last_voice_state = false;
-    if (voice_active != last_voice_state)
-    {
-        if (voice_active)
-        {
-            // Serial.println("[VOX] Voice activity START - requesting sender role");
-            mqtt_publish_voice_activity_start();
-            mqtt_dispatch();
-        }
-        else
-        {
-            // Serial.println("[VOX] Voice activity STOP - releasing sender role");
-            mqtt_publish_voice_activity_stop();
-            mqtt_dispatch();
-        }
-        last_voice_state = voice_active;
-    }
 
     if (role_sender == true)
     {
-        /* SENDER MODE: transmit microphone audio via UDP */
+        /* SENDER MODE: Transmit microphone audio via UDP. */
 
-        // Time-critical: Send audio data immediately to minimize latency
+        /* Read microphone. */
+        inmp441_drv_read_256(&mic_drv_dev, mic_udp_buffer); // TODO: Handle error return
+
+        /* Send PCM audio via network. */
         udp.beginPacket(remote_ip, UDP_PORT);
         udp.write((uint8_t *)mic_udp_buffer, sizeof(mic_udp_buffer));
         udp.endPacket();
 
-        // Speaker muted (silence to avoid feedback)
-        static int16_t silence[AUDIO_BUFFER_SAMPLE_LEN] = {0};
+        /* Mute speaker. */
         max98357a_drv_write_256(&spk_drv_dev, silence);
     }
     else
     {
         /* RECEIVER MODE: Receive and play audio via UDP */
 
+        /* Read out complete UDP buffer to stay in sync, but play only the latest. */
         static int16_t latest_frame[AUDIO_BUFFER_SAMPLE_LEN];
         static bool have_frame = false;
 
@@ -206,6 +210,7 @@ void call_loop()
             // Read the newest packet and keep only the latest one
             int16_t tmp[AUDIO_BUFFER_SAMPLE_LEN];
             int bytesRead = udp.read((char *)tmp, sizeof(tmp));
+
             if (bytesRead == sizeof(tmp))
             {
                 memcpy(latest_frame, tmp, sizeof(tmp));
@@ -277,6 +282,16 @@ void call_clear_audio_buffers()
     vox_reset(&vox_instance);
 }
 
+void call_flush_network_buffers()
+{
+    // Drain any pending UDP packets from the buffer
+    while (udp.parsePacket() > 0)
+    {
+        uint8_t dump[512];
+        udp.read((char *)dump, sizeof(dump));
+    }
+}
+
 void call_reset_audio_files()
 {
     sd_drv_seek(&sd_drv_in_dev, 0);
@@ -285,11 +300,15 @@ void call_reset_audio_files()
 
 void call_set_role_sender()
 {
+    call_clear_audio_buffers();
+    call_flush_network_buffers();
     role_sender = true;
 }
 
 void call_set_role_receiver()
 {
+    call_clear_audio_buffers();
+    call_flush_network_buffers();
     role_sender = false;
 }
 

@@ -24,11 +24,26 @@
  * void loop(void) {
  *     btn_drv_update_debounce();  // Call periodically
  *
- *     if (btn_drv_is_pressed(&my_button)) {
+ *     btn_drv_edge_t edges = btn_drv_get_edges(&my_button);
+ *
+ *     if (edges.pressed_edge)
+ *     {
  *         // Button pressed - do something
+ *     }
+ *     if (edges.released_edge)
+ *     {
+ *         // Button released - do something else
  *     }
  * }
  * @endcode
+ *
+ * @par Features:
+ * - Shift register based debouncing algorithm (Jack Ganssle method)
+ * - Thread-safe operation with internal mutex protection
+ * - Edge detection with proper state management (both pressed and released edges)
+ * - Support for active-low or active-high button logic
+ * - Configurable GPIO pull-up/pull-down
+ * - Multiple button support with centralized timer management
  *
  * @par GPIO Pin Restrictions:
  * - Valid GPIO pins: 1, 3, 4, 6-11, 13-14, 16-39
@@ -38,6 +53,7 @@
  * @par Thread Safety:
  * All functions are thread-safe with internal mutex protection.
  * btn_drv_update_debounce() should be called from main loop, not ISR context.
+ * Edge detection macros (btn_drv_get_edges) should be called once per loop cycle.
  *
  * @par
  * COPYRIGHT NOTICE: (c) 2025 Dominik Weber. All rights reserved.
@@ -97,41 +113,14 @@ extern "C"
         bool is_initialized;              ///< Initialization flag
     } btn_drv_t;
 
-    /*
-     * NOTE: Concurrency / ownership:
-     * - Each `btn_drv_t` instance is intended to be owned and actively accessed
-     *   by a single task (the task that calls `btn_drv_update_debounce()` and
-     *   performs edge checks). This avoids data races on the instance fields
-     *   (`current_state`, `previous_state`, etc.).
-     * - If two or more tasks must access the same `btn_drv_t` concurrently,
-     *   the caller must provide synchronization (for example by taking the
-     *   driver's `btn_mutex`, using a per-instance mutex, or consuming events
-     *   from a queue). Failing to synchronize concurrent access can lead to
-     *   missed edges, stale reads, or other race conditions on SMP systems.
-     */
-
     /**
-     * @brief Instance-level helpers for edge detection.
+     * @brief Struct for providing edge detection.
      */
-    static inline bool BTN_DRV_PRESSED_DEV(btn_drv_t *dev)
+    typedef struct
     {
-        if (dev == 0 || !dev->is_initialized)
-            return false;
-        bool cur = dev->current_state;
-        bool prev = dev->previous_state;
-        dev->previous_state = cur;
-        return (cur && !prev);
-    }
-
-    static inline bool BTN_DRV_RELEASED_DEV(btn_drv_t *dev)
-    {
-        if (dev == 0 || !dev->is_initialized)
-            return false;
-        bool cur = dev->current_state;
-        bool prev = dev->previous_state;
-        dev->previous_state = cur;
-        return (!cur && prev);
-    }
+        bool pressed_edge;
+        bool released_edge;
+    } btn_drv_edge_t;
 
     /* ###### Header functions ###### */
 
@@ -169,6 +158,15 @@ extern "C"
      * @return  true if button is pressed, false otherwise
      */
     bool btn_drv_is_pressed(const btn_drv_t *dev);
+
+    /**
+     * @brief   Checks for pressed and released edges for a button instance.
+     *          Updates previous_state only once per call.
+     *
+     * @param[in,out] dev Button driver instance
+     * @return btn_drv_edge_t struct with pressed_edge and released_edge flags
+     */
+    btn_drv_edge_t btn_drv_get_edges(btn_drv_t *dev);
 
     /**
      * @brief   Updates debounce state for all button instances.

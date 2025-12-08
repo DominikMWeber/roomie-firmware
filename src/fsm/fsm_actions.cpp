@@ -143,6 +143,9 @@ static void fsm_handle_duringcall_exit()
 
     /* Reset LED indication. */
     call_led_control_set_off();
+
+    /* Reset role to "Receiver". */
+    call_set_role_receiver();
 }
 
 static void fsm_handle_duringcall_to_ready(bool from_local)
