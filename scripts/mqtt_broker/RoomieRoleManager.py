@@ -61,7 +61,6 @@ class RoomieRoleManager:
         self.monitor_thread = None
         self.running = False
         self.protected_time = 0
-        self.role_assigned_time = 0  # Track when sender role was assigned
 
     def start_monitor_loop(self):
         """

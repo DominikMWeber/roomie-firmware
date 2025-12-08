@@ -109,16 +109,6 @@ extern "C"
      */
     void call_loopback_test();
 
-    /**
-     * @brief   Set push-to-talk state
-     *
-     *          When active (true), the device transmits audio and mutes playback.
-     *          When inactive (false), the device receives audio and enables playback.
-     *
-     * @param active true to activate PTT (transmit), false to deactivate (receive)
-     */
-    void call_set_push_to_talk(bool active);
-
 #ifdef __cplusplus
 }
 #endif

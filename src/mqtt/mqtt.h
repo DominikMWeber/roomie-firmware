@@ -65,14 +65,14 @@ extern "C"
      *
      * @return  void
      */
-    void mqtt_publish_voice_activity_start();
+    void mqtt_publish_request_sender_role();
 
     /**
      * @brief   Publish MQTT message for 'voice_activity_stop'.
      *
      * @return  void
      */
-    void mqtt_publish_voice_activity_stop();
+    void mqtt_publish_release_sender_role();
 
     /**
      * @brief   Dispatch MQTT messages. Must be called after a message is published.

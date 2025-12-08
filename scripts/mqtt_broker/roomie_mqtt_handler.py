@@ -18,7 +18,7 @@ between ESP32 devices via MQTT messaging.
 @par Integration Points:
 - AppDaemon/Home Assistant environment for MQTT communication
 - RoomieRoleManager for coordinating sender/receiver roles during calls
-- VOX detection events for automatic role switching
+- Push-to-Talk events for role switching
 - Home Assistant sensor updates for call status tracking
 
 @par Threading Model:
@@ -64,10 +64,10 @@ EVT_CALLING = "calling"
 EVT_ACCEPT = "accept"
 EVT_REJECT = "reject"
 
-EVT_VOX_START = "vox_start"
-EVT_VOX_STOP = "vox_stop"
+EVT_TALK_REQUEST = "talk_request"
+EVT_TALK_RELEASE = "talk_release"
 # NOTE:
-# These VOX events are used for **parsing** the device messages.
+# These events are used for **parsing** the device messages.
 # The **response** topic for the broker is hardcoded in the MQTT publish function and not listed here.
 
 
@@ -186,15 +186,17 @@ class DuringCallState(State):
 
             return ReadyState(self.app)  # Change to "Ready" regardless of source
 
-        elif event["topic"] == EVT_VOX_START:
-            # Device requests sender role (VOX start).
+        elif event["topic"] == EVT_TALK_REQUEST:
+            # Device requests sender role.
             self.role_manager.request_sender_role(event["ip_source"])
-            self.log(f"MQTT: {event["ip_source"]} published VOX start event.")
+            self.log(f"MQTT: {event["ip_source"]} published Talk request event.")
+            return self  # Stay in DuringCall state
 
-        elif event["topic"] == EVT_VOX_STOP:
-            # Device releases sender role (VOX stop).
+        elif event["topic"] == EVT_TALK_RELEASE:
+            # Device releases sender role.
             self.role_manager.release_sender_role(event["ip_source"])
-            self.log(f"MQTT: {event["ip_source"]} published VOX stop event.")
+            self.log(f"MQTT: {event["ip_source"]} published Talk release event.")
+            return self  # Stay in DuringCall state
 
         return None
 
@@ -239,16 +241,19 @@ class StateMachine:
 
         new_state = self.current_state.handle_event(event)
 
-        if new_state:
+        if new_state and new_state is not self.current_state:
             self.current_state.on_exit()
             self.current_state = new_state
             self.current_state.on_enter()
-        else:
+        elif new_state is None:
             msg = f"No transition from {self.current_state.name} on event '{event}'."
             if self.app:
                 self.app.log(msg)
             else:
                 print(msg)
+        else:
+            # New state is previous state. Don't do anything.
+            pass
 
 
 class MQTTHandler(hass.Hass):

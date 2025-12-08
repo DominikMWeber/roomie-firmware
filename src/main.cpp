@@ -143,12 +143,13 @@ void poll_button_events()
   {
     if (green_edges.pressed_edge)
     {
-      call_set_role_sender();
+      mqtt_publish_request_sender_role(); // TODO: Move this somewhere else
     }
     if (green_edges.released_edge)
     {
-      call_set_role_receiver();
+      mqtt_publish_release_sender_role(); // TODO: Move this somewhere else
     }
+    mqtt_dispatch(); // TODO: Move this somewhere else
   }
 }
 

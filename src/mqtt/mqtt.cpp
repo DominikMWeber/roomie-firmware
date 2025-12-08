@@ -39,8 +39,8 @@ static const char *subscribe_topic = "intercom/broker/#"; // Subscribe to messag
 static const char *calling_topic = "intercom/dev/calling";
 static const char *accept_topic = "intercom/dev/accept";
 static const char *reject_topic = "intercom/dev/reject";
-static const char *voice_activity_start_topic = "intercom/dev/vox_start";
-static const char *voice_activity_stop_topic = "intercom/dev/vox_stop";
+static const char *voice_activity_start_topic = "intercom/dev/talk_request";
+static const char *voice_activity_stop_topic = "intercom/dev/talk_release";
 
 /* For matching broker-published topics */
 static const char *broker_calling_prefix = "intercom/broker/calling";
@@ -103,12 +103,12 @@ void mqtt_publish_accept()
     mqtt_client.publish(accept_topic, local_ip_char);
 }
 
-void mqtt_publish_voice_activity_start()
+void mqtt_publish_request_sender_role()
 {
     mqtt_client.publish(voice_activity_start_topic, local_ip_char);
 }
 
-void mqtt_publish_voice_activity_stop()
+void mqtt_publish_release_sender_role()
 {
     mqtt_client.publish(voice_activity_stop_topic, local_ip_char);
 }

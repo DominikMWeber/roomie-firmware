@@ -30,7 +30,7 @@ static void sd_to_speaker(bool incoming);
 
 /* UDP link for audio stream. */
 static WiFiUDP udp;
-static const int UDP_PORT = 4210; // Standard UDO Port
+static const int UDP_PORT = 4210; // Standard UDP Port
 static IPAddress remote_ip;       // IP adresse of remote intercom device
 
 /* Hardware driver instances. */
