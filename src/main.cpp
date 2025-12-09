@@ -27,14 +27,16 @@ static fsm_state_id_t fsm_state;
 /* Network */
 enum ConnectStep // Connection order has to be: 1. WiFi, 2. UDP/MQTT init (only on startup), 3. MQTT connect to server
 {
+  CONNECT_STEP_PROVISION,
   CONNECT_STEP_WIFI,
   CONNECT_STEP_INIT_MODULES,
   CONNECT_STEP_MQTT,
   CONNECT_STEP_DONE
 };
 
-static ConnectStep connect_step = CONNECT_STEP_WIFI;
+static ConnectStep connect_step = CONNECT_STEP_PROVISION;
 static bool network_modules_initialized = false;
+static bool provisioning_portal_started = false;
 
 void network_connection_watchdog()
 {
@@ -62,6 +64,55 @@ void connect_loop()
 {
   switch (connect_step)
   {
+  case CONNECT_STEP_PROVISION:
+  {
+    char ssid[32] = {0};
+    char password[64] = {0};
+
+    int cred_result = credential_storage_load_wifi(ssid, sizeof(ssid), password, sizeof(password));
+
+    if (cred_result == CRED_STORAGE_OK)
+    {
+      connect_step = CONNECT_STEP_WIFI;
+      break;
+    }
+
+    if (!provisioning_portal_started)
+    {
+      Serial.println("[CONNECT] No WiFi credentials found. Starting captive portal...");
+
+      if (captive_portal_init() != CAPTIVE_PORTAL_OK)
+      {
+        Serial.println("[ERROR] Failed to initialize captive portal!");
+        break;
+      }
+
+      if (captive_portal_start() != CAPTIVE_PORTAL_OK)
+      {
+        Serial.println("[ERROR] Failed to start captive portal!");
+        break;
+      }
+
+      provisioning_portal_started = true;
+      Serial.println("[CONNECT] Captive portal started. Waiting for user to provide WiFi credentials...");
+    }
+
+    if (captive_portal_is_configured())
+    {
+      Serial.println("[CONNECT] WiFi credentials received and stored.");
+
+      if (captive_portal_stop() != CAPTIVE_PORTAL_OK)
+      {
+        Serial.println("[WARNING] Failed to cleanly stop captive portal.");
+      }
+
+      provisioning_portal_started = false;
+      connect_step = CONNECT_STEP_WIFI;
+    }
+    // Keep running portal and responsiveness while waiting
+    break;
+  }
+
   case CONNECT_STEP_WIFI:
   {
     if (wifi_connect())
@@ -112,13 +163,25 @@ void connect_loop()
 
 void reset_connect_step()
 {
-  connect_step = CONNECT_STEP_WIFI;
+  connect_step = CONNECT_STEP_PROVISION;
+  provisioning_portal_started = false;
+}
+
+void setup()
+{
+  /* Initialize FSM and its callbacks */
+  fsm_actions_register_actions(); // Register FSM callbacks.
+  fsm_init();                     // After all callbacks have been registered, initialize FSM.
 }
 
 /* NOTE: Init function will be called by the FSM at system startup. */
 void fsm_handle_init()
 {
   Serial.begin(115200);
+  delay(100);
+
+  /* Initialize credential storage */
+  credential_storage_init();
 
   /* Initialize button configuration */
   btn_drv_config_t green_cfg = {
@@ -132,85 +195,12 @@ void fsm_handle_init()
       .pull_mode = BTN_DRV_INPUT_PULLUP};
 
   /* Initialize user input module */
-  if (user_input_init(&green_cfg, &red_cfg) != USER_INPUT_OK)
-  {
-    Serial.println("[ERROR] Failed to initialize user input!");
-    while (1)
-      delay(1000); // Halt
-  }
+  user_input_init(&green_cfg, &red_cfg);
 
-  /* Initialize hardware drivers */
+  /* Initialize audio hardware drivers */
   call_init_hardware();
 
-  Serial.println("Hardware drivers initialized.");
-}
-
-void setup()
-{
-  Serial.begin(115200);
-  delay(1000); // Give serial monitor time to connect
-  Serial.println("\n[SETUP] Roomie firmware starting...");
-
-  /* Initialize credential storage */
-  if (credential_storage_init() != CRED_STORAGE_OK)
-  {
-    Serial.println("[ERROR] Failed to initialize credential storage!");
-    while (1)
-      delay(1000); // Halt
-  }
-
-  /* Check if WiFi credentials exist */
-  char ssid[32] = {0};
-  char password[64] = {0};
-  int cred_result = credential_storage_load_wifi(ssid, 32, password, 64);
-
-  if (cred_result != CRED_STORAGE_OK)
-  {
-    /* No WiFi credentials stored - start captive portal for provisioning */
-    Serial.println("[SETUP] No WiFi credentials found. Starting captive portal...");
-
-    if (captive_portal_init() != CAPTIVE_PORTAL_OK)
-    {
-      Serial.println("[ERROR] Failed to initialize captive portal!");
-      while (1)
-        delay(1000); // Halt
-    }
-
-    if (captive_portal_start() != CAPTIVE_PORTAL_OK)
-    {
-      Serial.println("[ERROR] Failed to start captive portal!");
-      while (1)
-        delay(1000); // Halt
-    }
-
-    Serial.println("[SETUP] Captive portal started. Waiting for user to provide WiFi credentials...");
-
-    /* Block until credentials are provided */
-    while (!captive_portal_is_configured())
-    {
-      delay(100);
-    }
-
-    Serial.println("[SETUP] WiFi credentials received and stored.");
-
-    /* Stop captive portal */
-    if (captive_portal_stop() != CAPTIVE_PORTAL_OK)
-    {
-      Serial.println("[WARNING] Failed to cleanly stop captive portal.");
-    }
-
-    delay(500);
-  }
-  else
-  {
-    Serial.printf("[SETUP] WiFi credentials loaded: SSID=%s\n", ssid);
-  }
-
-  Serial.println("[SETUP] WiFi credentials available. Proceeding with system initialization...");
-
-  /* Initialize FSM and its callbacks */
-  fsm_actions_register_actions(); // Register FSM callbacks.
-  fsm_init();                     // After all callbacks have been registered, initialize FSM.
+  Serial.println("Hardware initialized.");
 }
 
 void loop()
