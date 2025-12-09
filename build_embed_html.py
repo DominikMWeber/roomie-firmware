@@ -10,7 +10,7 @@ import base64
 
 
 def embed_html():
-    """Read portal.html and embed as PROGMEM string"""
+    """Read portal.html and embed as C string constant"""
     html_file = "data/portal.html"
     output_file = "lib/captive_portal/portal_html.h"
 
@@ -28,7 +28,7 @@ def embed_html():
 #ifndef __PORTAL_HTML_H__
 #define __PORTAL_HTML_H__
 
-const char PORTAL_HTML[] PROGMEM = R"rawliteral(
+const char PORTAL_HTML[] = R"rawliteral(
 {html_content}
 )rawliteral";
 
