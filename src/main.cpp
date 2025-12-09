@@ -9,7 +9,9 @@
 #include "credentials.h"
 #include "peripheral_config.h"
 #include "call/call.h"
-#include "btn_drv.h"
+#include "user_input/user_input.h"
+#include "../lib/credential_storage/credential_storage.h"
+#include "../lib/captive_portal/captive_portal.h"
 
 // TODO: ++ Check driver lib modules for interoperability, refactor them if neccessary
 // TODO: ++ Check drivers for thread safety
@@ -21,10 +23,6 @@
 
 /* FSM */
 static fsm_state_id_t fsm_state;
-
-/* Buttons */
-static btn_drv_t green_button;
-static btn_drv_t red_button;
 
 /* Network */
 enum ConnectStep // Connection order has to be: 1. WiFi, 2. UDP/MQTT init (only on startup), 3. MQTT connect to server
@@ -117,48 +115,12 @@ void reset_connect_step()
   connect_step = CONNECT_STEP_WIFI;
 }
 
-void poll_button_events()
-{
-  /* Read edges once, reading the edge consumes it. */
-  btn_drv_edge_t green_edges = btn_drv_get_edges(&green_button);
-  btn_drv_edge_t red_edges = btn_drv_get_edges(&red_button);
-
-  if (green_edges.pressed_edge)
-  {
-    fsm_event_t acc = {.sig = HOST_ACCEPT_SIG, .from_local = true};
-    fsm_dispatch(&acc);
-
-    fsm_event_t req = {.sig = HOST_REQUEST_SIG, .from_local = true};
-    fsm_dispatch(&req);
-  }
-
-  if (red_edges.released_edge)
-  {
-    fsm_event_t rej = {.sig = HOST_REJECT_SIG, .from_local = true};
-    fsm_dispatch(&rej);
-  }
-
-  /* Push-to-Talk only during a call */
-  if (fsm_state == FSM_STATE_DURING_CALL)
-  {
-    if (green_edges.pressed_edge)
-    {
-      mqtt_publish_request_sender_role(); // TODO: Move this somewhere else
-    }
-    if (green_edges.released_edge)
-    {
-      mqtt_publish_release_sender_role(); // TODO: Move this somewhere else
-    }
-    mqtt_dispatch(); // TODO: Move this somewhere else
-  }
-}
-
 /* NOTE: Init function will be called by the FSM at system startup. */
 void fsm_handle_init()
 {
   Serial.begin(115200);
 
-  /* Initialize button drivers */
+  /* Initialize button configuration */
   btn_drv_config_t green_cfg = {
       .gpio_pin = BTN_GREEN,
       .active_low = true,
@@ -169,8 +131,13 @@ void fsm_handle_init()
       .active_low = true,
       .pull_mode = BTN_DRV_INPUT_PULLUP};
 
-  btn_drv_open(&green_button, &green_cfg); // TODO: Check error codes
-  btn_drv_open(&red_button, &red_cfg);     // TODO: Check error codes
+  /* Initialize user input module */
+  if (user_input_init(&green_cfg, &red_cfg) != USER_INPUT_OK)
+  {
+    Serial.println("[ERROR] Failed to initialize user input!");
+    while (1)
+      delay(1000); // Halt
+  }
 
   /* Initialize hardware drivers */
   call_init_hardware();
@@ -180,6 +147,68 @@ void fsm_handle_init()
 
 void setup()
 {
+  Serial.begin(115200);
+  delay(1000); // Give serial monitor time to connect
+  Serial.println("\n[SETUP] Roomie firmware starting...");
+
+  /* Initialize credential storage */
+  if (credential_storage_init() != CRED_STORAGE_OK)
+  {
+    Serial.println("[ERROR] Failed to initialize credential storage!");
+    while (1)
+      delay(1000); // Halt
+  }
+
+  /* Check if WiFi credentials exist */
+  char ssid[32] = {0};
+  char password[64] = {0};
+  int cred_result = credential_storage_load_wifi(ssid, 32, password, 64);
+
+  if (cred_result != CRED_STORAGE_OK)
+  {
+    /* No WiFi credentials stored - start captive portal for provisioning */
+    Serial.println("[SETUP] No WiFi credentials found. Starting captive portal...");
+
+    if (captive_portal_init() != CAPTIVE_PORTAL_OK)
+    {
+      Serial.println("[ERROR] Failed to initialize captive portal!");
+      while (1)
+        delay(1000); // Halt
+    }
+
+    if (captive_portal_start() != CAPTIVE_PORTAL_OK)
+    {
+      Serial.println("[ERROR] Failed to start captive portal!");
+      while (1)
+        delay(1000); // Halt
+    }
+
+    Serial.println("[SETUP] Captive portal started. Waiting for user to provide WiFi credentials...");
+
+    /* Block until credentials are provided */
+    while (!captive_portal_is_configured())
+    {
+      delay(100);
+    }
+
+    Serial.println("[SETUP] WiFi credentials received and stored.");
+
+    /* Stop captive portal */
+    if (captive_portal_stop() != CAPTIVE_PORTAL_OK)
+    {
+      Serial.println("[WARNING] Failed to cleanly stop captive portal.");
+    }
+
+    delay(500);
+  }
+  else
+  {
+    Serial.printf("[SETUP] WiFi credentials loaded: SSID=%s\n", ssid);
+  }
+
+  Serial.println("[SETUP] WiFi credentials available. Proceeding with system initialization...");
+
+  /* Initialize FSM and its callbacks */
   fsm_actions_register_actions(); // Register FSM callbacks.
   fsm_init();                     // After all callbacks have been registered, initialize FSM.
 }
@@ -189,9 +218,8 @@ void loop()
   /* Execute actions according to current state. */
   fsm_state = fsm_get_state();
 
-  /* Update button debouncing and poll button events - always safe, hardware is always initialized after startup. */
-  btn_drv_update_debounce();
-  poll_button_events();
+  /* Update user input (buttons, factory reset detection) */
+  user_input_update();
 
   switch (fsm_state)
   {

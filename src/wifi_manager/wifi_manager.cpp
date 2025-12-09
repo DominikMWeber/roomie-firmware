@@ -8,12 +8,15 @@
 
 #include "wifi_manager.h"
 #include <WiFi.h>
-#include "credentials.h"
+#include "../../lib/credential_storage/credential_storage.h"
 
 bool wifi_connect()
 {
     static bool connection_started = false;
     static unsigned long start_time = 0;
+    static char ssid[32] = {0};
+    static char password[64] = {0};
+    static bool credentials_loaded = false;
 
     wl_status_t status = WiFi.status();
 
@@ -21,20 +24,32 @@ bool wifi_connect()
     if (status == WL_CONNECTED)
     {
         connection_started = false;
-        Serial.println("WiFi connected.");
+        Serial.println("[WiFi] Connected.");
         return true;
+    }
+
+    // Load credentials from storage on first attempt
+    if (!credentials_loaded)
+    {
+        if (credential_storage_load_wifi(ssid, 32, password, 64) != 0)
+        {
+            Serial.println("[WiFi] ERROR: No WiFi credentials available!");
+            return false;
+        }
+        credentials_loaded = true;
+        connection_started = false; // Force reconnection attempt with loaded credentials
     }
 
     // Reset and retry on failure
     if (status == WL_CONNECT_FAILED || status == WL_NO_SSID_AVAIL)
     {
-        Serial.println("WiFi connection failed, retrying...");
+        Serial.println("[WiFi] Connection failed, retrying...");
         connection_started = false;
     }
     // Reset and retry on timeout
     else if (connection_started && (millis() - start_time > WIFI_CONNECT_TIMEOUT_MS))
     {
-        Serial.println("WiFi connection timeout, retrying...");
+        Serial.println("[WiFi] Connection timeout, retrying...");
         connection_started = false;
     }
 
@@ -43,9 +58,9 @@ bool wifi_connect()
     {
         WiFi.disconnect();
         delay(100);
-        WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
+        WiFi.begin(ssid, password);
         WiFi.setSleep(false);
-        Serial.println("WiFi connecting...");
+        Serial.printf("[WiFi] Connecting to SSID: %s\n", ssid);
         connection_started = true;
         start_time = millis(); // Record when we started
     }
