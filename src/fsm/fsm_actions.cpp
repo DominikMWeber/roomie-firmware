@@ -8,6 +8,7 @@
 #include "mqtt/mqtt.h"
 #include "call/call.h"
 #include "call/call_led_control.h"
+#include "conn_manager/conn_manager.h"
 
 /* ###### Private defines ###### */
 
@@ -164,5 +165,5 @@ static void fsm_handle_connect_entry()
     Serial.println("Entering state: Connect");
 
     /* Reset connection state machine to start from WiFi */
-    reset_connect_step();
+    conn_manager_reset();
 }

@@ -4,14 +4,12 @@
 #include "main.h"
 #include "fsm/fsm.h"
 #include "fsm/fsm_actions.h"
+#include "conn_manager/conn_manager.h"
 #include "mqtt/mqtt.h"
-#include "wifi_manager/wifi_manager.h"
-#include "credentials.h"
 #include "peripheral_config.h"
 #include "call/call.h"
 #include "user_input/user_input.h"
 #include "../lib/credential_storage/credential_storage.h"
-#include "../lib/captive_portal/captive_portal.h"
 
 // TODO: ++ Check driver lib modules for interoperability, refactor them if neccessary
 // TODO: ++ Check drivers for thread safety
@@ -19,159 +17,18 @@
 // TODO: + Sketch Peripheral block diagram
 // TODO: + Add ressource dependencies to driver modules
 // TODO: ++ Streamline code: Check for unneccessary includes, check coding guidelines according to BARR2018 etc., check size_t and datatypes.
-// TODO: ++ Add connection manager module.
 
 /* FSM */
 static fsm_state_id_t fsm_state;
-
-/* Network */
-enum ConnectStep // Connection order has to be: 1. WiFi, 2. UDP/MQTT init (only on startup), 3. MQTT connect to server
-{
-  CONNECT_STEP_PROVISION,
-  CONNECT_STEP_WIFI,
-  CONNECT_STEP_INIT_MODULES,
-  CONNECT_STEP_MQTT,
-  CONNECT_STEP_DONE
-};
-
-static ConnectStep connect_step = CONNECT_STEP_PROVISION;
-static bool network_modules_initialized = false;
-static bool provisioning_portal_started = false;
-
-void network_connection_watchdog()
-{
-  static bool was_connected = true;
-
-  bool wifi_ok = (WiFi.status() == WL_CONNECTED);
-  bool mqtt_ok = mqtt_is_connected();
-
-  if ((!wifi_ok || !mqtt_ok) && was_connected)
-  {
-    /* Inform FSM that network connection was lost. */
-    fsm_event_t evt = {.sig = CONN_NO_CONN_SIG, .from_local = true};
-    fsm_dispatch(&evt);
-
-    was_connected = false;
-  }
-
-  if (wifi_ok && mqtt_ok)
-  {
-    was_connected = true;
-  }
-}
-
-void connect_loop()
-{
-  switch (connect_step)
-  {
-  case CONNECT_STEP_PROVISION:
-  {
-    char ssid[32] = {0};
-    char password[64] = {0};
-
-    int cred_result = credential_storage_load_wifi(ssid, sizeof(ssid), password, sizeof(password));
-
-    if (cred_result == CRED_STORAGE_OK)
-    {
-      connect_step = CONNECT_STEP_WIFI;
-      break;
-    }
-
-    if (!provisioning_portal_started)
-    {
-      Serial.println("[CONNECT] No WiFi credentials found. Starting captive portal...");
-
-      if (captive_portal_init() != CAPTIVE_PORTAL_OK)
-      {
-        Serial.println("[ERROR] Failed to initialize captive portal!");
-        break;
-      }
-
-      if (captive_portal_start() != CAPTIVE_PORTAL_OK)
-      {
-        Serial.println("[ERROR] Failed to start captive portal!");
-        break;
-      }
-
-      provisioning_portal_started = true;
-      Serial.println("[CONNECT] Captive portal started. Waiting for user to provide WiFi credentials...");
-    }
-
-    if (captive_portal_is_configured())
-    {
-      Serial.println("[CONNECT] WiFi credentials received and stored.");
-
-      if (captive_portal_stop() != CAPTIVE_PORTAL_OK)
-      {
-        Serial.println("[WARNING] Failed to cleanly stop captive portal.");
-      }
-
-      provisioning_portal_started = false;
-      connect_step = CONNECT_STEP_WIFI;
-    }
-    // Keep running portal and responsiveness while waiting
-    break;
-  }
-
-  case CONNECT_STEP_WIFI:
-  {
-    if (wifi_connect())
-    {
-      if (network_modules_initialized)
-      {
-        connect_step = CONNECT_STEP_MQTT;
-      }
-      else
-      {
-        connect_step = CONNECT_STEP_INIT_MODULES;
-      }
-    }
-    // else: keep trying, nothing blocks
-    break;
-  }
-
-  case CONNECT_STEP_INIT_MODULES:
-  {
-    mqtt_init_network();
-    call_init_network();
-    network_modules_initialized = true;
-    connect_step = CONNECT_STEP_MQTT;
-    break;
-  }
-
-  case CONNECT_STEP_MQTT:
-  {
-    if (mqtt_connect())
-    {
-      connect_step = CONNECT_STEP_DONE;
-      Serial.println("WiFi and MQTT connected.");
-
-      fsm_event_t evt = {.sig = CONN_ESTABLISHED_SIG, .from_local = true};
-      fsm_dispatch(&evt);
-    }
-    // else: keep trying, nothing blocks
-    break;
-  }
-
-  case CONNECT_STEP_DONE:
-  {
-    // Connection established, nothing to do
-    break;
-  }
-  }
-}
-
-void reset_connect_step()
-{
-  connect_step = CONNECT_STEP_PROVISION;
-  provisioning_portal_started = false;
-}
 
 void setup()
 {
   /* Initialize FSM and its callbacks */
   fsm_actions_register_actions(); // Register FSM callbacks.
   fsm_init();                     // After all callbacks have been registered, initialize FSM.
+
+  /* Initialize connection manager */
+  conn_manager_init();
 }
 
 /* NOTE: Init function will be called by the FSM at system startup. */
@@ -221,8 +78,8 @@ void loop()
 
   case FSM_STATE_CONNECT:
   {
-    connect_loop();
-    // Don't do MQTT operations or watchdog here
+    /* Execute connection state machine */
+    conn_manager_loop();
     break;
   }
 
@@ -232,7 +89,7 @@ void loop()
   case FSM_STATE_OUTGOING:
   {
     /* Check if WiFi and MQTT are still up - only when we expect them to be. */
-    network_connection_watchdog();
+    conn_manager_watchdog();
 
     /* Publish pending MQTT messages to broker. */
     mqtt_dispatch();
