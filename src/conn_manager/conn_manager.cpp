@@ -15,7 +15,7 @@
 //
 #include "wifi_manager/wifi_manager.h"
 #include "mqtt/mqtt.h"
-#include "call/call.h"
+#include "call/call.h" // TODO: Call module should definitely not show in a here :D
 #include "fsm/fsm.h"
 #include "../lib/credential_storage/credential_storage.h"
 #include "../lib/captive_portal/captive_portal.h"

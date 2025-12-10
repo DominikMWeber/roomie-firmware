@@ -6,7 +6,6 @@
 #include "fsm/fsm_actions.h"
 #include "conn_manager/conn_manager.h"
 #include "mqtt/mqtt.h"
-#include "peripheral_config.h"
 #include "call/call.h"
 #include "user_input/user_input.h"
 #include "../lib/credential_storage/credential_storage.h"
@@ -23,12 +22,9 @@ static fsm_state_id_t fsm_state;
 
 void setup()
 {
-  /* Initialize FSM and its callbacks */
+  /* Initialize FSM and its callbacks. */
   fsm_actions_register_actions(); // Register FSM callbacks.
   fsm_init();                     // After all callbacks have been registered, initialize FSM.
-
-  /* Initialize connection manager */
-  conn_manager_init();
 }
 
 /* NOTE: Init function will be called by the FSM at system startup. */
@@ -37,27 +33,19 @@ void fsm_handle_init()
   Serial.begin(115200);
   delay(100);
 
-  /* Initialize credential storage */
+  /* Initialize credential NV Flash memory storage. */
   credential_storage_init();
 
-  /* Initialize button configuration */
-  btn_drv_config_t green_cfg = {
-      .gpio_pin = BTN_GREEN,
-      .active_low = true,
-      .pull_mode = BTN_DRV_INPUT_PULLUP};
+  /* Initialize user input module with buttons. */
+  user_input_init();
 
-  btn_drv_config_t red_cfg = {
-      .gpio_pin = BTN_RED,
-      .active_low = true,
-      .pull_mode = BTN_DRV_INPUT_PULLUP};
-
-  /* Initialize user input module */
-  user_input_init(&green_cfg, &red_cfg);
-
-  /* Initialize audio hardware drivers */
+  /* Initialize audio hardware drivers. */
   call_init_hardware();
 
-  Serial.println("Hardware initialized.");
+  /* Initialize connection manager. */
+  conn_manager_init();
+
+  Serial.println("System initialized.");
 }
 
 void loop()

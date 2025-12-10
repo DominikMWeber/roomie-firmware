@@ -6,6 +6,7 @@
  * COPYRIGHT NOTICE: (c) 2025 Dominik Weber. All rights reserved.
  */
 #include "user_input.h"
+#include "peripheral_config.h"
 #include "../fsm/fsm.h"
 #include "../mqtt/mqtt.h"
 #include "../../lib/credential_storage/credential_storage.h"
@@ -16,7 +17,17 @@
 
 /* ###### Private variables ###### */
 static btn_drv_t green_button;
+static const btn_drv_config_t green_cfg = {
+    .gpio_pin = BTN_GREEN,
+    .active_low = true,
+    .pull_mode = BTN_DRV_INPUT_PULLUP};
+
 static btn_drv_t red_button;
+static const btn_drv_config_t red_cfg = {
+    .gpio_pin = BTN_RED,
+    .active_low = true,
+    .pull_mode = BTN_DRV_INPUT_PULLUP};
+
 static unsigned long red_button_press_start = 0;
 static bool factory_reset_triggered = false;
 
@@ -43,21 +54,16 @@ static void handle_factory_reset()
 
 /* ###### Public functions ###### */
 
-int user_input_init(const btn_drv_config_t *green_cfg, const btn_drv_config_t *red_cfg)
+int user_input_init()
 {
-    if (!green_cfg || !red_cfg)
-    {
-        return USER_INPUT_ERROR;
-    }
-
     // Initialize button drivers
-    if (btn_drv_open(&green_button, green_cfg) != 0)
+    if (btn_drv_open(&green_button, &green_cfg) != BTN_DRV_OK)
     {
         Serial.println("[USER_INPUT] Failed to initialize green button");
         return USER_INPUT_ERROR;
     }
 
-    if (btn_drv_open(&red_button, red_cfg) != 0)
+    if (btn_drv_open(&red_button, &red_cfg) != BTN_DRV_OK)
     {
         Serial.println("[USER_INPUT] Failed to initialize red button");
         return USER_INPUT_ERROR;

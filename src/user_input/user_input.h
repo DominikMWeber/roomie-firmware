@@ -32,12 +32,9 @@ extern "C"
      * Sets up button drivers with the provided configurations.
      * Must be called before using other user_input functions.
      *
-     * @param[in] green_cfg  Configuration for green button
-     * @param[in] red_cfg    Configuration for red button
-     *
      * @return  USER_INPUT_OK on success, USER_INPUT_ERROR on failure
      */
-    int user_input_init(const btn_drv_config_t *green_cfg, const btn_drv_config_t *red_cfg);
+    int user_input_init();
 
     /**
      * @brief   Update user input processing (debouncing, event handling).
