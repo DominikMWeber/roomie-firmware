@@ -8,11 +8,10 @@
 
 /* ###### Includes ###### */
 #include "call_session.h"
-// Driver includes
+// Library includes
 #include "peripheral_config.h"
 #include "rgb_led_drv.h"
 #include "sd_drv.h"
-// DSP includes
 #include "emb_dsp/vox.h"
 // Application includes
 #include "call_session_led_control.h"
@@ -89,24 +88,20 @@ void call_session_init_network()
 void call_session_loop()
 {
     rgb_led_loop(&rgb_led_dev);
-
     audio_stream_loop();
 }
 
 void call_session_incoming_loop()
 {
+    /* NOTE: Color of LED is set in the FSM entry function. */
     rgb_led_loop(&rgb_led_dev);
-
-    /* Read raw audio file in chunks from SD card and play audio for incoming call */
     audio_playback_play(AUDIO_PLAYBACK_INCOMING);
 }
 
 void call_session_outgoing_loop()
 {
-    /* Update RGB LED. */
+    /* NOTE: Color of LED is set in the FSM entry function. */
     rgb_led_loop(&rgb_led_dev);
-
-    /* Read raw audio file in chunks from SD card and play audio for outgoing call */
     audio_playback_play(AUDIO_PLAYBACK_OUTGOING);
 }
 

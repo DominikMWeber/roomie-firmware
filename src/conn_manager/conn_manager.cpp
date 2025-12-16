@@ -12,13 +12,14 @@
 #include <Arduino.h>
 #include <WiFi.h>
 #include <stdbool.h>
-//
+// Library includes
+#include "../lib/credential_storage/credential_storage.h"
+#include "../lib/captive_portal/captive_portal.h"
+// Application includes
 #include "call_session/call_session.h"
 #include "fsm/fsm.h"
 #include "wifi_manager/wifi_manager.h"
 #include "mqtt/mqtt.h"
-#include "../lib/credential_storage/credential_storage.h"
-#include "../lib/captive_portal/captive_portal.h"
 
 /* ###### Private defines ###### */
 
