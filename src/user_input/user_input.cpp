@@ -12,6 +12,8 @@
 #include "../../lib/credential_storage/credential_storage.h"
 #include <Arduino.h>
 
+// TODO: ++ Refactor this module so that it uses callback functions instead of calling the other modules
+
 /* ###### Private defines ###### */
 #define FACTORY_RESET_HOLD_TIME_MS 5000
 

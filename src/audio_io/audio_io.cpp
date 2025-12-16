@@ -9,7 +9,6 @@
 /* ###### Includes ###### */
 #include "audio_io.h"
 //
-#include <Arduino.h>
 #include "peripheral_config.h"
 #include "inmp441_drv.h"
 #include "max98357a_drv.h"

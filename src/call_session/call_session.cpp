@@ -8,10 +8,6 @@
 
 /* ###### Includes ###### */
 #include "call_session.h"
-//
-#include <Arduino.h>
-#include <WiFi.h>
-#include <WiFiUdp.h>
 // Driver includes
 #include "peripheral_config.h"
 #include "rgb_led_drv.h"

@@ -2,7 +2,6 @@
 #include "fsm_actions.h"
 //
 #include <Arduino.h>
-#include <WiFi.h>
 #include "main.h"
 #include "fsm.h"
 #include "mqtt/mqtt.h"

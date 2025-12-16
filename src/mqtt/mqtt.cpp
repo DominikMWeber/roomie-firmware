@@ -4,7 +4,7 @@
 #include <stdbool.h>
 //
 #include <Arduino.h>
-#include <WiFi.h>
+#include <WiFi.h> // TODO: WiFi should not appear here
 #include <PubSubClient.h>
 #include "call_session/call_session.h" // For setting the role (sender / receiver) of the device
 #include "fsm/fsm.h"                   // For dispatching events received via MQTT to the FSM
@@ -58,7 +58,7 @@ void mqtt_init_network()
     mqtt_client.setCallback(mqtt_callback);
 
     /* Receive local addresses which will be attached to the published MQTT messages and for registration. */
-    local_ip = WiFi.localIP();
+    local_ip = WiFi.localIP(); // TODO: WiFi should not appear here
     local_ip.toString().toCharArray(local_ip_char, 16);
 
     local_id = "esp32-intercom-" + String(WiFi.macAddress()); // Attach MAC address for unique identification when connecting to the MQTT server.
