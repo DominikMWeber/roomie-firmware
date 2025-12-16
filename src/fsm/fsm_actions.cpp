@@ -6,8 +6,8 @@
 #include "main.h"
 #include "fsm.h"
 #include "mqtt/mqtt.h"
-#include "call/call.h"
-#include "call/call_led_control.h"
+#include "call_session/call_session.h"
+#include "call_session/call_session_led_control.h"
 #include "conn_manager/conn_manager.h"
 
 /* ###### Private defines ###### */
@@ -55,15 +55,15 @@ static void fsm_handle_incoming_entry()
 {
     Serial.println("Entering state: Incoming");
 
-    call_led_control_set_incoming();
+    call_session_led_set_incoming();
 }
 
 static void fsm_handle_incoming_exit()
 {
     Serial.println("Exiting state: Incoming");
 
-    call_led_control_set_off();
-    call_reset_audio_files();
+    call_session_led_set_off();
+    call_session_reset_audio_files();
 }
 
 static void fsm_handle_incoming_to_ready(bool from_local)
@@ -92,15 +92,15 @@ static void fsm_handle_outgoing_entry()
     /* Send MQTT notification for outgoing call to server */
     mqtt_publish_calling();
 
-    call_led_control_set_outgoing();
+    call_session_led_set_outgoing();
 }
 
 static void fsm_handle_outgoing_exit()
 {
     Serial.println("Exiting state: Outgoing");
 
-    call_led_control_set_off();
-    call_reset_audio_files();
+    call_session_led_set_off();
+    call_session_reset_audio_files();
 }
 
 static void fsm_handle_outgoing_to_ready(bool from_local)
@@ -126,13 +126,13 @@ static void fsm_handle_duringcall_entry()
     Serial.println("Entering state: During Call");
 
     /* Clear residual audio data from input buffers. */
-    call_clear_audio_buffers();
+    call_session_clear_audio_buffers();
 
     /* Retreive remote ip address from MQTT module. */
-    call_set_remote_ip(mqtt_get_last_remote_ip());
+    call_session_set_remote_ip(mqtt_get_last_remote_ip());
 
     /* Set LED indication to 'During Call. */
-    call_led_control_set_during_call();
+    call_session_led_set_during_call();
 }
 
 static void fsm_handle_duringcall_exit()
@@ -140,13 +140,13 @@ static void fsm_handle_duringcall_exit()
     Serial.println("Exiting state: During Call");
 
     /* Clear residual audio data from input buffers. */
-    call_clear_audio_buffers();
+    call_session_clear_audio_buffers();
 
     /* Reset LED indication. */
-    call_led_control_set_off();
+    call_session_led_set_off();
 
     /* Reset role to "Receiver". */
-    call_set_role_receiver();
+    call_session_set_role_receiver();
 }
 
 static void fsm_handle_duringcall_to_ready(bool from_local)

@@ -6,8 +6,8 @@
 #include <Arduino.h>
 #include <WiFi.h>
 #include <PubSubClient.h>
-#include "call/call.h" // For setting the role (sender / receiver) of the device
-#include "fsm/fsm.h"   // For dispatching events received via MQTT to the FSM
+#include "call_session/call_session.h" // For setting the role (sender / receiver) of the device
+#include "fsm/fsm.h"                   // For dispatching events received via MQTT to the FSM
 #include "credentials.h"
 
 /* ###### Private defines ###### */
@@ -141,7 +141,7 @@ IPAddress mqtt_get_last_remote_ip()
 static void mqtt_callback(char *topic, byte *message, unsigned int length)
 {
     /* If there's a previous event pending, skip the current one. */
-    if (mqtt_event_pending == true)
+    if (true == mqtt_event_pending)
     {
         return;
     }
@@ -167,7 +167,7 @@ static void mqtt_callback(char *topic, byte *message, unsigned int length)
         const char *ip_part = topic + strlen(broker_role_sender_prefix) + 1;
         if (strcmp(ip_part, local_ip_char) == 0)
         {
-            call_set_role_sender();
+            call_session_set_role_sender();
         }
         return;
     }
@@ -178,7 +178,7 @@ static void mqtt_callback(char *topic, byte *message, unsigned int length)
         const char *ip_part = topic + strlen(broker_role_receiver_prefix) + 1;
         if (strcmp(ip_part, local_ip_char) == 0)
         {
-            call_set_role_receiver();
+            call_session_set_role_receiver();
         }
         return;
     }
@@ -216,7 +216,7 @@ static void mqtt_callback(char *topic, byte *message, unsigned int length)
 
     const char *ip_part = topic + strlen(matched_prefix) + 1;
 
-    if (!parsed_ip.fromString(ip_part))
+    if (false == parsed_ip.fromString(ip_part))
     {
         Serial.println("Invalid IP in MQTT topic!");
         return;

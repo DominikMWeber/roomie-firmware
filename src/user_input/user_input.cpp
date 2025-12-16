@@ -117,11 +117,11 @@ void user_input_update()
     }
 
     // Check for factory reset (5s hold in READY state)
-    if (fsm_state == FSM_STATE_READY && red_button_press_start > 0 && !factory_reset_triggered)
+    if (FSM_STATE_READY == fsm_state && 0 < red_button_press_start && false == factory_reset_triggered)
     {
         unsigned long hold_duration = millis() - red_button_press_start;
 
-        if (hold_duration >= FACTORY_RESET_HOLD_TIME_MS)
+        if (FACTORY_RESET_HOLD_TIME_MS <= hold_duration)
         {
             factory_reset_triggered = true;
             handle_factory_reset();
@@ -129,7 +129,7 @@ void user_input_update()
     }
 
     /* ===== PUSH-TO-TALK LOGIC (during call) ===== */
-    if (fsm_state == FSM_STATE_DURING_CALL)
+    if (FSM_STATE_DURING_CALL == fsm_state)
     {
         if (green_edges.pressed_edge)
         {

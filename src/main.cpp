@@ -6,7 +6,7 @@
 #include "fsm/fsm_actions.h"
 #include "conn_manager/conn_manager.h"
 #include "mqtt/mqtt.h"
-#include "call/call.h"
+#include "call_session/call_session.h"
 #include "user_input/user_input.h"
 #include "../lib/credential_storage/credential_storage.h"
 
@@ -40,7 +40,7 @@ void fsm_handle_init()
   user_input_init();
 
   /* Initialize audio hardware drivers. */
-  call_init_hardware();
+  call_session_init_hardware();
 
   /* Initialize connection manager. */
   conn_manager_init();
@@ -95,17 +95,17 @@ void loop()
     }
     case FSM_STATE_INCOMING:
     {
-      call_incoming_loop();
+      call_session_incoming_loop();
       break;
     }
     case FSM_STATE_DURING_CALL:
     {
-      call_loop();
+      call_session_loop();
       break;
     }
     case FSM_STATE_OUTGOING:
     {
-      call_outgoing_loop();
+      call_session_outgoing_loop();
       break;
     }
     }

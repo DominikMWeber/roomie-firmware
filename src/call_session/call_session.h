@@ -1,13 +1,13 @@
-/** @file call.h
+/** @file call_session.h
  *
- * @brief This module establishes and maintains a call.
+ * @brief This module establishes and maintains a call session.
  *
  * @par
  * COPYRIGHT NOTICE: (c) 2025 Dominik Weber. All rights reserved.
  */
 
-#ifndef __CALL_H__
-#define __CALL_H__
+#ifndef __CALL_SESSION_H__
+#define __CALL_SESSION_H__
 
 #include <WiFi.h>
 #include <stdbool.h>
@@ -23,39 +23,39 @@ extern "C"
 
     /* ###### Header functions ###### */
     /**
-     * @brief   Initializes the hardware for establishing a call.
+     * @brief   Initializes the hardware for establishing a call session.
      *
      * @return  void
      */
-    void call_init_hardware();
+    void call_session_init_hardware();
 
     /**
-     * @brief   Initializes the network functionality for establishing a call.
+     * @brief   Initializes the network functionality for establishing a call session.
      *
      * @return  void
      */
-    void call_init_network();
+    void call_session_init_network();
 
     /**
      * @brief   Call this function periodically in the main loop to stream audio data over UDP.
      *
      * @return  void
      */
-    void call_loop();
+    void call_session_loop();
 
     /**
      * @brief   Call this function periodically in the main loop to indicate an incoming call.
      *
      * @return  void
      */
-    void call_incoming_loop();
+    void call_session_incoming_loop();
 
     /**
      * @brief   Call this function periodically in the main loop to indicate an outgoing call.
      *
      * @return  void
      */
-    void call_outgoing_loop();
+    void call_session_outgoing_loop();
 
     /**
      * @brief   Sets and stores the remote IP address within this module.
@@ -64,42 +64,42 @@ extern "C"
      *
      * @return  void
      */
-    void call_set_remote_ip(IPAddress ip);
+    void call_session_set_remote_ip(IPAddress ip);
 
     /**
      * @brief   Clears any residual data in the speaker DMA buffer (e.g. after ringing).
      *
      * @return  void
      */
-    void call_clear_audio_buffers();
+    void call_session_clear_audio_buffers();
 
     /**
      * @brief   Flushes any pending packets from the UDP receive buffer.
      *
      * @return  void
      */
-    void call_flush_network_buffers();
+    void call_session_flush_network_buffers();
 
     /**
      * @brief   Resets both audio file pointers to the start (for incoming/outgoing tones).
      *
      * @return  void
      */
-    void call_reset_audio_files();
+    void call_session_reset_audio_files();
 
     /**
      * @brief   Sets the device role to sender (can transmit audio).
      *
      * @return  void
      */
-    void call_set_role_sender();
+    void call_session_set_role_sender();
 
     /**
      * @brief   Sets the device role to receiver (can receive audio).
      *
      * @return  void
      */
-    void call_set_role_receiver();
+    void call_session_set_role_receiver();
 
     /**
      * @brief   Performs local loopback test to verify hardware audio chain.
@@ -107,10 +107,10 @@ extern "C"
      *
      * @return  void
      */
-    void call_loopback_test();
+    void call_session_loopback_test();
 
 #ifdef __cplusplus
 }
 #endif
 
-#endif /* __CALL_H__ */
+#endif /* __CALL_SESSION_H__ */

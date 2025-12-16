@@ -15,7 +15,7 @@
 //
 #include "wifi_manager/wifi_manager.h"
 #include "mqtt/mqtt.h"
-#include "call/call.h" // TODO: Call module should definitely not show in a here :D
+#include "call_session/call_session.h"
 #include "fsm/fsm.h"
 #include "../lib/credential_storage/credential_storage.h"
 #include "../lib/captive_portal/captive_portal.h"
@@ -61,7 +61,7 @@ static void conn_handle_provisioning_step()
 
     int cred_result = credential_storage_load_wifi(ssid, sizeof(ssid), password, sizeof(password));
 
-    if (cred_result == CRED_STORAGE_OK)
+    if (CRED_STORAGE_OK == cred_result)
     {
         /* Credentials already exist, move to WiFi connection */
         conn_step = CONN_STEP_WIFI;
@@ -69,7 +69,7 @@ static void conn_handle_provisioning_step()
     }
 
     /* No credentials found, start captive portal */
-    if (!provisioning_portal_started)
+    if (false == provisioning_portal_started)
     {
         Serial.println("[CONN_MGR] No WiFi credentials found. Starting captive portal...");
 
@@ -118,9 +118,9 @@ static void conn_handle_provisioning_step()
  */
 static void conn_handle_wifi_step()
 {
-    if (wifi_connect())
+    if (true == wifi_connect())
     {
-        if (network_modules_initialized)
+        if (true == network_modules_initialized)
         {
             /* Reconnection case - go straight to MQTT */
             conn_step = CONN_STEP_MQTT;
@@ -145,7 +145,7 @@ static void conn_handle_wifi_step()
 static void conn_handle_module_init_step()
 {
     mqtt_init_network();
-    call_init_network();
+    call_session_init_network();
     network_modules_initialized = true;
     conn_step = CONN_STEP_MQTT;
 }
@@ -160,7 +160,7 @@ static void conn_handle_module_init_step()
  */
 static void conn_handle_mqtt_step()
 {
-    if (mqtt_connect())
+    if (true == mqtt_connect())
     {
         conn_step = CONN_STEP_DONE;
         Serial.println("[CONN_MGR] WiFi and MQTT connected.");
@@ -217,7 +217,7 @@ void conn_manager_watchdog()
     bool wifi_ok = (WiFi.status() == WL_CONNECTED);
     bool mqtt_ok = mqtt_is_connected();
 
-    if ((!wifi_ok || !mqtt_ok) && was_connected)
+    if ((false == wifi_ok || false == mqtt_ok) && true == was_connected)
     {
         /* Inform FSM that network connection was lost */
         fsm_event_t evt = {.sig = CONN_NO_CONN_SIG, .from_local = true};
@@ -226,7 +226,7 @@ void conn_manager_watchdog()
         was_connected = false;
     }
 
-    if (wifi_ok && mqtt_ok)
+    if (true == wifi_ok && true == mqtt_ok)
     {
         was_connected = true;
     }

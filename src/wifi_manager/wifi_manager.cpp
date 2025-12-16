@@ -21,7 +21,7 @@ bool wifi_connect()
     wl_status_t status = WiFi.status();
 
     // Already connected
-    if (status == WL_CONNECTED)
+    if (WL_CONNECTED == status)
     {
         connection_started = false;
         Serial.println("[WiFi] Connected.");
@@ -29,7 +29,7 @@ bool wifi_connect()
     }
 
     // Load credentials from storage on first attempt
-    if (!credentials_loaded)
+    if (false == credentials_loaded)
     {
         if (credential_storage_load_wifi(ssid, 32, password, 64) != 0)
         {
@@ -41,20 +41,20 @@ bool wifi_connect()
     }
 
     // Reset and retry on failure
-    if (status == WL_CONNECT_FAILED || status == WL_NO_SSID_AVAIL)
+    if (WL_CONNECT_FAILED == status || WL_NO_SSID_AVAIL == status)
     {
         Serial.println("[WiFi] Connection failed, retrying...");
         connection_started = false;
     }
     // Reset and retry on timeout
-    else if (connection_started && (millis() - start_time > WIFI_CONNECT_TIMEOUT_MS))
+    else if (true == connection_started && (millis() - start_time > WIFI_CONNECT_TIMEOUT_MS))
     {
         Serial.println("[WiFi] Connection timeout, retrying...");
         connection_started = false;
     }
 
     // Start connection only once (or after reset/timeout)
-    if (!connection_started)
+    if (false == connection_started)
     {
         WiFi.disconnect();
         delay(100);
@@ -70,7 +70,7 @@ bool wifi_connect()
 
 bool wifi_is_connected()
 {
-    return (WiFi.status() == WL_CONNECTED);
+    return (WL_CONNECTED == WiFi.status());
 }
 
 void wifi_disconnect()
