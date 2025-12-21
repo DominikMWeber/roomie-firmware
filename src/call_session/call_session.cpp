@@ -45,6 +45,12 @@ void call_session_init_hardware()
         return;
     }
 
+    if (audio_playback_init() != AUDIO_PLAYBACK_OK)
+    {
+        // TODO: + Implement proper error handling and recovery
+        return;
+    }
+
     /* Peripheral Hardware Setup */
     const rgb_led_drv_config_t rgb_led_config = {
         .red_pin = RGB_LED_RED_PIN,
@@ -52,13 +58,6 @@ void call_session_init_hardware()
         .blue_pin = RGB_LED_BLUE_PIN};
 
     if (rgb_led_open(&rgb_led_dev, &rgb_led_config) != RGB_LED_DRV_OK)
-    {
-        // TODO: + Implement proper error handling and recovery
-        return;
-    }
-
-    /* Storage Setup moved to audio_playback */
-    if (audio_playback_init() != AUDIO_PLAYBACK_OK)
     {
         // TODO: + Implement proper error handling and recovery
         return;

@@ -20,22 +20,34 @@ extern "C"
 {
 #endif
 
-/* ###### Global defines and switches ###### */
+    /* ###### Global defines and switches ###### */
 #define CONN_MANAGER_OK 0
 #define CONN_MANAGER_ERROR -1
 
     /* ###### Global variables and structs ###### */
 
-    /* ###### Header functions ###### */
+    /**
+     * @brief Callback type for connection established event.
+     *
+     * Called when WiFi and MQTT connection is successfully established.
+     */
+    typedef void (*conn_on_connected_cb_t)(void);
 
     /**
-     * @brief   Initialize connection manager.
+     * @brief Callback type for connection lost event.
      *
-     * Must be called once during system initialization to set up the connection
-     * state machine and prepare for connection establishment.
-     *
-     * @return  CONN_MANAGER_OK on success, CONN_MANAGER_ERROR on failure
+     * Called when WiFi or MQTT connection is lost after being connected.
      */
+    typedef void (*conn_on_disconnected_cb_t)(void);
+
+    /* ###### Header functions ###### */ /**
+                                          * @brief   Initialize connection manager.
+                                          *
+                                          * Must be called once during system initialization to set up the connection
+                                          * state machine and prepare for connection establishment.
+                                          *
+                                          * @return  CONN_MANAGER_OK on success, CONN_MANAGER_ERROR on failure
+                                          */
     int conn_manager_init();
 
     /**
@@ -69,6 +81,28 @@ extern "C"
      * @return  void
      */
     void conn_manager_reset();
+
+    /**
+     * @brief   Register callback for connection established event.
+     *
+     * The callback will be invoked when WiFi and MQTT connection is successfully
+     * established. Pass NULL to unregister the callback.
+     *
+     * @param   cb  Callback function to invoke on connection, or NULL to unregister
+     * @return  CONN_MANAGER_OK on success, CONN_MANAGER_ERROR on failure
+     */
+    int conn_manager_register_on_connected(conn_on_connected_cb_t cb);
+
+    /**
+     * @brief   Register callback for connection lost event.
+     *
+     * The callback will be invoked when WiFi or MQTT connection is lost after
+     * being connected. Pass NULL to unregister the callback.
+     *
+     * @param   cb  Callback function to invoke on disconnect, or NULL to unregister
+     * @return  CONN_MANAGER_OK on success, CONN_MANAGER_ERROR on failure
+     */
+    int conn_manager_register_on_disconnected(conn_on_disconnected_cb_t cb);
 
 #ifdef __cplusplus
 }

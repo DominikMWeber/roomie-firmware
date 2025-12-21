@@ -83,9 +83,6 @@ void user_input_update()
     // Update button debouncing
     btn_drv_update_debounce();
 
-    // Get current FSM state
-    fsm_state_id_t fsm_state = fsm_get_state();
-
     // Read button edges
     btn_drv_edge_t green_edges = btn_drv_get_edges(&green_button);
     btn_drv_edge_t red_edges = btn_drv_get_edges(&red_button);
@@ -117,6 +114,9 @@ void user_input_update()
         red_button_press_start = 0;
         factory_reset_triggered = false;
     }
+
+    // Get current FSM state
+    fsm_state_id_t fsm_state = fsm_get_state();
 
     // Check for factory reset (5s hold in READY state)
     if (FSM_STATE_READY == fsm_state && 0 < red_button_press_start && false == factory_reset_triggered)

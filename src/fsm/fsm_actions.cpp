@@ -24,6 +24,8 @@ static void fsm_handle_duringcall_entry();
 static void fsm_handle_duringcall_exit();
 static void fsm_handle_duringcall_to_ready(bool);
 static void fsm_handle_connect_entry();
+static void fsm_handle_conn_manager_on_connected();
+static void fsm_handle_conn_manager_on_disconnected();
 
 /* ###### Private variables ###### */
 static fsm_callbacks_t fsm_callbacks =
@@ -47,6 +49,10 @@ static fsm_callbacks_t fsm_callbacks =
 void fsm_actions_register_actions()
 {
     fsm_register_callbacks(&fsm_callbacks);
+
+    /* Register connection manager callbacks */
+    conn_manager_register_on_connected(fsm_handle_conn_manager_on_connected);
+    conn_manager_register_on_disconnected(fsm_handle_conn_manager_on_disconnected);
 }
 
 /* ###### Private functions implementation ###### */
@@ -132,6 +138,8 @@ static void fsm_handle_duringcall_entry()
 
     /* Set LED indication to 'During Call. */
     call_session_led_set_during_call();
+
+    // TODO:     /* Reset role to "Receiver". */
 }
 
 static void fsm_handle_duringcall_exit()
@@ -165,4 +173,32 @@ static void fsm_handle_connect_entry()
 
     /* Reset connection state machine to start from WiFi */
     conn_manager_reset();
+}
+
+/**
+ * @brief   Connection manager callback: network connection established.
+ *
+ * Dispatches FSM event to transition to ready state when WiFi and MQTT
+ * are successfully connected.
+ */
+static void fsm_handle_conn_manager_on_connected()
+{
+    Serial.println("[FSM_ACTIONS] Connection established callback received");
+
+    fsm_event_t evt = {.sig = CONN_ESTABLISHED_SIG, .from_local = true};
+    fsm_dispatch(&evt);
+}
+
+/**
+ * @brief   Connection manager callback: network connection lost.
+ *
+ * Dispatches FSM event to transition back to connect state when WiFi or MQTT
+ * connection is lost.
+ */
+static void fsm_handle_conn_manager_on_disconnected()
+{
+    Serial.println("[FSM_ACTIONS] Connection lost callback received");
+
+    fsm_event_t evt = {.sig = CONN_NO_CONN_SIG, .from_local = true};
+    fsm_dispatch(&evt);
 }

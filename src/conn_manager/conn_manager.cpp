@@ -17,7 +17,6 @@
 #include "../lib/captive_portal/captive_portal.h"
 // Application includes
 #include "call_session/call_session.h"
-#include "fsm/fsm.h"
 #include "wifi_manager/wifi_manager.h"
 #include "mqtt/mqtt.h"
 
@@ -43,6 +42,10 @@ typedef enum
 static conn_step_t conn_step = CONN_STEP_PROVISION;
 static bool network_modules_initialized = false;
 static bool provisioning_portal_started = false;
+
+/* Callback pointers for connection events */
+static conn_on_connected_cb_t on_connected_cb = NULL;
+static conn_on_disconnected_cb_t on_disconnected_cb = NULL;
 
 /* ###### Private functions ###### */
 
@@ -154,8 +157,9 @@ static void conn_handle_module_init_step()
 /**
  * @brief   Handle MQTT broker connection.
  *
- * Attempts to connect to MQTT broker. Once connected, dispatches FSM event
- * to signal successful connection establishment and transitions to done state.
+ * Attempts to connect to MQTT broker. Once connected, invokes the registered
+ * on_connected callback to signal successful connection establishment and
+ * transitions to done state.
  *
  * @return  void
  */
@@ -166,9 +170,11 @@ static void conn_handle_mqtt_step()
         conn_step = CONN_STEP_DONE;
         Serial.println("[CONN_MGR] WiFi and MQTT connected.");
 
-        /* Inform FSM that network connection is established */
-        fsm_event_t evt = {.sig = CONN_ESTABLISHED_SIG, .from_local = true};
-        fsm_dispatch(&evt);
+        /* Inform application that network connection is established */
+        if (NULL != on_connected_cb)
+        {
+            on_connected_cb();
+        }
     }
     /* else: Keep trying, nothing blocks */
 }
@@ -220,9 +226,11 @@ void conn_manager_watchdog()
 
     if ((false == wifi_ok || false == mqtt_ok) && true == was_connected)
     {
-        /* Inform FSM that network connection was lost */
-        fsm_event_t evt = {.sig = CONN_NO_CONN_SIG, .from_local = true};
-        fsm_dispatch(&evt);
+        /* Inform application that network connection was lost */
+        if (NULL != on_disconnected_cb)
+        {
+            on_disconnected_cb();
+        }
 
         was_connected = false;
     }
@@ -237,4 +245,16 @@ void conn_manager_reset()
 {
     conn_step = CONN_STEP_PROVISION;
     provisioning_portal_started = false;
+}
+
+int conn_manager_register_on_connected(conn_on_connected_cb_t cb)
+{
+    on_connected_cb = cb;
+    return CONN_MANAGER_OK;
+}
+
+int conn_manager_register_on_disconnected(conn_on_disconnected_cb_t cb)
+{
+    on_disconnected_cb = cb;
+    return CONN_MANAGER_OK;
 }
