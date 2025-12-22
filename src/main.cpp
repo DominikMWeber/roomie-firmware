@@ -1,39 +1,35 @@
 #include <Arduino.h>
-#include <WiFi.h>
 //
-#include "main.h"
 #include "fsm/fsm.h"
 #include "fsm/fsm_actions.h"
-#include "conn_manager/conn_manager.h"
 #include "mqtt/mqtt.h"
+#include "conn_manager/conn_manager.h"
 #include "call_session/call_session.h"
 #include "user_input/user_input.h"
-#include "../lib/credential_storage/credential_storage.h"
+#include "../credential_storage/credential_storage.h"
 
 // TODO: ++ Check driver lib modules for interoperability, refactor them if neccessary
 // TODO: ++ Check drivers for thread safety
 // TODO: + Rebranding from 'Intercom' to 'roomie' (MQTT messages, HA, ...)
-// TODO: + Sketch Peripheral block diagram
 // TODO: + Add ressource dependencies to driver modules
 // TODO: ++ Streamline code: Check for unneccessary includes, check coding guidelines according to BARR2018 etc., check size_t and datatypes.
 
 /* FSM */
 static fsm_state_id_t fsm_state;
 
-void setup()
+void setup() // Called by Arduino framework
 {
   /* Initialize FSM and its callbacks. */
   fsm_actions_register_actions(); // Register FSM callbacks.
-  fsm_init();                     // After all callbacks have been registered, initialize FSM.
+  fsm_init();                     // Initialize system and kick off FSM.
 }
 
-/* NOTE: Init function will be called by the FSM at system startup. */
-void fsm_handle_init()
+void system_init()
 {
   Serial.begin(115200);
   delay(100);
 
-  /* Initialize credential NV Flash memory storage. */
+  /* Initialize NV Flash memory storage for user credentials. */
   credential_storage_init();
 
   /* Initialize user input module with buttons. */
@@ -42,18 +38,37 @@ void fsm_handle_init()
   /* Initialize audio hardware drivers. */
   call_session_init_hardware();
 
-  /* Initialize connection manager. */
+  /* Initialize connection manager, which will handle connects and reconnects. */
   conn_manager_init();
+
+  /* NOTE: The network itself will be ramped-up in FSM_STATE_CONNECT state, not here. */
 
   Serial.println("System initialized.");
 }
 
+/**
+ * @brief Reset the system. Called by the FSM after manual user reset.
+ */
+void system_factory_reset()
+{
+  credential_storage_clear_wifi();
+
+  delay(1000);
+  Serial.println("[MAIN] Restarting device...");
+  delay(500);
+
+  ESP.restart();
+}
+
+/**
+ * @brief Main system loop. Called by Arduino framework repeatedly.
+ */
 void loop()
 {
   /* Execute actions according to current state. */
   fsm_state = fsm_get_state();
 
-  /* Update user input (buttons, factory reset detection) */
+  /* Update user input (buttons, factory reset detection). */
   user_input_update();
 
   switch (fsm_state)
@@ -66,8 +81,8 @@ void loop()
 
   case FSM_STATE_CONNECT:
   {
-    /* Execute connection state machine */
-    conn_manager_loop();
+    /* Establish all network services (Credential Webportal, WiFi, MQTT). */
+    call_session_connect_loop();
     break;
   }
 
@@ -76,35 +91,38 @@ void loop()
   case FSM_STATE_DURING_CALL:
   case FSM_STATE_OUTGOING:
   {
-    /* Check if WiFi and MQTT are still up - only when we expect them to be. */
+    /* Check if WiFi and MQTT are still up, if not notify FSM and change to FSM_STATE_CONNECT. */
     conn_manager_watchdog();
 
-    /* Publish pending MQTT messages to broker. */
-    mqtt_dispatch();
+    // TODO: +++ Check if system is failsafe after connection loss in this loop
+    // (state is not updated here after connection loss and preceeding function calls in this loop might fail!!!)
 
-    /* Poll for remote MQTT events. */
+    /* Publish pending MQTT messages to broker and poll for remote MQTT events. */
+    mqtt_dispatch();
     mqtt_poll_fsm_events();
 
-    /* Execute state-specific behavior. */
     switch (fsm_state)
     {
     case FSM_STATE_READY:
     {
-      // Wait for a call.
+      /* Wait for a call. */
       break;
     }
     case FSM_STATE_INCOMING:
     {
+      /* Incoming Call. */
       call_session_incoming_loop();
       break;
     }
     case FSM_STATE_DURING_CALL:
     {
+      /* Stream audio during call. */
       call_session_loop();
       break;
     }
     case FSM_STATE_OUTGOING:
     {
+      /* Outgoing Call .*/
       call_session_outgoing_loop();
       break;
     }

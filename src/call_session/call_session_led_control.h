@@ -8,8 +8,9 @@ extern "C"
 
     void call_session_led_set_incoming();
     void call_session_led_set_outgoing();
-    void call_session_led_set_off();
     void call_session_led_set_during_call();
+    void call_session_led_set_connecting();
+    void call_session_led_set_off();
 
 #ifdef __cplusplus
 }

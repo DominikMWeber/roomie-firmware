@@ -89,9 +89,9 @@ extern "C"
      * established. Pass NULL to unregister the callback.
      *
      * @param   cb  Callback function to invoke on connection, or NULL to unregister
-     * @return  CONN_MANAGER_OK on success, CONN_MANAGER_ERROR on failure
+     * @return  void
      */
-    int conn_manager_register_on_connected(conn_on_connected_cb_t cb);
+    void conn_manager_register_on_connected(conn_on_connected_cb_t cb);
 
     /**
      * @brief   Register callback for connection lost event.
@@ -100,9 +100,9 @@ extern "C"
      * being connected. Pass NULL to unregister the callback.
      *
      * @param   cb  Callback function to invoke on disconnect, or NULL to unregister
-     * @return  CONN_MANAGER_OK on success, CONN_MANAGER_ERROR on failure
+     * @return  void
      */
-    int conn_manager_register_on_disconnected(conn_on_disconnected_cb_t cb);
+    void conn_manager_register_on_disconnected(conn_on_disconnected_cb_t cb);
 
 #ifdef __cplusplus
 }

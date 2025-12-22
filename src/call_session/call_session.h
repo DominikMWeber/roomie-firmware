@@ -58,6 +58,13 @@ extern "C"
     void call_session_outgoing_loop();
 
     /**
+     * @brief   Call this function periodically in the main loop to connect to the network services.
+     *
+     * @return  void
+     */
+    void call_session_connect_loop();
+
+    /**
      * @brief   Sets and stores the remote IP address within this module.
      *
      * @param[in]   ip  Remote IP address

@@ -20,10 +20,41 @@ extern "C"
 #endif
 
 /* ###### Global defines and switches ###### */
+#define FACTORY_RESET_HOLD_TIME_MS 5000
+
 #define USER_INPUT_OK 0
 #define USER_INPUT_ERROR -1
 
     /* ###### Global variables and structs ###### */
+
+    /**
+     * @brief Callback type for user green button event (pressed).
+     *
+     * Called when user presses green button.
+     */
+    typedef void (*user_input_on_positive_pressed_cb_t)(void);
+
+    /**
+     * @brief Callback type for user green button event (released).
+     *
+     * Called when user releases green button.
+     */
+    typedef void (*user_input_on_positive_released_cb_t)(void);
+
+    /**
+     * @brief Callback type for user red button event.
+     *
+     * Called when user releases red button.
+     */
+    typedef void (*user_input_on_negative_cb_t)(void);
+
+    /**
+     * @brief Callback type for long user red button event.
+     *
+     * Called when user presses red button for a long time.
+     */
+    typedef void (*user_input_on_negative_long_cb_t)(void);
+
     /* ###### Header functions ###### */
 
     /**
@@ -48,6 +79,46 @@ extern "C"
      * @return  void
      */
     void user_input_update();
+
+    /**
+     * @brief   Register callback for positive user input (green button press).
+     *
+     * The callback will be invoked when the user presses the green button. Pass NULL to unregister the callback.
+     *
+     * @param   cb  Callback function to invoke, or NULL to unregister
+     * @return  void
+     */
+    void user_input_register_on_positive_pressed(user_input_on_positive_pressed_cb_t cb);
+
+    /**
+     * @brief   Register callback for positive user input (green button release).
+     *
+     * The callback will be invoked when the user releases the green button. Pass NULL to unregister the callback.
+     *
+     * @param   cb  Callback function to invoke, or NULL to unregister
+     * @return  void
+     */
+    void user_input_register_on_positive_released(user_input_on_positive_released_cb_t cb);
+
+    /**
+     * @brief   Register callback for negative user input (red button release).
+     *
+     * The callback will be invoked when the user releases the red button. Pass NULL to unregister the callback.
+     *
+     * @param   cb  Callback function to invoke, or NULL to unregister
+     * @return  void
+     */
+    void user_input_register_on_negative(user_input_on_negative_cb_t cb);
+
+    /**
+     * @brief   Register callback for long negative user input (red button press).
+     *
+     * The callback will be invoked when the user presses the red button for a longer time. Pass NULL to unregister the callback.
+     *
+     * @param   cb  Callback function to invoke, or NULL to unregister
+     * @return  void
+     */
+    void user_input_register_on_negative_long(user_input_on_negative_long_cb_t cb);
 
 #ifdef __cplusplus
 }

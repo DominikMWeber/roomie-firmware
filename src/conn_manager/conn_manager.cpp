@@ -247,14 +247,12 @@ void conn_manager_reset()
     provisioning_portal_started = false;
 }
 
-int conn_manager_register_on_connected(conn_on_connected_cb_t cb)
+void conn_manager_register_on_connected(conn_on_connected_cb_t cb)
 {
     on_connected_cb = cb;
-    return CONN_MANAGER_OK;
 }
 
-int conn_manager_register_on_disconnected(conn_on_disconnected_cb_t cb)
+void conn_manager_register_on_disconnected(conn_on_disconnected_cb_t cb)
 {
     on_disconnected_cb = cb;
-    return CONN_MANAGER_OK;
 }

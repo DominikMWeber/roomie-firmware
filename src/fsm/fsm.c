@@ -313,6 +313,16 @@ static fsm_state_t fsm_state_connect(fsm_event_t const *const e)
         status = HANDLED_STATE;
         break;
     }
+    case EXIT_SIG:
+    {
+        if (fsm_cb && fsm_cb->on_connect_exit)
+        {
+            fsm_cb->on_connect_exit();
+        }
+
+        status = HANDLED_STATE;
+        break;
+    }
     case CONN_ESTABLISHED_SIG: // Connection established, go to ready state.
     {
         // TODO: Maybe do someting here, I have to think about what to do...

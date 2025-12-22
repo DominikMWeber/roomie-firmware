@@ -18,6 +18,7 @@
 #include "audio_io/audio_io.h"
 #include "audio_playback/audio_playback.h"
 #include "audio_stream/audio_stream.h"
+#include "conn_manager/conn_manager.h"
 
 /* ###### Private defines ###### */
 #define AUDIO_BUFFER_SAMPLE_LEN AUDIO_IO_FRAME_SAMPLES
@@ -26,14 +27,11 @@
 
 /* ###### Private variables ###### */
 
-/* Audio stream handled in audio_stream module */
-
 /* Hardware driver instances. */
 static rgb_led_drv_t rgb_led_dev; // RGB LED for call status indication
 
 /* DSP algorithm instances. */
 static vox_t vox_instance; // Voice activity detection instance
-/* Role is owned by audio_stream; no local flag here */
 
 /* ###### Public function implementation ###### */
 void call_session_init_hardware()
@@ -92,16 +90,20 @@ void call_session_loop()
 
 void call_session_incoming_loop()
 {
-    /* NOTE: Color of LED is set in the FSM entry function. */
     rgb_led_loop(&rgb_led_dev);
     audio_playback_play(AUDIO_PLAYBACK_INCOMING);
 }
 
 void call_session_outgoing_loop()
 {
-    /* NOTE: Color of LED is set in the FSM entry function. */
     rgb_led_loop(&rgb_led_dev);
     audio_playback_play(AUDIO_PLAYBACK_OUTGOING);
+}
+
+void call_session_connect_loop()
+{
+    rgb_led_loop(&rgb_led_dev);
+    conn_manager_loop();
 }
 
 void call_session_set_remote_ip(IPAddress ip)
@@ -121,15 +123,21 @@ void call_session_led_set_outgoing()
     rgb_led_set_color(&rgb_led_dev, RGB_LED_COLOR_GREEN);
 }
 
-void call_session_led_set_off()
-{
-    rgb_led_force_off(&rgb_led_dev);
-}
-
 void call_session_led_set_during_call()
 {
     rgb_led_set_pulse_interval(&rgb_led_dev, RGB_LED_PULSE_INTERVAL_ALWAYS_ON);
     rgb_led_set_color(&rgb_led_dev, RGB_LED_COLOR_GREEN);
+}
+
+void call_session_led_set_connecting()
+{
+    rgb_led_set_pulse_interval(&rgb_led_dev, RGB_LED_PULSE_INTERVAL_SLOW);
+    rgb_led_set_color(&rgb_led_dev, RGB_LED_COLOR_BLUE);
+}
+
+void call_session_led_set_off()
+{
+    rgb_led_force_off(&rgb_led_dev);
 }
 
 void call_session_clear_audio_buffers()
