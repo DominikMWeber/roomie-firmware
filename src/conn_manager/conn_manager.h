@@ -27,18 +27,14 @@ extern "C"
     /* ###### Global variables and structs ###### */
 
     /**
-     * @brief Callback type for connection established event.
-     *
-     * Called when WiFi and MQTT connection is successfully established.
+     * @brief Callbacks for the connection manager.
+     *        The callback functions will be provided by FSM code.
      */
-    typedef void (*conn_on_connected_cb_t)(void);
-
-    /**
-     * @brief Callback type for connection lost event.
-     *
-     * Called when WiFi or MQTT connection is lost after being connected.
-     */
-    typedef void (*conn_on_disconnected_cb_t)(void);
+    typedef struct
+    {
+        void (*on_connected)(void);    ///< Callback for connection established
+        void (*on_disconnected)(void); ///< Callback for connection lost
+    } conn_manager_callbacks_t;
 
     /* ###### Header functions ###### */ /**
                                           * @brief   Initialize connection manager.
@@ -83,26 +79,12 @@ extern "C"
     void conn_manager_reset();
 
     /**
-     * @brief   Register callback for connection established event.
+     * @brief Register callback functions for connection events. Call this once during system initialization.
      *
-     * The callback will be invoked when WiFi and MQTT connection is successfully
-     * established. Pass NULL to unregister the callback.
-     *
-     * @param   cb  Callback function to invoke on connection, or NULL to unregister
+     * @param[in]   cb  Pointer to callback struct containing all connection event handlers
      * @return  void
      */
-    void conn_manager_register_on_connected(conn_on_connected_cb_t cb);
-
-    /**
-     * @brief   Register callback for connection lost event.
-     *
-     * The callback will be invoked when WiFi or MQTT connection is lost after
-     * being connected. Pass NULL to unregister the callback.
-     *
-     * @param   cb  Callback function to invoke on disconnect, or NULL to unregister
-     * @return  void
-     */
-    void conn_manager_register_on_disconnected(conn_on_disconnected_cb_t cb);
+    void conn_manager_register_callbacks(const conn_manager_callbacks_t *cb);
 
 #ifdef __cplusplus
 }

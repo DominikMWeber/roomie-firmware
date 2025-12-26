@@ -43,9 +43,8 @@ static conn_step_t conn_step = CONN_STEP_PROVISION;
 static bool network_modules_initialized = false;
 static bool provisioning_portal_started = false;
 
-/* Callback pointers for connection events */
-static conn_on_connected_cb_t on_connected_cb = NULL;
-static conn_on_disconnected_cb_t on_disconnected_cb = NULL;
+/* Registered callbacks. */
+static const conn_manager_callbacks_t *callbacks = NULL;
 
 /* ###### Private functions ###### */
 
@@ -171,9 +170,9 @@ static void conn_handle_mqtt_step()
         Serial.println("[CONN_MGR] WiFi and MQTT connected.");
 
         /* Inform application that network connection is established */
-        if (NULL != on_connected_cb)
+        if (NULL != callbacks && NULL != callbacks->on_connected)
         {
-            on_connected_cb();
+            callbacks->on_connected();
         }
     }
     /* else: Keep trying, nothing blocks */
@@ -227,9 +226,9 @@ void conn_manager_watchdog()
     if ((false == wifi_ok || false == mqtt_ok) && true == was_connected)
     {
         /* Inform application that network connection was lost */
-        if (NULL != on_disconnected_cb)
+        if (NULL != callbacks && NULL != callbacks->on_disconnected)
         {
-            on_disconnected_cb();
+            callbacks->on_disconnected();
         }
 
         was_connected = false;
@@ -247,12 +246,7 @@ void conn_manager_reset()
     provisioning_portal_started = false;
 }
 
-void conn_manager_register_on_connected(conn_on_connected_cb_t cb)
+void conn_manager_register_callbacks(const conn_manager_callbacks_t *cb)
 {
-    on_connected_cb = cb;
-}
-
-void conn_manager_register_on_disconnected(conn_on_disconnected_cb_t cb)
-{
-    on_disconnected_cb = cb;
+    callbacks = cb;
 }

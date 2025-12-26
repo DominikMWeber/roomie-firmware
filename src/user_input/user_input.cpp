@@ -32,11 +32,8 @@ static const btn_drv_config_t red_cfg =
 static unsigned long red_button_press_start = 0; // Button must be pressed for FACTORY_RESET_HOLD_TIME_MS milliseconds to trigger factory reset.
 static bool factory_reset_triggered = false;
 
-/* Callback pointers for button press events */
-static user_input_on_positive_pressed_cb_t on_positive_pressed_cb = NULL;
-static user_input_on_positive_released_cb_t on_positive_released_cb = NULL;
-static user_input_on_negative_cb_t on_negative_cb = NULL;
-static user_input_on_negative_long_cb_t on_negative_long_cb = NULL;
+/* Registered callbacks. */
+static const user_input_callbacks_t *callbacks = NULL;
 
 /* ###### Private functions ###### */
 
@@ -76,18 +73,18 @@ void user_input_update()
     if (green_edges.pressed_edge)
     {
         /* FSM fires relevant events for green button press. See FSM code. */
-        if (NULL != on_positive_pressed_cb)
+        if (NULL != callbacks && NULL != callbacks->on_positive_pressed)
         {
-            on_positive_pressed_cb();
+            callbacks->on_positive_pressed();
         }
     }
 
     if (green_edges.released_edge)
     {
         /* FSM fires relevant events for green button press. See FSM code. */
-        if (NULL != on_positive_released_cb)
+        if (NULL != callbacks && NULL != callbacks->on_positive_released)
         {
-            on_positive_released_cb();
+            callbacks->on_positive_released();
         }
     }
 
@@ -102,9 +99,9 @@ void user_input_update()
     if (red_edges.released_edge)
     {
         /* FSM fires relevant events for red button press. See FSM code. */
-        if (NULL != on_negative_cb)
+        if (NULL != callbacks && NULL != callbacks->on_negative)
         {
-            on_negative_cb();
+            callbacks->on_negative();
         }
 
         /* Reset hold tracking for factory reset. */
@@ -121,30 +118,15 @@ void user_input_update()
         {
             factory_reset_triggered = true;
 
-            if (NULL != on_negative_long_cb)
+            if (NULL != callbacks && NULL != callbacks->on_negative_long)
             {
-                on_negative_long_cb();
+                callbacks->on_negative_long();
             }
         }
     }
 }
 
-void user_input_register_on_positive_pressed(user_input_on_positive_pressed_cb_t cb)
+void user_input_register_callbacks(const user_input_callbacks_t *cb)
 {
-    on_positive_pressed_cb = cb;
-}
-
-void user_input_register_on_positive_released(user_input_on_positive_released_cb_t cb)
-{
-    on_positive_released_cb = cb;
-}
-
-void user_input_register_on_negative(user_input_on_negative_cb_t cb)
-{
-    on_negative_cb = cb;
-}
-
-void user_input_register_on_negative_long(user_input_on_negative_long_cb_t cb)
-{
-    on_negative_long_cb = cb;
+    callbacks = cb;
 }

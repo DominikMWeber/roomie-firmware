@@ -57,6 +57,20 @@ static fsm_callbacks_t fsm_callbacks =
         .on_connect_exit = fsm_handle_connect_exit,
 };
 
+static user_input_callbacks_t user_input_callbacks =
+    {
+        .on_positive_pressed = fsm_handle_user_input_on_positive_pressed,
+        .on_positive_released = fsm_handle_user_input_on_positive_released,
+        .on_negative = fsm_handle_user_input_on_negative,
+        .on_negative_long = fsm_handle_user_input_on_negative_long,
+};
+
+static conn_manager_callbacks_t conn_manager_callbacks =
+    {
+        .on_connected = fsm_handle_conn_manager_on_connected,
+        .on_disconnected = fsm_handle_conn_manager_on_disconnected,
+};
+
 /* ###### Public function implementation ###### */
 void fsm_actions_register_actions()
 {
@@ -64,14 +78,10 @@ void fsm_actions_register_actions()
     fsm_register_callbacks(&fsm_callbacks);
 
     /* Register connection manager callbacks. */
-    conn_manager_register_on_connected(fsm_handle_conn_manager_on_connected);
-    conn_manager_register_on_disconnected(fsm_handle_conn_manager_on_disconnected);
+    conn_manager_register_callbacks(&conn_manager_callbacks);
 
     /* Register user input callbacks. */
-    user_input_register_on_positive_pressed(fsm_handle_user_input_on_positive_pressed);
-    user_input_register_on_positive_released(fsm_handle_user_input_on_positive_released);
-    user_input_register_on_negative(fsm_handle_user_input_on_negative);
-    user_input_register_on_negative_long(fsm_handle_user_input_on_negative_long);
+    user_input_register_callbacks(&user_input_callbacks);
 }
 
 /* ###### Private functions implementation ###### */
