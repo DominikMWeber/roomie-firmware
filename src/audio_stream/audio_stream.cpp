@@ -6,6 +6,10 @@
  * COPYRIGHT NOTICE: (c) 2025 Dominik Weber. All rights reserved.
  */
 #include "audio_stream.h"
+//
+#define APP_LOG_TAG "audio.stream"
+#include "logging/app_log.h"
+//
 #include <Arduino.h>
 #include <WiFiUdp.h>
 #include "audio_io/audio_io.h"
@@ -24,8 +28,8 @@ int audio_stream_init_network()
 void audio_stream_set_remote_ip(IPAddress ip)
 {
     remote_ip = ip;
-    Serial.println("Remote IP Address set to: ");
-    Serial.println(remote_ip);
+
+    APP_LOGI("Remote IP Address set to: %s", remote_ip.toString());
 }
 
 void audio_stream_flush_rx()

@@ -2,6 +2,8 @@
  *
  * @brief Application logging interface.
  *
+ * NOTE: Logging is for humans, error codes are for machines.
+ *
  * @par
  * Provides application-level logging macros and an initialization
  * function. Application logging is policy-aware and may be connected

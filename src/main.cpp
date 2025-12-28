@@ -1,8 +1,8 @@
-#include <Arduino.h>
 //
-#define APP_LOG_TAG "MAIN"
-
+#define APP_LOG_TAG "main"
 #include "logging/app_log.h"
+//
+#include <Arduino.h>
 #include "logging/app_base_log.h"
 #include "fsm/fsm.h"
 #include "fsm/fsm_actions.h"
@@ -53,7 +53,7 @@ void system_init()
   conn_manager_init();
 
   /* NOTE: The network itself will be ramped-up in FSM_STATE_CONNECT state, not here. */
-  APP_LOGI("System initialized.");
+  APP_LOGI("System initialized");
 }
 
 /**
@@ -64,7 +64,7 @@ void system_factory_reset()
   credential_storage_clear_wifi();
 
   delay(1000);
-  Serial.println("[MAIN] Restarting device...");
+  APP_LOGI("Restarting device");
   delay(500);
 
   ESP.restart();

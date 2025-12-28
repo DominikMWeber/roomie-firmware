@@ -2,8 +2,8 @@
 #include "fsm_actions.h"
 //
 #define APP_LOG_TAG "fsm.actions"
-
 #include "logging/app_log.h"
+//
 #include "fsm.h"
 #include "mqtt/mqtt.h"
 #include "user_input/user_input.h"
@@ -89,14 +89,14 @@ void fsm_actions_register_actions()
 /* ###### Private functions implementation ###### */
 static void fsm_handle_incoming_entry()
 {
-    APP_LOGI("Entering state: >>Incoming<<");
+    APP_LOGI("Entering state: [Incoming]");
 
     call_session_led_set_incoming();
 }
 
 static void fsm_handle_incoming_exit()
 {
-    APP_LOGI("Exiting state: >>Incoming<<");
+    APP_LOGI("Exiting state: [Incoming]");
 
     call_session_led_set_off();
     call_session_reset_audio_files();
@@ -104,7 +104,7 @@ static void fsm_handle_incoming_exit()
 
 static void fsm_handle_incoming_to_ready(bool from_local)
 {
-    APP_LOGI("Transition: >>Incoming<<  to  >>Ready<<");
+    APP_LOGI("Transition: [Incoming] -> [Ready]");
 
     /* Send MQTT notification for rejecting to server */
     if (true == from_local)
@@ -114,7 +114,7 @@ static void fsm_handle_incoming_to_ready(bool from_local)
 }
 static void fsm_handle_incoming_to_duringcall()
 {
-    APP_LOGI("Transition: >>Incoming<<  to  >>During Call<<");
+    APP_LOGI("Transition: [Incoming] -> [During Call]");
 
     // TODO: (Optional) Play start of call sound here
 
@@ -123,7 +123,7 @@ static void fsm_handle_incoming_to_duringcall()
 
 static void fsm_handle_outgoing_entry()
 {
-    APP_LOGI("Entering state: >>Outgoing<<");
+    APP_LOGI("Entering state: [Outgoing]");
 
     /* Send MQTT notification for outgoing call to server */
     mqtt_publish_calling();
@@ -133,7 +133,7 @@ static void fsm_handle_outgoing_entry()
 
 static void fsm_handle_outgoing_exit()
 {
-    APP_LOGI("Exiting state: >>Outgoing<<");
+    APP_LOGI("Exiting state: [Outgoing]");
 
     call_session_led_set_off();
     call_session_reset_audio_files();
@@ -141,7 +141,7 @@ static void fsm_handle_outgoing_exit()
 
 static void fsm_handle_outgoing_to_ready(bool from_local)
 {
-    APP_LOGI("Transition: >>Outgoing<<  to  >>Ready<<");
+    APP_LOGI("Transition: [Outgoing] -> [Ready]");
 
     /* Send MQTT notification for rejecting to server */
     if (true == from_local)
@@ -152,14 +152,14 @@ static void fsm_handle_outgoing_to_ready(bool from_local)
 
 static void fsm_handle_outgoing_to_duringcall()
 {
-    APP_LOGI("Transition: >>Outgoing<<  to  >>During Call<<");
+    APP_LOGI("Transition: [Outgoing] -> [During Call]");
 
     /* No MQTT notification needed here. */
 }
 
 static void fsm_handle_duringcall_entry()
 {
-    APP_LOGI("Entering state: >>During Call<<");
+    APP_LOGI("Entering state: [During Call]");
 
     /* Clear residual audio data from input buffers. */
     call_session_clear_audio_buffers();
@@ -176,7 +176,7 @@ static void fsm_handle_duringcall_entry()
 
 static void fsm_handle_duringcall_exit()
 {
-    APP_LOGI("Exiting state: >>During Call<<");
+    APP_LOGI("Exiting state: [During Call]");
 
     /* Clear residual audio data from input buffers. */
     call_session_clear_audio_buffers();
@@ -190,7 +190,7 @@ static void fsm_handle_duringcall_exit()
 
 static void fsm_handle_duringcall_to_ready(bool from_local)
 {
-    APP_LOGI("Transition: >>During Call<<  to  >>Ready<< ");
+    APP_LOGI("Transition: [During Call] -> [Ready]");
 
     /* Send MQTT notification for rejecting to server */
     if (true == from_local)
@@ -201,7 +201,7 @@ static void fsm_handle_duringcall_to_ready(bool from_local)
 
 static void fsm_handle_connect_entry()
 {
-    APP_LOGI("Entering state: >>Connect<<");
+    APP_LOGI("Entering state: [Connect]");
 
     /* Set LED indication to 'Connecting'. */
     call_session_led_set_connecting();
@@ -212,7 +212,7 @@ static void fsm_handle_connect_entry()
 
 static void fsm_handle_connect_exit()
 {
-    APP_LOGI("Exiting state: >>Connect<<");
+    APP_LOGI("Exiting state: [Connect]");
 
     /* Reset LED indication. */
     call_session_led_set_off();

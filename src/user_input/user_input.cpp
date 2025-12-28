@@ -6,6 +6,10 @@
  * COPYRIGHT NOTICE: (c) 2025 Dominik Weber. All rights reserved.
  */
 #include "user_input.h"
+//
+#define APP_LOG_TAG "user.input"
+#include "logging/app_log.h"
+//
 #include "peripheral_config.h"
 #include <Arduino.h>
 
@@ -43,20 +47,20 @@ int user_input_init()
     /* Initialize button drivers */
     if (btn_drv_open(&green_button, &green_cfg) != BTN_DRV_OK)
     {
-        Serial.println("[USER_INPUT] Failed to initialize green button");
+        APP_LOGE("Failed to open button driver for: green button");
         return USER_INPUT_ERROR;
     }
 
     if (btn_drv_open(&red_button, &red_cfg) != BTN_DRV_OK)
     {
-        Serial.println("[USER_INPUT] Failed to initialize red button");
+        APP_LOGE("Failed to open button driver for: red button");
         return USER_INPUT_ERROR;
     }
 
     red_button_press_start = 0;
     factory_reset_triggered = false;
 
-    Serial.println("[USER_INPUT] Initialized");
+    APP_LOGI("Hardware for user input initialized");
     return USER_INPUT_OK;
 }
 

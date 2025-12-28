@@ -6,6 +6,10 @@
  * COPYRIGHT NOTICE: (c) 2025 Dominik Weber. All rights reserved.
  */
 #include "audio_playback.h"
+//
+#define APP_LOG_TAG "audio.playback"
+#include "logging/app_log.h"
+//
 #include <Arduino.h>
 #include "peripheral_config.h"
 #include "sd_drv.h"

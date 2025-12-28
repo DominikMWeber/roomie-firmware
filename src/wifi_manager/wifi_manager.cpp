@@ -7,8 +7,12 @@
  */
 
 #include "wifi_manager.h"
+//
+#define APP_LOG_TAG "wifi.manager"
+#include "logging/app_log.h"
+//
 #include <WiFi.h>
-#include "../../lib/credential_storage/credential_storage.h"
+#include "credential_storage.h"
 
 bool wifi_connect()
 {
@@ -24,7 +28,7 @@ bool wifi_connect()
     if (WL_CONNECTED == status)
     {
         connection_started = false;
-        Serial.println("[WiFi] Connected.");
+        APP_LOGI("WiFi connected");
         return true;
     }
 
@@ -33,7 +37,7 @@ bool wifi_connect()
     {
         if (credential_storage_load_wifi(ssid, 32, password, 64) != 0)
         {
-            Serial.println("[WiFi] ERROR: No WiFi credentials available!");
+            APP_LOGE("No WiFi credentials available");
             return false;
         }
         credentials_loaded = true;
@@ -43,13 +47,13 @@ bool wifi_connect()
     // Reset and retry on failure
     if (WL_CONNECT_FAILED == status || WL_NO_SSID_AVAIL == status)
     {
-        Serial.println("[WiFi] Connection failed, retrying...");
+        APP_LOGE("Connection failed, retrying...");
         connection_started = false;
     }
     // Reset and retry on timeout
     else if (true == connection_started && (millis() - start_time > WIFI_CONNECT_TIMEOUT_MS))
     {
-        Serial.println("[WiFi] Connection timeout, retrying...");
+        APP_LOGE("Connection timeout, retrying...");
         connection_started = false;
     }
 
@@ -60,7 +64,7 @@ bool wifi_connect()
         delay(100);
         WiFi.begin(ssid, password);
         WiFi.setSleep(false);
-        Serial.printf("[WiFi] Connecting to SSID: %s\n", ssid);
+        APP_LOGI("WiFi connecting to SSID: %s\n", ssid);
         connection_started = true;
         start_time = millis(); // Record when we started
     }
@@ -76,5 +80,5 @@ bool wifi_is_connected()
 void wifi_disconnect()
 {
     WiFi.disconnect();
-    Serial.println("WiFi disconnected.");
+    APP_LOGI("WiFi disconnected");
 }

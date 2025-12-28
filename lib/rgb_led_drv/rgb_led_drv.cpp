@@ -151,9 +151,6 @@ int rgb_led_set_pulse_interval(rgb_led_drv_t *dev, uint32_t interval_ms)
         // float pulse_increment_f = ((TIMER_PERIOD_US / 1000.0f) / interval_ms) * PULSE_COUNT_LIMIT;
         float pulse_increment_f = (((float)TIMER_PERIOD_US / 1000.0) / ((float)interval_ms)) * PULSE_COUNT_LIMIT;
         dev->pulse_increment = (uint8_t)pulse_increment_f;
-
-        Serial.println("Pulse increment:");
-        Serial.println(dev->pulse_increment);
     }
 
     portEXIT_CRITICAL(&dev->mutex);

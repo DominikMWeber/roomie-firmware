@@ -2,6 +2,8 @@
  *
  * @brief Application adapter for base_log (ESP-IDF).
  *
+ * NOTE: Logging is for humans, error codes are for machines.
+ *
  * @par
  * Implements a base_log callback that routes low-level module logs
  * (drivers/libraries) to the ESP-IDF logging backend.

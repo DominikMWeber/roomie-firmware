@@ -3,6 +3,9 @@
 //
 #include <stdbool.h>
 //
+#define APP_LOG_TAG "mqtt"
+#include "logging/app_log.h"
+//
 #include <Arduino.h>
 #include <WiFi.h> // TODO: WiFi should not appear here
 #include <PubSubClient.h>
@@ -66,7 +69,7 @@ void mqtt_init_network()
 
 bool mqtt_connect()
 {
-    Serial.print("Attempting MQTT connection...");
+    APP_LOGI("Attempting MQTT connection...");
 
     if (mqtt_client.connected())
     {
@@ -75,15 +78,13 @@ bool mqtt_connect()
 
     if (mqtt_client.connect(local_id.c_str(), MQTT_USER, MQTT_PASSWORD))
     {
-        Serial.println("MQTT connected!");
+        APP_LOGI("MQTT connected");
         mqtt_client.subscribe(subscribe_topic); // TODO: Check error codes
         return true;
     }
     else
     {
-        Serial.print("failed, rc=");
-        Serial.print(mqtt_client.state());
-        Serial.println(" try again...");
+        APP_LOGE("MQTT connection failed, try again...");
         return false;
     }
 }
@@ -218,7 +219,7 @@ static void mqtt_callback(char *topic, byte *message, unsigned int length)
 
     if (false == parsed_ip.fromString(ip_part))
     {
-        Serial.println("Invalid IP in MQTT topic!");
+        APP_LOGW("Invalid IP in MQTT topic");
         return;
     }
 

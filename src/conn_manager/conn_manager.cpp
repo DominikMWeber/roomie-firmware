@@ -9,6 +9,9 @@
 /* ###### Includes ###### */
 #include "conn_manager.h"
 //
+#define APP_LOG_TAG "conn.manager"
+#include "logging/app_log.h"
+//
 #include <Arduino.h>
 #include <WiFi.h>
 #include <stdbool.h>
@@ -74,33 +77,33 @@ static void conn_handle_provisioning_step()
     /* No credentials found, start captive portal */
     if (false == provisioning_portal_started)
     {
-        Serial.println("[CONN_MGR] No WiFi credentials found. Starting captive portal...");
+        APP_LOGI("No WiFi credentials found. Starting captive portal...");
 
         if (captive_portal_init() != CAPTIVE_PORTAL_OK)
         {
-            Serial.println("[CONN_MGR] ERROR: Failed to initialize captive portal!");
+            APP_LOGE("Failed to initialize captive portal");
             return;
         }
 
         if (captive_portal_start() != CAPTIVE_PORTAL_OK)
         {
-            Serial.println("[CONN_MGR] ERROR: Failed to start captive portal!");
+            APP_LOGE("Failed to start captive portal");
             return;
         }
 
         provisioning_portal_started = true;
-        Serial.println("[CONN_MGR] Captive portal started. Waiting for user to provide WiFi credentials...");
+        APP_LOGI("Captive portal started. Waiting for user to provide WiFi credentials...");
         return;
     }
 
     /* Portal is running, check if user provided credentials */
     if (captive_portal_is_configured())
     {
-        Serial.println("[CONN_MGR] WiFi credentials received and stored.");
+        APP_LOGI("WiFi credentials received and stored");
 
         if (captive_portal_stop() != CAPTIVE_PORTAL_OK)
         {
-            Serial.println("[CONN_MGR] WARNING: Failed to cleanly stop captive portal.");
+            APP_LOGW("Failed to cleanly stop captive portal");
         }
 
         provisioning_portal_started = false;
@@ -167,7 +170,7 @@ static void conn_handle_mqtt_step()
     if (true == mqtt_connect())
     {
         conn_step = CONN_STEP_DONE;
-        Serial.println("[CONN_MGR] WiFi and MQTT connected.");
+        APP_LOGI("WiFi and MQTT connected");
 
         /* Inform application that network connection is established */
         if (NULL != callbacks && NULL != callbacks->on_connected)
