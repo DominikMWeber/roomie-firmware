@@ -1,7 +1,9 @@
 /* ###### Includes ###### */
 #include "fsm_actions.h"
 //
-#include <Arduino.h>
+#define APP_LOG_TAG "fsm.actions"
+
+#include "logging/app_log.h"
 #include "fsm.h"
 #include "mqtt/mqtt.h"
 #include "user_input/user_input.h"
@@ -87,14 +89,14 @@ void fsm_actions_register_actions()
 /* ###### Private functions implementation ###### */
 static void fsm_handle_incoming_entry()
 {
-    Serial.println("Entering state: Incoming");
+    APP_LOGI("Entering state: >>Incoming<<");
 
     call_session_led_set_incoming();
 }
 
 static void fsm_handle_incoming_exit()
 {
-    Serial.println("Exiting state: Incoming");
+    APP_LOGI("Exiting state: >>Incoming<<");
 
     call_session_led_set_off();
     call_session_reset_audio_files();
@@ -102,7 +104,7 @@ static void fsm_handle_incoming_exit()
 
 static void fsm_handle_incoming_to_ready(bool from_local)
 {
-    Serial.println("Transition: Incoming > Ready");
+    APP_LOGI("Transition: >>Incoming<<  to  >>Ready<<");
 
     /* Send MQTT notification for rejecting to server */
     if (true == from_local)
@@ -112,7 +114,7 @@ static void fsm_handle_incoming_to_ready(bool from_local)
 }
 static void fsm_handle_incoming_to_duringcall()
 {
-    Serial.println("Transition: Incoming > During Call");
+    APP_LOGI("Transition: >>Incoming<<  to  >>During Call<<");
 
     // TODO: (Optional) Play start of call sound here
 
@@ -121,7 +123,7 @@ static void fsm_handle_incoming_to_duringcall()
 
 static void fsm_handle_outgoing_entry()
 {
-    Serial.println("Entering state: Outgoing");
+    APP_LOGI("Entering state: >>Outgoing<<");
 
     /* Send MQTT notification for outgoing call to server */
     mqtt_publish_calling();
@@ -131,7 +133,7 @@ static void fsm_handle_outgoing_entry()
 
 static void fsm_handle_outgoing_exit()
 {
-    Serial.println("Exiting state: Outgoing");
+    APP_LOGI("Exiting state: >>Outgoing<<");
 
     call_session_led_set_off();
     call_session_reset_audio_files();
@@ -139,7 +141,7 @@ static void fsm_handle_outgoing_exit()
 
 static void fsm_handle_outgoing_to_ready(bool from_local)
 {
-    Serial.println("Transition: Outgoing > Ready");
+    APP_LOGI("Transition: >>Outgoing<<  to  >>Ready<<");
 
     /* Send MQTT notification for rejecting to server */
     if (true == from_local)
@@ -150,14 +152,14 @@ static void fsm_handle_outgoing_to_ready(bool from_local)
 
 static void fsm_handle_outgoing_to_duringcall()
 {
-    Serial.println("Transition: Outgoing > During Call");
+    APP_LOGI("Transition: >>Outgoing<<  to  >>During Call<<");
 
     /* No MQTT notification needed here. */
 }
 
 static void fsm_handle_duringcall_entry()
 {
-    Serial.println("Entering state: During Call");
+    APP_LOGI("Entering state: >>During Call<<");
 
     /* Clear residual audio data from input buffers. */
     call_session_clear_audio_buffers();
@@ -174,7 +176,7 @@ static void fsm_handle_duringcall_entry()
 
 static void fsm_handle_duringcall_exit()
 {
-    Serial.println("Exiting state: During Call");
+    APP_LOGI("Exiting state: >>During Call<<");
 
     /* Clear residual audio data from input buffers. */
     call_session_clear_audio_buffers();
@@ -188,7 +190,7 @@ static void fsm_handle_duringcall_exit()
 
 static void fsm_handle_duringcall_to_ready(bool from_local)
 {
-    Serial.println("Transition: During Call > Ready ");
+    APP_LOGI("Transition: >>During Call<<  to  >>Ready<< ");
 
     /* Send MQTT notification for rejecting to server */
     if (true == from_local)
@@ -199,7 +201,7 @@ static void fsm_handle_duringcall_to_ready(bool from_local)
 
 static void fsm_handle_connect_entry()
 {
-    Serial.println("Entering state: Connect");
+    APP_LOGI("Entering state: >>Connect<<");
 
     /* Set LED indication to 'Connecting'. */
     call_session_led_set_connecting();
@@ -210,7 +212,7 @@ static void fsm_handle_connect_entry()
 
 static void fsm_handle_connect_exit()
 {
-    Serial.println("Exiting state: Connect");
+    APP_LOGI("Exiting state: >>Connect<<");
 
     /* Reset LED indication. */
     call_session_led_set_off();
@@ -224,7 +226,7 @@ static void fsm_handle_connect_exit()
  */
 static void fsm_handle_conn_manager_on_connected()
 {
-    Serial.println("[FSM_ACTIONS] Connection established callback received");
+    APP_LOGI("\"Connection Established\" callback received");
 
     fsm_event_t evt = {.sig = CONN_ESTABLISHED_SIG, .from_local = true};
     fsm_dispatch(&evt);
@@ -238,7 +240,7 @@ static void fsm_handle_conn_manager_on_connected()
  */
 static void fsm_handle_conn_manager_on_disconnected()
 {
-    Serial.println("[FSM_ACTIONS] Connection lost callback received");
+    APP_LOGI("\"Connection Lost\" callback received");
 
     fsm_event_t evt = {.sig = CONN_NO_CONN_SIG, .from_local = true};
     fsm_dispatch(&evt);
@@ -251,7 +253,7 @@ static void fsm_handle_conn_manager_on_disconnected()
  */
 static void fsm_handle_user_input_on_positive_pressed()
 {
-    Serial.println("[FSM_ACTIONS] User positive input (pressed) callback received");
+    APP_LOGI("User positive input (pressed) callback received");
 
     fsm_event_t acc = {.sig = HOST_ACCEPT_SIG, .from_local = true};
     fsm_dispatch(&acc);
@@ -275,7 +277,7 @@ static void fsm_handle_user_input_on_positive_pressed()
  */
 static void fsm_handle_user_input_on_positive_released()
 {
-    Serial.println("[FSM_ACTIONS] User positive input (released) callback received");
+    APP_LOGI("User positive input (released) callback received");
 
     fsm_state_id_t fsm_state = fsm_get_state();
 
@@ -293,7 +295,7 @@ static void fsm_handle_user_input_on_positive_released()
  */
 static void fsm_handle_user_input_on_negative()
 {
-    Serial.println("[FSM_ACTIONS] User negative input callback received");
+    APP_LOGI("User negative input callback received");
 
     fsm_event_t evt = {.sig = HOST_REJECT_SIG, .from_local = true};
     fsm_dispatch(&evt);
@@ -308,7 +310,7 @@ extern void system_factory_reset(); // in main.cpp
 
 static void fsm_handle_user_input_on_negative_long()
 {
-    Serial.println("[FSM_ACTIONS] User long negative input callback received");
+    APP_LOGI("User long negative input callback received");
 
     fsm_state_id_t fsm_state = fsm_get_state();
 

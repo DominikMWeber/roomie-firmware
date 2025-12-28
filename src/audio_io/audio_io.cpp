@@ -9,6 +9,7 @@
 /* ###### Includes ###### */
 #include "audio_io.h"
 //
+#include "logging/app_base_log.h"
 #include "peripheral_config.h"
 #include "inmp441_drv.h"
 #include "max98357a_drv.h"
@@ -28,6 +29,12 @@ int audio_io_init()
         .data_in_pin = MIC_SD,
         .sample_rate = AUDIO_IO_SAMPLE_RATE_HZ,
         .gain_shift = INMP441_DRV_GAIN_16X,
+        .log =
+            {
+                .fn = app_base_log,
+                .tag = "MICROPHONE_INMP441",
+                .level = BASE_LOG_INFO,
+            },
     };
 
     if (inmp441_drv_open(&mic_drv_dev, &mic_drv_config) != INMP441_DRV_OK)

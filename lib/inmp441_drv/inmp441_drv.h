@@ -17,6 +17,7 @@ extern "C"
 
 /* ###### Includes ###### */
 #include <driver/i2s.h>
+#include "base_log.h"
 
     /* ###### Global defines and switches ###### */
 #define INMP441_DRV_OK 0     ///< Simple HAL level error: OK!
@@ -46,7 +47,8 @@ extern "C"
         int ws_pin;      ///< GPIO pin for word select for microphone.
         int data_in_pin; ///< GPIO pin for input data for microphone.
         int sample_rate; ///< Sample rate for microphone in 1/s.
-        int gain_shift;  ///< Gain control: 8=1x gain, 6=4x gain, 4=16x gain, 2=64x gain
+        int gain_shift;  ///< Gain control: Use gain preset defines above
+        base_log_t log;  ///< Logging interface, provided by application code
 
     } inmp441_drv_config_t;
 
@@ -57,6 +59,7 @@ extern "C"
     {
         i2s_port_t port; ///< I2S port (0 or 1 on ESP32).
         int gain_shift;  ///< Stored gain shift value from configuration
+        base_log_t log;  ///< Logging interface, provided by application code
 
     } inmp441_drv_t;
 

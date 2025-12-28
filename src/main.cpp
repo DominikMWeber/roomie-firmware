@@ -1,13 +1,18 @@
 #include <Arduino.h>
 //
+#define APP_LOG_TAG "MAIN"
+
+#include "logging/app_log.h"
+#include "logging/app_base_log.h"
 #include "fsm/fsm.h"
 #include "fsm/fsm_actions.h"
 #include "mqtt/mqtt.h"
 #include "conn_manager/conn_manager.h"
 #include "call_session/call_session.h"
 #include "user_input/user_input.h"
-#include "../credential_storage/credential_storage.h"
+#include "credential_storage.h"
 
+// TODO: ++ Check if nested includes are neccessary, check for best practice
 // TODO: ++ Check driver lib modules for interoperability, refactor them if neccessary
 // TODO: ++ Check drivers for thread safety
 // TODO: + Rebranding from 'Intercom' to 'roomie' (MQTT messages, HA, ...)
@@ -29,6 +34,12 @@ void system_init()
   Serial.begin(115200);
   delay(100);
 
+  /* Initialize application and base (libs/driver) logging modules.
+     NOTE: I use two separate implementations because the base modules use a callback structure for logging,
+     while the app modules include the log modules directly. */
+  app_log_init();
+  app_base_log_init();
+
   /* Initialize NV Flash memory storage for user credentials. */
   credential_storage_init();
 
@@ -42,8 +53,7 @@ void system_init()
   conn_manager_init();
 
   /* NOTE: The network itself will be ramped-up in FSM_STATE_CONNECT state, not here. */
-
-  Serial.println("System initialized.");
+  APP_LOGI("System initialized.");
 }
 
 /**
