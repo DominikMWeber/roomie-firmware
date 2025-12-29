@@ -41,18 +41,28 @@ void app_log_write(app_log_level_t level,
     switch (level)
     {
     case APP_LOG_ERROR:
+    {
         ESP_LOGE(t, "%s", buffer);
         break;
+    }
     case APP_LOG_WARN:
+    {
         ESP_LOGW(t, "%s", buffer);
         break;
+    }
     case APP_LOG_INFO:
+    {
         ESP_LOGI(t, "%s", buffer);
         break;
+    }
     case APP_LOG_DEBUG:
+    {
         ESP_LOGD(t, "%s", buffer);
         break;
+    }
     default:
+    {
         break;
+    }
     }
 }

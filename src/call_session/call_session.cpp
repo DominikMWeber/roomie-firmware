@@ -9,7 +9,7 @@
 /* ###### Includes ###### */
 #include "call_session.h"
 //
-#define APP_LOG_TAG "call.session"
+#define APP_LOG_TAG "app.call.session"
 #include "logging/app_log.h"
 //
 // Library includes

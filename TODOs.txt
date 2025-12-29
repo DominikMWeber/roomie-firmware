@@ -1,2 +1,0 @@
-+++ Assemble both hardware POCs with ESP32 S3
-+++ Research for new speakers 

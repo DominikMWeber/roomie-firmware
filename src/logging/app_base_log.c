@@ -43,18 +43,28 @@ void app_base_log(void *ctx,
     switch (level)
     {
     case BASE_LOG_ERROR:
+    {
         ESP_LOGE(t, "%s", buffer);
         break;
+    }
     case BASE_LOG_WARN:
+    {
         ESP_LOGW(t, "%s", buffer);
         break;
+    }
     case BASE_LOG_INFO:
+    {
         ESP_LOGI(t, "%s", buffer);
         break;
+    }
     case BASE_LOG_DEBUG:
+    {
         ESP_LOGD(t, "%s", buffer);
         break;
+    }
     default:
+    {
         break;
+    }
     }
 }

@@ -9,7 +9,7 @@
 /* ###### Includes ###### */
 #include "conn_manager.h"
 //
-#define APP_LOG_TAG "conn.manager"
+#define APP_LOG_TAG "app.conn.manager"
 #include "logging/app_log.h"
 //
 #include <Arduino.h>

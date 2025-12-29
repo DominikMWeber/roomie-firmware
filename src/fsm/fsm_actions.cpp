@@ -1,7 +1,7 @@
 /* ###### Includes ###### */
 #include "fsm_actions.h"
 //
-#define APP_LOG_TAG "fsm.actions"
+#define APP_LOG_TAG "app.fsm.actions"
 #include "logging/app_log.h"
 //
 #include "fsm.h"

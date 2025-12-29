@@ -18,6 +18,7 @@ extern "C"
 /* ###### Includes ###### */
 #include <driver/i2s.h>
 #include <stdbool.h>
+#include "base_log.h"
 
 /* ###### Public defines ###### */
 #define MAX98357A_DRV_OK 0     ///< Simple HAL level error: OK!
@@ -49,6 +50,7 @@ extern "C"
         int gain_pin;     ///< GPIO pin for MAX98357A gain control.
         bool high_gain;   ///< Initial gain setting: true = HIGH gain, false = LOW gain.
         int sample_rate;  ///< Sample rate for speaker in 1/s.
+        base_log_t log;   ///< Logging interface, provided by application code
 
     } max98357a_drv_config_t;
 
@@ -59,6 +61,7 @@ extern "C"
     {
         i2s_port_t port; ///< I2S port (0 or 1 on ESP32).
         int gain_pin;    ///< GPIO pin for gain control.
+        base_log_t log;  ///< Logging interface, provided by application code
 
     } max98357a_drv_t;
 

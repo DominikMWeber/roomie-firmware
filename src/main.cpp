@@ -1,5 +1,5 @@
 //
-#define APP_LOG_TAG "main"
+#define APP_LOG_TAG "app.main"
 #include "logging/app_log.h"
 //
 #include <Arduino.h>

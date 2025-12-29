@@ -19,25 +19,32 @@
 /* ###### Public function implementation ###### */
 int max98357a_drv_open(max98357a_drv_t *dev, const max98357a_drv_config_t *cfg)
 {
-    if (!dev || !cfg)
+    if (NULL == dev || NULL == cfg)
     {
         return MAX98357A_DRV_ERROR;
     }
 
     /* Validate configuration parameters */
-    if (cfg->sample_rate <= 0 || cfg->sample_rate > 192000)
+    if (0 >= cfg->sample_rate || 192000 < cfg->sample_rate)
     {
+        BASE_LOG(cfg->log, BASE_LOG_ERROR,
+                 "invalid sample rate");
+
         return MAX98357A_DRV_ERROR;
     }
 
-    if (cfg->port != I2S_NUM_0 && cfg->port != I2S_NUM_1)
+    if (I2S_NUM_0 != cfg->port && I2S_NUM_1 != cfg->port)
     {
+        BASE_LOG(cfg->log, BASE_LOG_ERROR,
+                 "invalid I2S port");
+
         return MAX98357A_DRV_ERROR;
     }
 
     /* Copy fields from config to driver handle. */
     dev->port = cfg->port;
     dev->gain_pin = cfg->gain_pin;
+    dev->log = cfg->log;
 
     /* Configure speaker and I2S settings. */
     i2s_mode_t i2s_mode = (I2S_MODE_MASTER | I2S_MODE_TX);
@@ -65,23 +72,35 @@ int max98357a_drv_open(max98357a_drv_t *dev, const max98357a_drv_config_t *cfg)
 
     if (i2s_driver_install(cfg->port, &spk_config, 0, NULL) != ESP_OK)
     {
+        BASE_LOG(cfg->log, BASE_LOG_ERROR,
+                 "Failed installing I2S on port %d", cfg->port);
+
         return MAX98357A_DRV_ERROR;
     }
 
     if (i2s_set_pin(cfg->port, &spk_pins) != ESP_OK)
     {
         i2s_driver_uninstall(cfg->port);
+
+        BASE_LOG(cfg->log, BASE_LOG_ERROR,
+                 "Failed setting I2S pins (BCK:%d WS:%d DOUT:%d)",
+                 cfg->bck_pin, cfg->ws_pin, cfg->data_out_pin);
+
         return MAX98357A_DRV_ERROR;
     }
 
     if (i2s_zero_dma_buffer(cfg->port) != ESP_OK)
     {
         i2s_driver_uninstall(cfg->port);
+
+        BASE_LOG(cfg->log, BASE_LOG_ERROR,
+                 "Failed zeroing I2S DMA buffer");
+
         return MAX98357A_DRV_ERROR;
     }
 
     /* Configure gain control pin for MAX98357A */
-    if (cfg->gain_pin >= 0)
+    if (0 <= cfg->gain_pin)
     {
         gpio_config_t gain_pin_config = {
             .pin_bit_mask = (1ULL << cfg->gain_pin),
@@ -94,6 +113,9 @@ int max98357a_drv_open(max98357a_drv_t *dev, const max98357a_drv_config_t *cfg)
         {
             i2s_driver_uninstall(cfg->port);
 
+            BASE_LOG(cfg->log, BASE_LOG_ERROR,
+                     "Failed configuring GPIO %d for gain control", cfg->gain_pin);
+
             return MAX98357A_DRV_ERROR;
         }
 
@@ -101,12 +123,16 @@ int max98357a_drv_open(max98357a_drv_t *dev, const max98357a_drv_config_t *cfg)
         max98357a_drv_set_gain(dev, cfg->high_gain);
     }
 
+    BASE_LOG(cfg->log, BASE_LOG_INFO,
+             "open: sr=%d highgain=%d",
+             cfg->sample_rate, cfg->high_gain);
+
     return MAX98357A_DRV_OK;
 }
 
 void max98357a_drv_write_256_to_512(const max98357a_drv_t *dev, const int16_t *spk_buffer)
 {
-    if (!dev || !spk_buffer)
+    if (NULL == dev || NULL == spk_buffer)
     {
         return;
     }
@@ -125,7 +151,7 @@ void max98357a_drv_write_256_to_512(const max98357a_drv_t *dev, const int16_t *s
 
 void max98357a_drv_write_256(const max98357a_drv_t *dev, const int16_t *spk_buffer)
 {
-    if (!dev || !spk_buffer)
+    if (NULL == dev || NULL == spk_buffer)
     {
         return;
     }
@@ -137,42 +163,57 @@ void max98357a_drv_write_256(const max98357a_drv_t *dev, const int16_t *spk_buff
 
 int max98357a_drv_clear_dma_buffer(const max98357a_drv_t *dev)
 {
-    if (!dev)
+    if (NULL == dev)
     {
         return MAX98357A_DRV_ERROR;
     }
 
     if (i2s_zero_dma_buffer(dev->port) != ESP_OK)
     {
+        BASE_LOG(dev->log, BASE_LOG_ERROR,
+                 "Failed clearing DMA buffer on port %d", dev->port);
+
         return MAX98357A_DRV_ERROR;
     }
+
+    BASE_LOG(dev->log, BASE_LOG_DEBUG,
+             "DMA buffer cleared");
 
     return MAX98357A_DRV_OK;
 }
 
 int max98357a_drv_close(max98357a_drv_t *dev)
 {
-    if (!dev)
+    if (NULL == dev)
     {
         return MAX98357A_DRV_ERROR;
     }
 
     if (i2s_zero_dma_buffer(dev->port) != ESP_OK)
     {
+        BASE_LOG(dev->log, BASE_LOG_ERROR,
+                 "Failed zeroing DMA buffer");
+
         return MAX98357A_DRV_ERROR;
     }
 
     if (i2s_driver_uninstall(dev->port) != ESP_OK)
     {
+        BASE_LOG(dev->log, BASE_LOG_ERROR,
+                 "Failed uninstalling I2S");
+
         return MAX98357A_DRV_ERROR;
     }
+
+    BASE_LOG(dev->log, BASE_LOG_INFO,
+             "closed");
 
     return MAX98357A_DRV_OK;
 }
 
 int max98357a_drv_set_gain(max98357a_drv_t *dev, bool high_gain)
 {
-    if (!dev || dev->gain_pin < 0)
+    if (NULL == dev || 0 > dev->gain_pin)
     {
         return MAX98357A_DRV_ERROR;
     }
@@ -196,6 +237,9 @@ int max98357a_drv_set_gain(max98357a_drv_t *dev, bool high_gain)
         /* Set pin to VDD for LOW gain */
         gpio_set_level(dev->gain_pin, 1);
     }
+
+    BASE_LOG(dev->log, BASE_LOG_INFO,
+             "set gain level: highgain=%d", high_gain);
 
     return MAX98357A_DRV_OK;
 }

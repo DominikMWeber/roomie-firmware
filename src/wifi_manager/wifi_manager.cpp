@@ -8,7 +8,7 @@
 
 #include "wifi_manager.h"
 //
-#define APP_LOG_TAG "wifi.manager"
+#define APP_LOG_TAG "app.wifi.manager"
 #include "logging/app_log.h"
 //
 #include <WiFi.h>

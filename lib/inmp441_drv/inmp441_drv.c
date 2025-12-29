@@ -20,13 +20,13 @@ static const int INMP441_DRV_NOISE_THRESHOLD = 0; // According to a signed 16 bi
 /* ###### Public function implementation ###### */
 int inmp441_drv_open(inmp441_drv_t *dev, const inmp441_drv_config_t *cfg)
 {
-    if (!dev || !cfg)
+    if (NULL == dev || NULL == cfg)
     {
         return INMP441_DRV_ERROR;
     }
 
     /* Validate configuration parameters */
-    if (cfg->gain_shift < INMP441_DRV_MIN_GAIN_SHIFT || cfg->gain_shift > INMP441_DRV_MAX_GAIN_SHIFT)
+    if (INMP441_DRV_MIN_GAIN_SHIFT > cfg->gain_shift || INMP441_DRV_MAX_GAIN_SHIFT < cfg->gain_shift)
     {
         BASE_LOG(cfg->log, BASE_LOG_ERROR,
                  "invalid gain shift");
@@ -34,7 +34,7 @@ int inmp441_drv_open(inmp441_drv_t *dev, const inmp441_drv_config_t *cfg)
         return INMP441_DRV_ERROR;
     }
 
-    if (cfg->sample_rate <= 0)
+    if (0 >= cfg->sample_rate)
     {
         BASE_LOG(cfg->log, BASE_LOG_ERROR,
                  "invalid sample rate");
@@ -69,7 +69,7 @@ int inmp441_drv_open(inmp441_drv_t *dev, const inmp441_drv_config_t *cfg)
     if (i2s_driver_install(cfg->port, &mic_config, 0, NULL) != ESP_OK)
     {
         BASE_LOG(cfg->log, BASE_LOG_ERROR,
-                 "Failed installing I2S");
+                 "Failed installing I2S on port %d", cfg->port);
 
         return INMP441_DRV_ERROR;
     }
@@ -79,7 +79,8 @@ int inmp441_drv_open(inmp441_drv_t *dev, const inmp441_drv_config_t *cfg)
         i2s_driver_uninstall(cfg->port); // Cleanup on failure
 
         BASE_LOG(cfg->log, BASE_LOG_ERROR,
-                 "Failed setting I2S pin");
+                 "Failed setting I2S pins (BCK:%d WS:%d DIN:%d)",
+                 cfg->bck_pin, cfg->ws_pin, cfg->data_in_pin);
 
         return INMP441_DRV_ERROR;
     }
@@ -109,7 +110,7 @@ int inmp441_drv_open(inmp441_drv_t *dev, const inmp441_drv_config_t *cfg)
 int inmp441_drv_read_256(const inmp441_drv_t *dev, int16_t *mic_buffer)
 {
     /* Parameter validation */
-    if (!dev || !mic_buffer)
+    if (NULL == dev || NULL == mic_buffer)
     {
         return INMP441_DRV_ERROR; // Early return for invalid parameters, don't log to avoid spam.
     }
@@ -175,22 +176,7 @@ int inmp441_drv_read_256(const inmp441_drv_t *dev, int16_t *mic_buffer)
 
 int inmp441_drv_clear_dma_buffer(const inmp441_drv_t *dev)
 {
-    if (!dev)
-    {
-        return INMP441_DRV_ERROR;
-    }
-
-    if (i2s_zero_dma_buffer(dev->port) != ESP_OK)
-    {
-        return INMP441_DRV_ERROR;
-    }
-
-    return INMP441_DRV_OK;
-}
-
-int inmp441_drv_close(const inmp441_drv_t *dev)
-{
-    if (!dev)
+    if (NULL == dev)
     {
         return INMP441_DRV_ERROR;
     }
@@ -198,7 +184,28 @@ int inmp441_drv_close(const inmp441_drv_t *dev)
     if (i2s_zero_dma_buffer(dev->port) != ESP_OK)
     {
         BASE_LOG(dev->log, BASE_LOG_ERROR,
-                 "Failed zeroing I2S DMA buffer");
+                 "Failed clearing DMA buffer on port %d", dev->port);
+
+        return INMP441_DRV_ERROR;
+    }
+
+    BASE_LOG(dev->log, BASE_LOG_DEBUG,
+             "DMA buffer cleared");
+
+    return INMP441_DRV_OK;
+}
+
+int inmp441_drv_close(const inmp441_drv_t *dev)
+{
+    if (NULL == dev)
+    {
+        return INMP441_DRV_ERROR;
+    }
+
+    if (i2s_zero_dma_buffer(dev->port) != ESP_OK)
+    {
+        BASE_LOG(dev->log, BASE_LOG_ERROR,
+                 "Failed zeroing I2S DMA buffer on port %d", dev->port);
 
         return INMP441_DRV_ERROR;
     }
@@ -206,10 +213,13 @@ int inmp441_drv_close(const inmp441_drv_t *dev)
     if (i2s_driver_uninstall(dev->port) != ESP_OK)
     {
         BASE_LOG(dev->log, BASE_LOG_ERROR,
-                 "Failed uninstalling I2S");
+                 "Failed uninstalling I2S on port %d", dev->port);
 
         return INMP441_DRV_ERROR;
     }
+
+    BASE_LOG(dev->log, BASE_LOG_INFO,
+             "closed");
 
     return INMP441_DRV_OK;
 }

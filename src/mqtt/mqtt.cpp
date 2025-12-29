@@ -3,7 +3,7 @@
 //
 #include <stdbool.h>
 //
-#define APP_LOG_TAG "mqtt"
+#define APP_LOG_TAG "app.mqtt"
 #include "logging/app_log.h"
 //
 #include <Arduino.h>

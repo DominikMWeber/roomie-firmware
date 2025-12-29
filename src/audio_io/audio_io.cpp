@@ -53,7 +53,14 @@ int audio_io_init()
         .data_out_pin = SPK_SD,
         .gain_pin = SPK_GAIN_PIN,
         .high_gain = false, // Start with LOW gain to reduce noise
-        .sample_rate = AUDIO_IO_SAMPLE_RATE_HZ};
+        .sample_rate = AUDIO_IO_SAMPLE_RATE_HZ,
+        .log =
+            {
+                .fn = app_base_log,
+                .tag = "drv.spk",
+                .level = BASE_LOG_INFO,
+            },
+    };
 
     if (max98357a_drv_open(&spk_drv_dev, &spk_drv_config) != MAX98357A_DRV_OK)
     {

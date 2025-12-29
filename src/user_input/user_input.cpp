@@ -7,7 +7,7 @@
  */
 #include "user_input.h"
 //
-#define APP_LOG_TAG "user.input"
+#define APP_LOG_TAG "app.user.input"
 #include "logging/app_log.h"
 //
 #include "peripheral_config.h"
