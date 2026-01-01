@@ -1,9 +1,8 @@
 /** @file rgb_led_drv.h
  *
- * @brief HAL driver for a RGB led with blink and pulse functionalities.
+ * @brief RGB LED HAL driver with PWM control and animation (singleton pattern).
  *
- * @par
- * COPYRIGHT NOTICE: (c) 2025 Dominik Weber. All rights reserved.
+ * @par COPYRIGHT NOTICE: (c) 2025 Dominik Weber. All rights reserved.
  */
 
 #ifndef __RGB_LED_DRV__H__
@@ -13,6 +12,7 @@
 #include "esp_timer.h"
 #include "driver/ledc.h"
 #include "freertos/FreeRTOS.h"
+#include "base_log.h"
 
 #ifdef __cplusplus
 extern "C"
@@ -41,23 +41,25 @@ extern "C"
      */
     typedef struct
     {
-        int red_pin;   ///< GPIO pin for red led.
-        int green_pin; ///< GPIO pin for green led.
-        int blue_pin;  ///< GPIO pin for blue led.
+        int red_pin;    ///< GPIO pin for red led.
+        int green_pin;  ///< GPIO pin for green led.
+        int blue_pin;   ///< GPIO pin for blue led.
+        base_log_t log; ///< Logging interface, provided by application code
 
     } rgb_led_drv_config_t;
 
     /**
-     * @brief Struct for handling the RGB led driver instance.
+     * @brief Struct for handling the RGB led driver instance (singleton).
+     *
+     * @note This driver implements a singleton pattern. Only one instance can be
+     *       initialized at a time. Attempting to initialize multiple instances will
+     *       result in an error.
      */
     typedef struct
     {
-        rgb_led_drv_config_t config;
-
         int channel_r;
         int channel_g;
         int channel_b;
-        int timer_id;
 
         esp_timer_handle_t timer_handle;
 
@@ -74,66 +76,70 @@ extern "C"
 
         portMUX_TYPE mutex;
 
+        base_log_t log;
+
     } rgb_led_drv_t;
 
     /* ###### Header functions ###### */
     /**
-     * @brief   Opens and configures the RGB led driver using a timer instance.
-     *          Copies relevant configuration fields to the driver instance struct.
+     * @brief   Opens and configures the RGB led driver instance (singleton).
      *
-     * @param[out]  dev     Driver instance struct
-     * @param[in]   config  Configuration struct
+     * @note Only one instance can be active. Calling this function when an instance
+     *       is already open will return an error.
      *
-     * @return  Error code (0 or -1)
+     * @param[out]  dev     Driver instance struct to be initialized
+     * @param[in]   cfg     Configuration struct
+     *
+     * @return  RGB_LED_DRV_OK on success, RGB_LED_DRV_ERROR if already initialized
      */
     int rgb_led_open(rgb_led_drv_t *dev, const rgb_led_drv_config_t *cfg);
 
     /**
-     * @brief   Closes the RGB led driver.
+     * @brief   Closes the RGB led driver singleton instance and releases all resources.
      *
      * @param[in, out]  dev Driver instance struct
      *
-     * @return  void
+     * @return  RGB_LED_DRV_OK on success, RGB_LED_DRV_ERROR if timer operations fail
      */
-    void rgb_led_close(rgb_led_drv_t *dev);
+    int rgb_led_close(rgb_led_drv_t *dev);
 
     /**
-     * @brief This function should be called periodically to execeute the application code.
+     * @brief This function should be called periodically to execute the animation updates.
      *
      * @param[in, out]  dev Driver instance struct
      *
-     * @return  void
+     * @return  RGB_LED_DRV_OK on success, RGB_LED_DRV_ERROR otherwise
      */
-    void rgb_led_loop(rgb_led_drv_t *dev);
+    int rgb_led_loop(rgb_led_drv_t *dev);
 
     /**
-     * @brief   Sets the blink interval in ms.
+     * @brief   Sets the pulse interval in milliseconds.
      *
-     * @param[in]  dev     Driver instance struct
-     * @param[in]  intercal_ms  Interval in milliseconds
+     * @param[in]  dev         Driver instance struct
+     * @param[in]  interval_ms Interval in milliseconds (0 = always on)
      *
-     * @return  Error code (0 or -1)
+     * @return  RGB_LED_DRV_OK on success, RGB_LED_DRV_ERROR otherwise
      */
     int rgb_led_set_pulse_interval(rgb_led_drv_t *dev, uint32_t interval_ms);
 
     /**
-     * @brief   Sets the led color as RGB values.
+     * @brief   Sets the LED color as RGB values.
      *
-     * @param[in]  dev     Driver instance struct
-     * @param[in]  r  red value
-     * @param[in]  g  red value
-     * @param[in]  b  blue value
+     * @param[in]  dev Driver instance struct
+     * @param[in]  r   Red value (0-255)
+     * @param[in]  g   Green value (0-255)
+     * @param[in]  b   Blue value (0-255)
      *
-     * @return  Error code (0 or -1)
+     * @return  RGB_LED_DRV_OK on success, RGB_LED_DRV_ERROR otherwise
      */
     int rgb_led_set_color(rgb_led_drv_t *dev, uint8_t r, uint8_t g, uint8_t b);
 
     /**
      * @brief   Forces the LED to turn off immediately.
      *
-     * @param[in]  dev     Driver instance struct
+     * @param[in]  dev Driver instance struct
      *
-     * @return  Error code (0 or -1)
+     * @return  RGB_LED_DRV_OK on success, RGB_LED_DRV_ERROR otherwise
      */
     int rgb_led_force_off(rgb_led_drv_t *dev);
 

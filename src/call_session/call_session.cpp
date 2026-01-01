@@ -11,6 +11,7 @@
 //
 #define APP_LOG_TAG "app.call.session"
 #include "logging/app_log.h"
+#include "logging/app_base_log.h"
 //
 // Library includes
 #include "peripheral_config.h"
@@ -57,7 +58,14 @@ void call_session_init_hardware()
     const rgb_led_drv_config_t rgb_led_config = {
         .red_pin = RGB_LED_RED_PIN,
         .green_pin = RGB_LED_GREEN_PIN,
-        .blue_pin = RGB_LED_BLUE_PIN};
+        .blue_pin = RGB_LED_BLUE_PIN,
+        .log =
+            {
+                .fn = app_base_log,
+                .tag = "drv.rgb.led",
+                .level = BASE_LOG_INFO,
+            },
+    };
 
     if (rgb_led_open(&rgb_led_dev, &rgb_led_config) != RGB_LED_DRV_OK)
     {
@@ -88,25 +96,25 @@ void call_session_init_network()
 
 void call_session_loop()
 {
-    rgb_led_loop(&rgb_led_dev);
+    (void)rgb_led_loop(&rgb_led_dev);
     audio_stream_loop();
 }
 
 void call_session_incoming_loop()
 {
-    rgb_led_loop(&rgb_led_dev);
+    (void)rgb_led_loop(&rgb_led_dev);
     audio_playback_play(AUDIO_PLAYBACK_INCOMING);
 }
 
 void call_session_outgoing_loop()
 {
-    rgb_led_loop(&rgb_led_dev);
+    (void)rgb_led_loop(&rgb_led_dev);
     audio_playback_play(AUDIO_PLAYBACK_OUTGOING);
 }
 
 void call_session_connect_loop()
 {
-    rgb_led_loop(&rgb_led_dev);
+    (void)rgb_led_loop(&rgb_led_dev);
     conn_manager_loop();
 }
 
