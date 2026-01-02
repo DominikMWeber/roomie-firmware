@@ -1,62 +1,18 @@
 /** @file btn_drv.h
  *
- * @brief HAL driver for button inputs with GPIO interface and debouncing logic.
- * This module uses a timer interrupt for debouncing, since debouncing relies on time to filter out the bounces.
+ * @brief HAL driver for button inputs with shift register debouncing.
  *
- * "Never connect an undebounced switch to an interrupt pin." - Jack Ganssle
- * URL: https://www.ganssle.com/debouncing-pt2.htm (accessed 2025-07-08)
+ * Features:
+ * - Thread-safe with mutex protection
+ * - Edge detection (pressed/released)
+ * - Active-low/high support
+ * - Multiple button instances
+ * - Timer-based debouncing (Jack Ganssle method)
  *
- * @par Usage Example:
- * @code
- * #include "btn_drv.h"
+ * @note Excludes ESP32 strapping pins (0, 2, 5, 12, 15)
+ * @note Call btn_drv_update_debounce() periodically from main loop
  *
- * btn_drv_t my_button;
- *
- * void setup(void) {
- *     btn_drv_config_t cfg = {
- *         .gpio_pin = 4,
- *         .active_low = true,
- *         .pull_mode = BTN_DRV_INPUT_PULLUP
- *     };
- *     btn_drv_open(&my_button, &cfg);
- * }
- *
- * void loop(void) {
- *     btn_drv_update_debounce();  // Call periodically
- *
- *     btn_drv_edge_t edges = btn_drv_get_edges(&my_button);
- *
- *     if (edges.pressed_edge)
- *     {
- *         // Button pressed - do something
- *     }
- *     if (edges.released_edge)
- *     {
- *         // Button released - do something else
- *     }
- * }
- * @endcode
- *
- * @par Features:
- * - Shift register based debouncing algorithm (Jack Ganssle method)
- * - Thread-safe operation with internal mutex protection
- * - Edge detection with proper state management (both pressed and released edges)
- * - Support for active-low or active-high button logic
- * - Configurable GPIO pull-up/pull-down
- * - Multiple button support with centralized timer management
- *
- * @par GPIO Pin Restrictions:
- * - Valid GPIO pins: 1, 3, 4, 6-11, 13-14, 16-39
- * - Excluded pins: 0, 2, 5, 12, 15 (strapping pins)
- * - Input-only pins 34-39 are supported for buttons
- *
- * @par Thread Safety:
- * All functions are thread-safe with internal mutex protection.
- * btn_drv_update_debounce() should be called from main loop, not ISR context.
- * Edge detection macros (btn_drv_get_edges) should be called once per loop cycle.
- *
- * @par
- * COPYRIGHT NOTICE: (c) 2025 Dominik Weber. All rights reserved.
+ * @par COPYRIGHT NOTICE: (c) 2025 Dominik Weber. All rights reserved.
  */
 
 #ifndef __BTN_DRV__H__
@@ -69,6 +25,7 @@ extern "C"
 
 #include <stdbool.h>
 #include <stdint.h>
+#include "base_log.h"
 
     /* ###### Global defines and switches ###### */
 #define BTN_DRV_OK 0
@@ -96,6 +53,7 @@ extern "C"
         int gpio_pin;      ///< GPIO pin number
         bool active_low;   ///< True, if button pulls to GND
         uint8_t pull_mode; ///< Use BTN_DRV_INPUT_PULLUP or BTN_DRV_INPUT_PULLDOWN
+        base_log_t log;    ///< Logging interface, provided by application code
 
     } btn_drv_config_t;
 
@@ -111,6 +69,8 @@ extern "C"
         bool current_state;               ///< Current debounced button state
         bool previous_state;              ///< Previous debounced state (for edge detection)
         bool is_initialized;              ///< Initialization flag
+        base_log_t log;                   ///< Logging interface
+
     } btn_drv_t;
 
     /**
@@ -120,6 +80,7 @@ extern "C"
     {
         bool pressed_edge;
         bool released_edge;
+
     } btn_drv_edge_t;
 
     /* ###### Header functions ###### */
