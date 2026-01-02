@@ -8,33 +8,28 @@
 
 #ifndef __PERIPHERAL_CONFIG_H__
 #define __PERIPHERAL_CONFIG_H__
-#include "driver/adc.h"
 
 #ifdef __cplusplus
 extern "C"
 {
 #endif
 
-// TODO: +++ Put all ESP32 peripherals (Timer, I2S, GPIOs) here
+/* TODO: +++ Put all ESP32 peripherals (Timer, I2S, GPIOs) here */
 
 /* Configuration for I2S Ports */
 #define I2S_MIC_PORT I2S_NUM_0
 #define I2S_SPK_PORT I2S_NUM_1
 
-/* Configuration for I2S Microphones */
-#define MIC_WS 15
-#define MIC_SD 32
-#define MIC_SCK 14
+/* I2S Microphone */
+#define MIC_WS_PIN 15
+#define MIC_SD_PIN 32
+#define MIC_SCK_PIN 14
 
-/* Configuration for I2S Speakers */
-#define SPK_WS 22
-#define SPK_SD 25
-#define SPK_SCK 26
+/*  I2S Speaker */
+#define SPK_WS_PIN 22
+#define SPK_SD_PIN 25
+#define SPK_SCK_PIN 26
 #define SPK_GAIN_PIN 27
-
-// TODO: + Refactor defines with ..._PIN
-#define MIC_ADC_UNIT ADC_UNIT_1        // Don't use unit 2, it's reserved for Wifi
-#define MIC_ADC_CHANNEL ADC1_CHANNEL_6 // GPIO34
 
 /* Configuration for RGB LED*/
 #define RGB_LED_RED_PIN 4
@@ -42,8 +37,8 @@ extern "C"
 #define RGB_LED_BLUE_PIN 0
 
 /* Configuration for Buttons */
-#define BTN_GREEN 16
-#define BTN_RED 17
+#define BTN_GREEN_PIN 16
+#define BTN_RED_PIN 17
 
 /* Configuration for SD Card Reader via SPI */
 // TODO: + Be aware that the current Arduino code uses the standard VSPI pins for the SD card (see comments below).

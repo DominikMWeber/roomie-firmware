@@ -9,6 +9,7 @@
 //
 #define APP_LOG_TAG "app.user.input"
 #include "logging/app_log.h"
+#include "logging/app_base_log.h"
 //
 #include "peripheral_config.h"
 #include <Arduino.h>
@@ -21,16 +22,30 @@
 static btn_drv_t green_button;
 static const btn_drv_config_t green_cfg =
     {
-        .gpio_pin = BTN_GREEN,
+        .gpio_pin = BTN_GREEN_PIN,
         .active_low = true,
-        .pull_mode = BTN_DRV_INPUT_PULLUP};
+        .pull_mode = BTN_DRV_INPUT_PULLUP,
+        .log =
+            {
+                .fn = app_base_log,
+                .tag = "drv.btn.green",
+                .level = BASE_LOG_INFO,
+            },
+};
 
 static btn_drv_t red_button;
 static const btn_drv_config_t red_cfg =
     {
-        .gpio_pin = BTN_RED,
+        .gpio_pin = BTN_RED_PIN,
         .active_low = true,
-        .pull_mode = BTN_DRV_INPUT_PULLUP};
+        .pull_mode = BTN_DRV_INPUT_PULLUP,
+        .log =
+            {
+                .fn = app_base_log,
+                .tag = "drv.btn.red",
+                .level = BASE_LOG_INFO,
+            },
+};
 
 /* Variables for factory reset logic. */
 static unsigned long red_button_press_start = 0; // Button must be pressed for FACTORY_RESET_HOLD_TIME_MS milliseconds to trigger factory reset.

@@ -27,9 +27,9 @@ int audio_io_init()
     /* Microphone Setup */
     const inmp441_drv_config_t mic_drv_config = {
         .port = I2S_MIC_PORT,
-        .bck_pin = MIC_SCK,
-        .ws_pin = MIC_WS,
-        .data_in_pin = MIC_SD,
+        .bck_pin = MIC_SCK_PIN,
+        .ws_pin = MIC_WS_PIN,
+        .data_in_pin = MIC_SD_PIN,
         .sample_rate = AUDIO_IO_SAMPLE_RATE_HZ,
         .gain_shift = INMP441_DRV_GAIN_16X,
         .log =
@@ -48,9 +48,9 @@ int audio_io_init()
     /* Speaker Setup */
     const max98357a_drv_config_t spk_drv_config = {
         .port = I2S_SPK_PORT,
-        .bck_pin = SPK_SCK,
-        .ws_pin = SPK_WS,
-        .data_out_pin = SPK_SD,
+        .bck_pin = SPK_SCK_PIN,
+        .ws_pin = SPK_WS_PIN,
+        .data_out_pin = SPK_SD_PIN,
         .gain_pin = SPK_GAIN_PIN,
         .high_gain = false, // Start with LOW gain to reduce noise
         .sample_rate = AUDIO_IO_SAMPLE_RATE_HZ,
