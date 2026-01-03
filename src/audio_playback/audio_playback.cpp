@@ -9,35 +9,46 @@
 //
 #define APP_LOG_TAG "audio.playback"
 #include "logging/app_log.h"
+#include "logging/app_base_log.h"
 //
-#include <Arduino.h>
+#include <string.h>
 #include "peripheral_config.h"
 #include "sd_drv.h"
 #include "audio_io/audio_io.h"
 
-static sd_drv_t sd_in;
-static sd_drv_t sd_out;
+static sd_drv_t sd_card;           // SD card mount (shared)
+static FILE *file_incoming = NULL; // File handler for incoming call audio
+static FILE *file_outgoing = NULL; // File handler for outgoing call audio
 
 int audio_playback_init()
 {
-    const sd_drv_config_t sd_cfg = {.cs_pin = SD_SPI_CS_PIN};
+    const sd_drv_config_t sd_cfg = {
+        .miso_pin = SD_SPI_MISO_PIN,
+        .mosi_pin = SD_SPI_MOSI_PIN,
+        .clk_pin = SD_SPI_SCK_PIN,
+        .cs_pin = SD_SPI_CS_PIN,
+        .max_freq_khz = 1000,
+        .log =
+            {
+                .fn = app_base_log,
+                .tag = "drv.sd.spi",
+                .level = BASE_LOG_INFO,
+            },
+    };
 
-    if (sd_drv_open(&sd_in, &sd_cfg) != SD_DRV_OK)
+    // Initialize SD card once (shared for both files)
+    if (sd_drv_open(&sd_card, &sd_cfg) != SD_DRV_OK)
     {
         return AUDIO_PLAYBACK_ERROR;
     }
 
-    if (sd_drv_open_file(&sd_in, "/in.raw") != SD_DRV_OK)
+    // Open both files separately on the same SD card
+    if (sd_drv_open_file(&sd_card, "/in.raw", &file_incoming) != SD_DRV_OK)
     {
         return AUDIO_PLAYBACK_ERROR;
     }
 
-    if (sd_drv_open(&sd_out, &sd_cfg) != SD_DRV_OK)
-    {
-        return AUDIO_PLAYBACK_ERROR;
-    }
-
-    if (sd_drv_open_file(&sd_out, "/out.raw") != SD_DRV_OK)
+    if (sd_drv_open_file(&sd_card, "/out.raw", &file_outgoing) != SD_DRV_OK)
     {
         return AUDIO_PLAYBACK_ERROR;
     }
@@ -47,8 +58,8 @@ int audio_playback_init()
 
 void audio_playback_reset_files()
 {
-    sd_drv_seek(&sd_in, 0);
-    sd_drv_seek(&sd_out, 0);
+    sd_drv_seek(file_incoming, 0);
+    sd_drv_seek(file_outgoing, 0);
 }
 
 int audio_playback_play(audio_playback_tone_t tone)
@@ -59,20 +70,20 @@ int audio_playback_play(audio_playback_tone_t tone)
 
     if (AUDIO_PLAYBACK_INCOMING == tone)
     {
-        bytes_read = sd_drv_read(&sd_in, read_sd_buffer, sizeof(read_sd_buffer));
+        bytes_read = sd_drv_read(file_incoming, read_sd_buffer, sizeof(read_sd_buffer));
         if (0 >= bytes_read)
         {
-            sd_drv_seek(&sd_in, 0);
-            bytes_read = sd_drv_read(&sd_in, read_sd_buffer, sizeof(read_sd_buffer));
+            sd_drv_seek(file_incoming, 0);
+            bytes_read = sd_drv_read(file_incoming, read_sd_buffer, sizeof(read_sd_buffer));
         }
     }
     else
     {
-        bytes_read = sd_drv_read(&sd_out, read_sd_buffer, sizeof(read_sd_buffer));
+        bytes_read = sd_drv_read(file_outgoing, read_sd_buffer, sizeof(read_sd_buffer));
         if (0 >= bytes_read)
         {
-            sd_drv_seek(&sd_out, 0);
-            bytes_read = sd_drv_read(&sd_out, read_sd_buffer, sizeof(read_sd_buffer));
+            sd_drv_seek(file_outgoing, 0);
+            bytes_read = sd_drv_read(file_outgoing, read_sd_buffer, sizeof(read_sd_buffer));
         }
     }
 

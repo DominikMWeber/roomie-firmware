@@ -1,0 +1,201 @@
+/* ###### Includes ###### */
+#include "sd_drv.h"
+#include <string.h>
+#include <sys/unistd.h>
+#include <sys/stat.h>
+#include "driver/spi_common.h"
+
+/* ###### Private defines ###### */
+#define MOUNT_POINT "/sdcard"
+
+/* ###### Private functions ###### */
+
+/* ###### Private variables ###### */
+
+/* ###### Public function implementation ###### */
+int sd_drv_open(sd_drv_t *dev, const sd_drv_config_t *cfg)
+{
+    if (NULL == dev || NULL == cfg)
+    {
+        return SD_DRV_ERROR;
+    }
+
+    /* Initialize only once */
+    if (true == dev->initialized)
+    {
+        BASE_LOG(cfg->log, BASE_LOG_WARN, "SD card already initialized");
+        return SD_DRV_OK;
+    }
+
+    /* Configure SPI bus */
+    sdmmc_host_t host = SDSPI_HOST_DEFAULT();
+    host.max_freq_khz = 400; // Use 400 kHz for initialization (SD spec requirement)
+
+    spi_bus_config_t bus_cfg = {
+        .mosi_io_num = cfg->mosi_pin,
+        .miso_io_num = cfg->miso_pin,
+        .sclk_io_num = cfg->clk_pin,
+        .quadwp_io_num = -1,
+        .quadhd_io_num = -1,
+        .max_transfer_sz = 4000,
+    };
+
+    esp_err_t ret = spi_bus_initialize((spi_host_device_t)host.slot, &bus_cfg, SPI_DMA_CH_AUTO);
+
+    if (ESP_OK != ret)
+    {
+        BASE_LOG(cfg->log, BASE_LOG_ERROR, "Failed to initialize SPI bus");
+        return SD_DRV_ERROR;
+    }
+
+    /* Configure SD card slot */
+    sdspi_device_config_t slot_config = SDSPI_DEVICE_CONFIG_DEFAULT();
+    slot_config.gpio_cs = (gpio_num_t)cfg->cs_pin;
+    slot_config.host_id = (spi_host_device_t)host.slot;
+
+    /* Mount filesystem */
+    esp_vfs_fat_sdmmc_mount_config_t mount_config = {
+        .format_if_mount_failed = false,
+        .max_files = 5,
+        .allocation_unit_size = 16 * 1024};
+
+    sdmmc_card_t *card;
+    ret = esp_vfs_fat_sdspi_mount(MOUNT_POINT, &host, &slot_config, &mount_config, &card);
+
+    if (ESP_OK != ret)
+    {
+        if (ESP_FAIL == ret)
+        {
+            BASE_LOG(cfg->log, BASE_LOG_ERROR, "Failed to mount filesystem");
+        }
+        else
+        {
+            BASE_LOG(cfg->log, BASE_LOG_ERROR, "Failed to initialize SD card (%s)", esp_err_to_name(ret));
+        }
+        spi_bus_free((spi_host_device_t)host.slot);
+        return SD_DRV_ERROR;
+    }
+
+    /* Increase frequency for normal operation after successful initialization */
+    host.max_freq_khz = cfg->max_freq_khz;
+
+    /* Save to device struct */
+    dev->card = card;
+    dev->host = host;
+    dev->initialized = true;
+
+    BASE_LOG(cfg->log, BASE_LOG_INFO, "SD card mounted successfully at %d kHz", cfg->max_freq_khz);
+    sdmmc_card_print_info(stdout, card);
+
+    return SD_DRV_OK;
+}
+
+int sd_drv_open_file(sd_drv_t *dev, const char *path, FILE **file)
+{
+    if (NULL == dev || NULL == path || NULL == file || false == dev->initialized)
+    {
+        BASE_LOG(dev->log, BASE_LOG_ERROR, "SD card not initialized");
+        return SD_DRV_ERROR;
+    }
+
+    /* Build full path (assuming path starts with /) */
+    char full_path[SD_DRV_MAX_PATH_LEN];
+    snprintf(full_path, sizeof(full_path), "%s%s", MOUNT_POINT, path);
+
+    /* Open file for reading */
+    *file = fopen(full_path, "rb");
+
+    if (NULL == *file)
+    {
+        BASE_LOG(dev->log, BASE_LOG_ERROR, "Failed to open file: %s", full_path);
+        return SD_DRV_ERROR;
+    }
+
+    BASE_LOG(dev->log, BASE_LOG_INFO, "File opened: %s", full_path);
+    return SD_DRV_OK;
+}
+
+int sd_drv_read(FILE *file, uint8_t *buffer, size_t len)
+{
+    if (NULL == file || NULL == buffer)
+    {
+        return SD_DRV_ERROR;
+    }
+
+    size_t bytes_read = fread(buffer, 1, len, file);
+
+    if (0 == bytes_read && 0 != ferror(file))
+    {
+        return SD_DRV_ERROR;
+    }
+
+    return (int)bytes_read;
+}
+
+int sd_drv_seek(FILE *file, size_t pos)
+{
+    if (NULL == file)
+    {
+        return SD_DRV_ERROR;
+    }
+
+    if (0 != fseek(file, pos, SEEK_SET))
+    {
+        return SD_DRV_ERROR;
+    }
+
+    return SD_DRV_OK;
+}
+
+int sd_drv_close_file(FILE *file)
+{
+    if (NULL == file)
+    {
+        return SD_DRV_ERROR;
+    }
+
+    if (0 != fclose(file))
+    {
+        return SD_DRV_ERROR;
+    }
+
+    return SD_DRV_OK;
+}
+
+int sd_drv_close(sd_drv_t *dev)
+{
+    if (NULL == dev || false == dev->initialized)
+    {
+        return SD_DRV_ERROR;
+    }
+
+    int result = SD_DRV_OK;
+
+    /* Unmount filesystem */
+    esp_err_t ret = esp_vfs_fat_sdcard_unmount(MOUNT_POINT, dev->card);
+    if (ESP_OK != ret)
+    {
+        BASE_LOG(dev->log, BASE_LOG_ERROR, "Failed to unmount filesystem (%s)", esp_err_to_name(ret));
+        result = SD_DRV_ERROR;
+    }
+
+    /* Free SPI bus */
+    ret = spi_bus_free((spi_host_device_t)dev->host.slot);
+    if (ESP_OK != ret)
+    {
+        BASE_LOG(dev->log, BASE_LOG_ERROR, "Failed to free SPI bus (%s)", esp_err_to_name(ret));
+        result = SD_DRV_ERROR;
+    }
+
+    dev->initialized = false;
+    dev->card = NULL;
+
+    if (SD_DRV_OK == result)
+    {
+        BASE_LOG(dev->log, BASE_LOG_INFO, "SD card unmounted");
+    }
+
+    return result;
+}
+
+/* ###### Private functions implementation ###### */

@@ -40,12 +40,10 @@ extern "C"
 #define BTN_GREEN_PIN 16
 #define BTN_RED_PIN 17
 
-/* Configuration for SD Card Reader via SPI */
-// TODO: + Be aware that the current Arduino code uses the standard VSPI pins for the SD card (see comments below).
-// When porting to ESP IDF, these pins should be defined here.
-// #define SD_SPI_MOSI_PIN 23
-// #define SD_SPI_MISO_PIN 19
-// #define SD_SPI_SCK_PIN 18
+/* Configuration SD Card Reader via SPI */
+#define SD_SPI_MOSI_PIN 23
+#define SD_SPI_MISO_PIN 19
+#define SD_SPI_SCK_PIN 18
 #define SD_SPI_CS_PIN 5
 
 #ifdef __cplusplus
