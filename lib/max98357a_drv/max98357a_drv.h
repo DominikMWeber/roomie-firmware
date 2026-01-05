@@ -59,9 +59,10 @@ extern "C"
      */
     typedef struct
     {
-        i2s_port_t port; ///< I2S port (0 or 1 on ESP32).
-        int gain_pin;    ///< GPIO pin for gain control.
-        base_log_t log;  ///< Logging interface, provided by application code
+        i2s_port_t port;  ///< I2S port (0 or 1 on ESP32).
+        int gain_pin;     ///< GPIO pin for gain control.
+        base_log_t log;   ///< Logging interface, provided by application code
+        bool initialized; ///< Initialization state flag
 
     } max98357a_drv_t;
 

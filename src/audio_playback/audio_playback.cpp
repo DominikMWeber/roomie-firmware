@@ -27,7 +27,6 @@ int audio_playback_init()
         .mosi_pin = SD_SPI_MOSI_PIN,
         .clk_pin = SD_SPI_SCK_PIN,
         .cs_pin = SD_SPI_CS_PIN,
-        .max_freq_khz = 1000,
         .log =
             {
                 .fn = app_base_log,
@@ -71,6 +70,7 @@ int audio_playback_play(audio_playback_tone_t tone)
     if (AUDIO_PLAYBACK_INCOMING == tone)
     {
         bytes_read = sd_drv_read(file_incoming, read_sd_buffer, sizeof(read_sd_buffer));
+        
         if (0 >= bytes_read)
         {
             sd_drv_seek(file_incoming, 0);
@@ -80,6 +80,7 @@ int audio_playback_play(audio_playback_tone_t tone)
     else
     {
         bytes_read = sd_drv_read(file_outgoing, read_sd_buffer, sizeof(read_sd_buffer));
+
         if (0 >= bytes_read)
         {
             sd_drv_seek(file_outgoing, 0);

@@ -57,9 +57,10 @@ extern "C"
      */
     typedef struct
     {
-        i2s_port_t port; ///< I2S port (0 or 1 on ESP32).
-        int gain_shift;  ///< Stored gain shift value from configuration
-        base_log_t log;  ///< Logging interface, provided by application code
+        i2s_port_t port;  ///< I2S port (0 or 1 on ESP32).
+        int gain_shift;   ///< Stored gain shift value from configuration
+        base_log_t log;   ///< Logging interface, provided by application code
+        bool initialized; ///< Initialization state flag
 
     } inmp441_drv_t;
 
@@ -104,7 +105,7 @@ extern "C"
      *
      * @return  Error code (0 or -1)
      */
-    int inmp441_drv_close(const inmp441_drv_t *dev);
+    int inmp441_drv_close(inmp441_drv_t *dev);
 
 #ifdef __cplusplus
 }

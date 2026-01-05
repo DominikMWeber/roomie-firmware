@@ -24,6 +24,13 @@ int max98357a_drv_open(max98357a_drv_t *dev, const max98357a_drv_config_t *cfg)
         return MAX98357A_DRV_ERROR;
     }
 
+    /* Prevent double initialization */
+    if (true == dev->initialized)
+    {
+        BASE_LOG(cfg->log, BASE_LOG_WARN, "Speaker already initialized");
+        return MAX98357A_DRV_OK;
+    }
+
     /* Validate configuration parameters */
     if (0 >= cfg->sample_rate || 192000 < cfg->sample_rate)
     {
@@ -123,6 +130,8 @@ int max98357a_drv_open(max98357a_drv_t *dev, const max98357a_drv_config_t *cfg)
         max98357a_drv_set_gain(dev, cfg->high_gain);
     }
 
+    dev->initialized = true;
+
     BASE_LOG(cfg->log, BASE_LOG_INFO,
              "open: sr=%d highgain=%d",
              cfg->sample_rate, cfg->high_gain);
@@ -203,6 +212,7 @@ int max98357a_drv_close(max98357a_drv_t *dev)
                  "Failed uninstalling I2S");
 
         return MAX98357A_DRV_ERROR;
+        dev->initialized = false;
     }
 
     BASE_LOG(dev->log, BASE_LOG_INFO,
@@ -227,7 +237,7 @@ int max98357a_drv_set_gain(max98357a_drv_t *dev, bool high_gain)
      * LOW GAIN (high_gain = false):
      *   - GAIN pin = VDD (3.3V) -> 6dB gain (or 3dB if 100kΩ to VDD)
      */
-    if (high_gain)
+    if (true == high_gain)
     {
         /* Set pin to GND for HIGH gain */
         gpio_set_level(dev->gain_pin, 0);

@@ -41,6 +41,13 @@ int btn_drv_open(btn_drv_t *dev, const btn_drv_config_t *cfg)
         return BTN_DRV_ERROR;
     }
 
+    /* Prevent double initialization */
+    if (true == dev->initialized)
+    {
+        BASE_LOG(cfg->log, BASE_LOG_WARN, "Button already initialized");
+        return BTN_DRV_OK;
+    }
+
     /* Validate DEBOUNCE_SAMPLES is within safe range for 16-bit shift register logic
     Max safe value is 15 to avoid overflow in shift operations and mask comparisons */
     if (BTN_DRV_DEBOUNCE_SAMPLES > 15 || BTN_DRV_DEBOUNCE_SAMPLES < 1)
@@ -82,7 +89,7 @@ int btn_drv_open(btn_drv_t *dev, const btn_drv_config_t *cfg)
     dev->debounce_state_released = 0x0000u;
     dev->current_state = false;
     dev->previous_state = false;
-    dev->is_initialized = false;
+    dev->initialized = false;
 
     /* Configure GPIO */
     gpio_config_t gpio_cfg = {
@@ -121,7 +128,7 @@ int btn_drv_open(btn_drv_t *dev, const btn_drv_config_t *cfg)
     /* Add to button instances array */
     button_instances[button_count] = dev;
     button_count++;
-    dev->is_initialized = true;
+    dev->initialized = true;
 
     BASE_LOG(cfg->log, BASE_LOG_INFO,
              "open: GPIO pin %d initialized (active=%s, debounce=%u ms)",
@@ -133,7 +140,7 @@ int btn_drv_open(btn_drv_t *dev, const btn_drv_config_t *cfg)
 
 int btn_drv_close(btn_drv_t *dev)
 {
-    if (NULL == dev || false == dev->is_initialized)
+    if (NULL == dev || false == dev->initialized)
     {
         return BTN_DRV_ERROR;
     }
@@ -163,7 +170,7 @@ int btn_drv_close(btn_drv_t *dev)
 
     /* Reset GPIO to default state */
     gpio_reset_pin(dev->gpio_pin);
-    dev->is_initialized = false;
+    dev->initialized = false;
 
     BASE_LOG(dev->log, BASE_LOG_INFO,
              "close: GPIO pin %d closed", dev->gpio_pin);
@@ -185,7 +192,7 @@ int btn_drv_close(btn_drv_t *dev)
 
 bool btn_drv_is_pressed(const btn_drv_t *dev)
 {
-    if (NULL == dev || false == dev->is_initialized)
+    if (NULL == dev || false == dev->initialized)
     {
         return false;
     }
@@ -197,7 +204,7 @@ inline btn_drv_edge_t btn_drv_get_edges(btn_drv_t *dev)
 {
     btn_drv_edge_t edges = {0, 0};
 
-    if (NULL == dev || false == dev->is_initialized)
+    if (NULL == dev || false == dev->initialized)
     {
         return edges;
     }
@@ -299,7 +306,7 @@ static void btn_drv_deinit_debounce_timer(void)
  */
 static bool btn_drv_raw_key_pressed(const btn_drv_t *dev)
 {
-    if (false == dev->is_initialized)
+    if (false == dev->initialized)
     {
         return false;
     }
@@ -316,7 +323,7 @@ static bool btn_drv_raw_key_pressed(const btn_drv_t *dev)
  */
 static void btn_drv_update_single_debounce(btn_drv_t *dev)
 {
-    if (false == dev->is_initialized)
+    if (false == dev->initialized)
     {
         return;
     }

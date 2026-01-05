@@ -37,12 +37,11 @@ extern "C"
      */
     typedef struct
     {
-        int miso_pin;     ///< MISO (Master In Slave Out) GPIO pin number
-        int mosi_pin;     ///< MOSI (Master Out Slave In) GPIO pin number
-        int clk_pin;      ///< Clock (CLK) GPIO pin number
-        int cs_pin;       ///< Chip Select (CS) GPIO pin number
-        int max_freq_khz; ///< SPI clock frequency in kHz for normal operation (e.g., 20000 for 20MHz)
-        base_log_t log;   ///< Logging handle for driver messages
+        int miso_pin;   ///< MISO (Master In Slave Out) GPIO pin number
+        int mosi_pin;   ///< MOSI (Master Out Slave In) GPIO pin number
+        int clk_pin;    ///< Clock (CLK) GPIO pin number
+        int cs_pin;     ///< Chip Select (CS) GPIO pin number
+        base_log_t log; ///< Logging handle for driver messages
 
     } sd_drv_config_t;
 

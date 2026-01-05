@@ -3,6 +3,8 @@
 #include "logging/app_log.h"
 //
 #include <Arduino.h>
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
 #include "logging/app_base_log.h"
 #include "fsm/fsm.h"
 #include "fsm/fsm_actions.h"
@@ -140,4 +142,6 @@ void loop()
     break;
   }
   }
+
+  taskYIELD(); // Let the WiFi task do its thing.
 }

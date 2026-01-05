@@ -68,7 +68,7 @@ extern "C"
         uint16_t debounce_state_released; ///< Debounce shift register for button release
         bool current_state;               ///< Current debounced button state
         bool previous_state;              ///< Previous debounced state (for edge detection)
-        bool is_initialized;              ///< Initialization flag
+        bool initialized;                 ///< Initialization flag
         base_log_t log;                   ///< Logging interface
 
     } btn_drv_t;

@@ -25,6 +25,13 @@ int inmp441_drv_open(inmp441_drv_t *dev, const inmp441_drv_config_t *cfg)
         return INMP441_DRV_ERROR;
     }
 
+    /* Prevent double initialization */
+    if (true == dev->initialized)
+    {
+        BASE_LOG(cfg->log, BASE_LOG_WARN, "I2S microphone already initialized");
+        return INMP441_DRV_OK;
+    }
+
     /* Validate configuration parameters */
     if (INMP441_DRV_MIN_GAIN_SHIFT > cfg->gain_shift || INMP441_DRV_MAX_GAIN_SHIFT < cfg->gain_shift)
     {
@@ -99,6 +106,7 @@ int inmp441_drv_open(inmp441_drv_t *dev, const inmp441_drv_config_t *cfg)
     dev->port = cfg->port;
     dev->gain_shift = cfg->gain_shift;
     dev->log = cfg->log;
+    dev->initialized = true;
 
     BASE_LOG(cfg->log, BASE_LOG_INFO,
              "open: sr=%d gain=%d",
@@ -195,7 +203,7 @@ int inmp441_drv_clear_dma_buffer(const inmp441_drv_t *dev)
     return INMP441_DRV_OK;
 }
 
-int inmp441_drv_close(const inmp441_drv_t *dev)
+int inmp441_drv_close(inmp441_drv_t *dev)
 {
     if (NULL == dev)
     {
@@ -217,6 +225,8 @@ int inmp441_drv_close(const inmp441_drv_t *dev)
 
         return INMP441_DRV_ERROR;
     }
+
+    dev->initialized = false;
 
     BASE_LOG(dev->log, BASE_LOG_INFO,
              "closed");

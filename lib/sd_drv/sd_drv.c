@@ -29,7 +29,8 @@ int sd_drv_open(sd_drv_t *dev, const sd_drv_config_t *cfg)
 
     /* Configure SPI bus */
     sdmmc_host_t host = SDSPI_HOST_DEFAULT();
-    host.max_freq_khz = 400; // Use 400 kHz for initialization (SD spec requirement)
+    host.max_freq_khz = 1000; // Will be used after init. With the POC hardware setup more than 1 MHz fails, probably because of long wires etc.
+    // NOTE: Can be changed with production ready PCB.
 
     spi_bus_config_t bus_cfg = {
         .mosi_io_num = cfg->mosi_pin,
@@ -37,7 +38,7 @@ int sd_drv_open(sd_drv_t *dev, const sd_drv_config_t *cfg)
         .sclk_io_num = cfg->clk_pin,
         .quadwp_io_num = -1,
         .quadhd_io_num = -1,
-        .max_transfer_sz = 4000,
+        .max_transfer_sz = 4096,
     };
 
     esp_err_t ret = spi_bus_initialize((spi_host_device_t)host.slot, &bus_cfg, SPI_DMA_CH_AUTO);
@@ -55,9 +56,9 @@ int sd_drv_open(sd_drv_t *dev, const sd_drv_config_t *cfg)
 
     /* Mount filesystem */
     esp_vfs_fat_sdmmc_mount_config_t mount_config = {
-        .format_if_mount_failed = false,
-        .max_files = 5,
-        .allocation_unit_size = 16 * 1024};
+        .format_if_mount_failed = false,    // Don’t format if mounting fails; just return an error.
+        .max_files = 5,                     // Maximum simultaneously open files via VFS/FATFS.
+        .allocation_unit_size = 16 * 1024}; // FAT cluster (allocation unit) size in bytes; larger clusters improve sequential I/O but waste space on many small files
 
     sdmmc_card_t *card;
     ret = esp_vfs_fat_sdspi_mount(MOUNT_POINT, &host, &slot_config, &mount_config, &card);
@@ -76,16 +77,12 @@ int sd_drv_open(sd_drv_t *dev, const sd_drv_config_t *cfg)
         return SD_DRV_ERROR;
     }
 
-    /* Increase frequency for normal operation after successful initialization */
-    host.max_freq_khz = cfg->max_freq_khz;
-
     /* Save to device struct */
     dev->card = card;
     dev->host = host;
     dev->initialized = true;
 
-    BASE_LOG(cfg->log, BASE_LOG_INFO, "SD card mounted successfully at %d kHz", cfg->max_freq_khz);
-    sdmmc_card_print_info(stdout, card);
+    BASE_LOG(cfg->log, BASE_LOG_INFO, "open: mounted at %d kHz", host.max_freq_khz);
 
     return SD_DRV_OK;
 }
