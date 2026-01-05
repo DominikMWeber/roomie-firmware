@@ -8,11 +8,10 @@
 
 /* ###### Includes ###### */
 #include "call_session.h"
-//
+// Logging includes
 #define APP_LOG_TAG "app.call.session"
 #include "logging/app_log.h"
 #include "logging/app_base_log.h"
-//
 // Library includes
 #include "peripheral_config.h"
 #include "rgb_led_drv.h"

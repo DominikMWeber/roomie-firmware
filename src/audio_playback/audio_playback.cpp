@@ -6,14 +6,15 @@
  * COPYRIGHT NOTICE: (c) 2025 Dominik Weber. All rights reserved.
  */
 #include "audio_playback.h"
-//
+#include <string.h>
+// Logging includes
 #define APP_LOG_TAG "audio.playback"
 #include "logging/app_log.h"
 #include "logging/app_base_log.h"
-//
-#include <string.h>
-#include "peripheral_config.h"
+// Library includes
 #include "sd_drv.h"
+// Application includes
+#include "peripheral_config.h"
 #include "audio_io/audio_io.h"
 
 static sd_drv_t sd_card;           // SD card mount (shared)
@@ -70,7 +71,7 @@ int audio_playback_play(audio_playback_tone_t tone)
     if (AUDIO_PLAYBACK_INCOMING == tone)
     {
         bytes_read = sd_drv_read(file_incoming, read_sd_buffer, sizeof(read_sd_buffer));
-        
+
         if (0 >= bytes_read)
         {
             sd_drv_seek(file_incoming, 0);

@@ -6,13 +6,13 @@
  * COPYRIGHT NOTICE: (c) 2025 Dominik Weber. All rights reserved.
  */
 #include "user_input.h"
-//
+#include <Arduino.h>
+// Logging includes
 #define APP_LOG_TAG "app.user.input"
 #include "logging/app_log.h"
 #include "logging/app_base_log.h"
-//
+// Application includes
 #include "peripheral_config.h"
-#include <Arduino.h>
 
 /* ###### Private defines ###### */
 

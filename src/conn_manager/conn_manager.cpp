@@ -8,13 +8,12 @@
 
 /* ###### Includes ###### */
 #include "conn_manager.h"
-//
-#define APP_LOG_TAG "app.conn.manager"
-#include "logging/app_log.h"
-//
 #include <Arduino.h>
 #include <WiFi.h>
 #include <stdbool.h>
+// Logging includes
+#define APP_LOG_TAG "app.conn.manager"
+#include "logging/app_log.h"
 // Library includes
 #include "../lib/credential_storage/credential_storage.h"
 #include "../lib/captive_portal/captive_portal.h"

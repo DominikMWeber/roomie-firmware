@@ -8,11 +8,11 @@
 
 /* ###### Includes ###### */
 #include "audio_io.h"
-//
+// Logging includes
 #define APP_LOG_TAG "audio.io"
 #include "logging/app_log.h"
-//
 #include "logging/app_base_log.h"
+// Library includes
 #include "peripheral_config.h"
 #include "inmp441_drv.h"
 #include "max98357a_drv.h"

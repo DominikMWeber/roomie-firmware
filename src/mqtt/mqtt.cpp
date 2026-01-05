@@ -1,14 +1,13 @@
 /* ###### Includes ###### */
 #include "mqtt.h"
-//
-#include <stdbool.h>
-//
-#define APP_LOG_TAG "app.mqtt"
-#include "logging/app_log.h"
-//
 #include <Arduino.h>
 #include <WiFi.h> // TODO: WiFi should not appear here
 #include <PubSubClient.h>
+#include <stdbool.h>
+// Logging includes
+#define APP_LOG_TAG "app.mqtt"
+#include "logging/app_log.h"
+// Application includes
 #include "call_session/call_session.h" // For setting the role (sender / receiver) of the device
 #include "fsm/fsm.h"                   // For dispatching events received via MQTT to the FSM
 #include "credentials.h"

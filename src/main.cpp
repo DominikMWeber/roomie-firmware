@@ -20,6 +20,7 @@
 // TODO: + Rebranding from 'Intercom' to 'roomie' (MQTT messages, HA, ...)
 // TODO: + Add ressource dependencies to driver modules
 // TODO: ++ Streamline code: Check for unneccessary includes, check coding guidelines according to BARR2018 etc., check size_t and datatypes.
+// TODO: ++ Split firmware into Driver/Platform/Application code
 
 /* FSM */
 static fsm_state_id_t fsm_state;

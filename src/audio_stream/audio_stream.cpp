@@ -6,12 +6,12 @@
  * COPYRIGHT NOTICE: (c) 2025 Dominik Weber. All rights reserved.
  */
 #include "audio_stream.h"
-//
-#define APP_LOG_TAG "audio.stream"
-#include "logging/app_log.h"
-//
 #include <Arduino.h>
 #include <WiFiUdp.h>
+// Logging includes
+#define APP_LOG_TAG "audio.stream"
+#include "logging/app_log.h"
+// Application includes
 #include "audio_io/audio_io.h"
 
 static WiFiUDP udp;

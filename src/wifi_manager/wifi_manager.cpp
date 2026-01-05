@@ -7,11 +7,11 @@
  */
 
 #include "wifi_manager.h"
-//
+#include <WiFi.h>
+// Logging includes
 #define APP_LOG_TAG "app.wifi.manager"
 #include "logging/app_log.h"
-//
-#include <WiFi.h>
+// Application includes
 #include "credential_storage.h"
 
 bool wifi_connect()
