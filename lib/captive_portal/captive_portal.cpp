@@ -70,10 +70,11 @@ static esp_err_t handle_configure_request(httpd_req_t *req)
     }
     buffer[total_len] = '\0';
 
-    // Parse JSON (simple parser for SSID and password)
-    // Expected format: {"ssid":"network","password":"pass"}
+    // Parse JSON (simple parser for SSID, password, and HA IP)
+    // Expected format: {"ssid":"network","password":"pass","ha_ip":"192.168.1.100"}
     char ssid[32] = {0};
     char password[64] = {0};
+    char ha_ip[40] = {0};
 
     // Extract SSID
     const char *ssid_key = "\"ssid\":\"";
@@ -111,24 +112,43 @@ static esp_err_t handle_configure_request(httpd_req_t *req)
         }
     }
 
+    // Extract Home Assistant IP
+    const char *ha_key = "\"ha_ip\":\"";
+    const char *ha_start = strstr(buffer, ha_key);
+    if (ha_start)
+    {
+        ha_start += strlen(ha_key);
+        const char *ha_end = strchr(ha_start, '"');
+        if (ha_end)
+        {
+            size_t ha_len = ha_end - ha_start;
+            if (ha_len < sizeof(ha_ip))
+            {
+                strncpy(ha_ip, ha_start, ha_len);
+                ha_ip[ha_len] = '\0';
+            }
+        }
+    }
+
     // Validate inputs
-    if (strlen(ssid) == 0 || strlen(password) == 0)
+    if (strlen(ssid) == 0 || strlen(password) == 0 || strlen(ha_ip) == 0)
     {
         httpd_resp_set_status(req, "400 Bad Request");
-        httpd_resp_send(req, "Invalid SSID or password", HTTPD_RESP_USE_STRLEN);
+        httpd_resp_send(req, "Invalid SSID, password, or Home Assistant IP", HTTPD_RESP_USE_STRLEN);
         return ESP_FAIL;
     }
 
     // Save to NVS (using credential_storage module)
     int result = credential_storage_save_wifi(ssid, password);
+    int ha_result = credential_storage_save_ha_ip(ha_ip);
 
-    if (result == 0) // CRED_STORAGE_OK
+    if (result == 0 && ha_result == 0) // CRED_STORAGE_OK
     {
         credentials_provided = true;
         // Do NOT set connection_verified here - wait for conn_manager to confirm
         httpd_resp_set_type(req, "application/json");
         httpd_resp_send(req, "{\"status\":\"success\",\"message\":\"Connecting...\"}", HTTPD_RESP_USE_STRLEN);
-        Serial.println("[CAPTIVE_PORTAL] WiFi credentials saved, waiting for connection verification...");
+        Serial.println("[CAPTIVE_PORTAL] WiFi credentials and HA IP saved, waiting for connection verification...");
         return ESP_OK;
     }
     else

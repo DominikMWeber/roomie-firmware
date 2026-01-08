@@ -60,6 +60,32 @@ extern "C"
     int credential_storage_clear_wifi();
 
     /**
+     * @brief   Save Home Assistant server IP address.
+     *
+     * @param[in] ha_ip  Home Assistant server IP address
+     *
+     * @return  CRED_STORAGE_OK on success, CRED_STORAGE_ERROR on error
+     */
+    int credential_storage_save_ha_ip(const char *ha_ip);
+
+    /**
+     * @brief   Load Home Assistant server IP address from storage.
+     *
+     * @param[out] ha_ip     Buffer for IP address
+     * @param[in]  ha_ip_len Length of ha_ip buffer
+     *
+     * @return  CRED_STORAGE_OK if IP exists, CRED_STORAGE_ERROR if not
+     */
+    int credential_storage_load_ha_ip(char *ha_ip, size_t ha_ip_len);
+
+    /**
+     * @brief   Clear stored Home Assistant server IP.
+     *
+     * @return  CRED_STORAGE_OK on success, CRED_STORAGE_ERROR on error
+     */
+    int credential_storage_clear_ha_ip();
+
+    /**
      * @brief   Save MQTT credentials (username, password, server, port).
      *
      * @param[in] user      MQTT username

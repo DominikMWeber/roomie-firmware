@@ -52,6 +52,35 @@ int credential_storage_clear_wifi()
     return CRED_STORAGE_OK;
 }
 
+int credential_storage_save_ha_ip(const char *ha_ip)
+{
+    if (!ha_ip)
+        return CRED_STORAGE_ERROR;
+
+    prefs.putString("ha_ip", ha_ip);
+    return CRED_STORAGE_OK;
+}
+
+int credential_storage_load_ha_ip(char *ha_ip, size_t ha_ip_len)
+{
+    if (!ha_ip)
+        return CRED_STORAGE_ERROR;
+
+    String ip = prefs.getString("ha_ip", "");
+
+    if (ip.length() == 0)
+        return CRED_STORAGE_ERROR;
+
+    ip.toCharArray(ha_ip, ha_ip_len);
+    return CRED_STORAGE_OK;
+}
+
+int credential_storage_clear_ha_ip()
+{
+    prefs.remove("ha_ip");
+    return CRED_STORAGE_OK;
+}
+
 int credential_storage_save_mqtt(const char *user,
                                  const char *password,
                                  const char *server,

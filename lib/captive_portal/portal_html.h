@@ -223,8 +223,13 @@ const char PORTAL_HTML[] = R"rawliteral(
         }
 
         @keyframes spin {
-            0% { transform: rotate(0deg); }
-            100% { transform: rotate(360deg); }
+            0% {
+                transform: rotate(0deg);
+            }
+
+            100% {
+                transform: rotate(360deg);
+            }
         }
 
         .popup-icon {
@@ -270,6 +275,13 @@ const char PORTAL_HTML[] = R"rawliteral(
                 <button type="button" class="password-toggle" id="togglePassword">👁️</button>
             </div>
 
+            <div class="form-group">
+                <label for="ha_ip">Home Assistant IP Address</label>
+                <input type="text" id="ha_ip" name="ha_ip" placeholder="e.g., 192.168.1.100" 
+                       pattern="^((25[0-5]|(2[0-4]|1\d|[1-9]|)\d)\.?\b){4}$" 
+                       title="Please enter a valid IP address" required>
+            </div>
+
             <button type="submit">Connect to WiFi</button>
         </form>
 
@@ -305,10 +317,11 @@ const char PORTAL_HTML[] = R"rawliteral(
 
             const ssid = document.getElementById('ssid').value.trim();
             const password = document.getElementById('password').value;
+            const ha_ip = document.getElementById('ha_ip').value.trim();
             const messageEl = document.getElementById('message');
 
-            if (!ssid || !password) {
-                messageEl.textContent = 'Please enter both SSID and password';
+            if (!ssid || !password || !ha_ip) {
+                messageEl.textContent = 'Please fill in all fields';
                 messageEl.className = 'message error';
                 return;
             }
@@ -321,7 +334,8 @@ const char PORTAL_HTML[] = R"rawliteral(
                     },
                     body: JSON.stringify({
                         ssid: ssid,
-                        password: password
+                        password: password,
+                        ha_ip: ha_ip
                     })
                 });
 
@@ -389,7 +403,7 @@ const char PORTAL_HTML[] = R"rawliteral(
             const overlay = document.getElementById('popupOverlay');
             popup.classList.remove('show');
             overlay.classList.remove('show');
-            
+
             if (statusPollInterval) {
                 clearInterval(statusPollInterval);
                 statusPollInterval = null;
@@ -398,11 +412,11 @@ const char PORTAL_HTML[] = R"rawliteral(
 
         function retryConnection() {
             closePopup();
-            
+
             // Re-enable form
             document.getElementById('wifiForm').style.opacity = '1';
             document.getElementById('wifiForm').style.pointerEvents = 'all';
-            
+
             // Clear message
             document.getElementById('message').textContent = '';
             document.getElementById('message').className = 'message';
@@ -419,7 +433,7 @@ const char PORTAL_HTML[] = R"rawliteral(
                         clearInterval(statusPollInterval);
                         statusPollInterval = null;
                         showPopup('connected');
-                        
+
                         // Close portal after 3 seconds
                         setTimeout(() => {
                             closePopup();
