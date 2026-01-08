@@ -24,11 +24,14 @@
 static httpd_handle_t server = nullptr;
 static bool is_running = false;
 static bool credentials_provided = false;
+static bool connection_verified = false;
+static bool connection_failed = false;
 static char ap_ssid[32] = {0};
 
 /* ###### Forward declarations ###### */
 static esp_err_t handle_root_request(httpd_req_t *req);
 static esp_err_t handle_configure_request(httpd_req_t *req);
+static esp_err_t handle_status_request(httpd_req_t *req);
 static esp_err_t handle_not_found(httpd_req_t *req);
 static void enable_ap_mode();
 static void disable_ap_mode();
@@ -122,9 +125,10 @@ static esp_err_t handle_configure_request(httpd_req_t *req)
     if (result == 0) // CRED_STORAGE_OK
     {
         credentials_provided = true;
+        // Do NOT set connection_verified here - wait for conn_manager to confirm
         httpd_resp_set_type(req, "application/json");
-        httpd_resp_send(req, "{\"status\":\"success\"}", HTTPD_RESP_USE_STRLEN);
-        Serial.println("[CAPTIVE_PORTAL] WiFi credentials saved successfully");
+        httpd_resp_send(req, "{\"status\":\"success\",\"message\":\"Connecting...\"}", HTTPD_RESP_USE_STRLEN);
+        Serial.println("[CAPTIVE_PORTAL] WiFi credentials saved, waiting for connection verification...");
         return ESP_OK;
     }
     else
@@ -134,6 +138,35 @@ static esp_err_t handle_configure_request(httpd_req_t *req)
         Serial.println("[CAPTIVE_PORTAL] Failed to save credentials");
         return ESP_FAIL;
     }
+}
+
+/**
+ * @brief Handle GET requests to /api/status (check connection progress)
+ */
+static esp_err_t handle_status_request(httpd_req_t *req)
+{
+    const char *response;
+
+    if (connection_verified)
+    {
+        response = "{\"status\":\"connected\"}";
+    }
+    else if (connection_failed)
+    {
+        response = "{\"status\":\"failed\"}";
+    }
+    else if (credentials_provided)
+    {
+        response = "{\"status\":\"connecting\"}";
+    }
+    else
+    {
+        response = "{\"status\":\"waiting\"}";
+    }
+
+    httpd_resp_set_type(req, "application/json");
+    httpd_resp_send(req, response, HTTPD_RESP_USE_STRLEN);
+    return ESP_OK;
 }
 
 /**
@@ -235,6 +268,13 @@ int captive_portal_start()
         .user_ctx = nullptr};
     httpd_register_uri_handler(server, &configure_uri);
 
+    httpd_uri_t status_uri = {
+        .uri = "/api/status",
+        .method = HTTP_GET,
+        .handler = handle_status_request,
+        .user_ctx = nullptr};
+    httpd_register_uri_handler(server, &status_uri);
+
     httpd_uri_t fallback_uri = {
         .uri = "/*",
         .method = HTTP_GET,
@@ -249,7 +289,7 @@ int captive_portal_start()
 
 bool captive_portal_is_configured()
 {
-    return credentials_provided;
+    return connection_verified;
 }
 
 void captive_portal_loop()
@@ -275,6 +315,9 @@ int captive_portal_stop()
 
     disable_ap_mode();
     is_running = false;
+    credentials_provided = false;
+    connection_verified = false;
+    connection_failed = false;
 
     Serial.println("[CAPTIVE_PORTAL] Stopped");
     return CAPTIVE_PORTAL_OK;
@@ -283,4 +326,25 @@ int captive_portal_stop()
 bool captive_portal_is_running()
 {
     return is_running;
+}
+
+void captive_portal_confirm_connection()
+{
+    connection_verified = true;
+    Serial.println("[CAPTIVE_PORTAL] WiFi connection confirmed");
+}
+
+void captive_portal_reset_connection()
+{
+    connection_verified = false;
+    credentials_provided = false;
+    connection_failed = false;
+    Serial.println("[CAPTIVE_PORTAL] Connection reset, portal remains active");
+}
+
+void captive_portal_notify_connection_failed()
+{
+    connection_failed = true;
+    credentials_provided = false;
+    Serial.println("[CAPTIVE_PORTAL] Connection failed, ready for new credentials");
 }

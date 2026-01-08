@@ -159,6 +159,92 @@ const char PORTAL_HTML[] = R"rawliteral(
             font-size: 12px;
             color: #1b5e20;
         }
+
+        /* Popup notification */
+        .popup {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%) scale(0.7);
+            background: white;
+            border-radius: 10px;
+            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.3);
+            padding: 30px;
+            min-width: 300px;
+            text-align: center;
+            opacity: 0;
+            pointer-events: none;
+            transition: all 0.3s ease;
+            z-index: 1000;
+        }
+
+        .popup.show {
+            opacity: 1;
+            transform: translate(-50%, -50%) scale(1);
+            pointer-events: all;
+        }
+
+        .popup-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0, 0, 0, 0.5);
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.3s ease;
+            z-index: 999;
+        }
+
+        .popup-overlay.show {
+            opacity: 1;
+            pointer-events: all;
+        }
+
+        .popup h2 {
+            margin-bottom: 15px;
+            color: #333;
+        }
+
+        .popup p {
+            color: #666;
+            margin-bottom: 20px;
+        }
+
+        .spinner {
+            border: 3px solid #f3f3f3;
+            border-top: 3px solid #667eea;
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            animation: spin 1s linear infinite;
+            margin: 20px auto;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .popup-icon {
+            font-size: 48px;
+            margin-bottom: 15px;
+        }
+
+        .popup-button {
+            background: #667eea;
+            color: white;
+            border: none;
+            padding: 10px 30px;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 14px;
+        }
+
+        .popup-button:hover {
+            background: #5568d3;
+        }
     </style>
 </head>
 
@@ -190,6 +276,12 @@ const char PORTAL_HTML[] = R"rawliteral(
         <div class="info">
             💡 After connecting, roomie will join your WiFi network and be ready for setup.
         </div>
+    </div>
+
+    <!-- Popup notification -->
+    <div class="popup-overlay" id="popupOverlay"></div>
+    <div class="popup" id="popup">
+        <div id="popupContent"></div>
     </div>
 
     <script>
@@ -241,10 +333,9 @@ const char PORTAL_HTML[] = R"rawliteral(
                     document.getElementById('wifiForm').style.opacity = '0.5';
                     document.getElementById('wifiForm').style.pointerEvents = 'none';
 
-                    // Redirect after 3 seconds
-                    setTimeout(() => {
-                        window.location.href = '/';
-                    }, 3000);
+                    // Show connecting popup and start polling
+                    showPopup('connecting');
+                    startStatusPolling();
                 } else {
                     const error = await response.text();
                     messageEl.textContent = 'Error: ' + (error || 'Failed to save credentials');
@@ -255,6 +346,95 @@ const char PORTAL_HTML[] = R"rawliteral(
                 messageEl.className = 'message error';
             }
         });
+
+        // Popup functions
+        let statusPollInterval = null;
+
+        function showPopup(status) {
+            const popup = document.getElementById('popup');
+            const overlay = document.getElementById('popupOverlay');
+            const content = document.getElementById('popupContent');
+
+            let html = '';
+
+            if (status === 'connecting') {
+                html = `
+                    <div class="spinner"></div>
+                    <h2>Connecting to WiFi...</h2>
+                    <p>Please wait while roomie connects to your network.</p>
+                `;
+            } else if (status === 'connected') {
+                html = `
+                    <div class="popup-icon">✅</div>
+                    <h2>Connected!</h2>
+                    <p>roomie is now connected to your WiFi network.</p>
+                    <button class="popup-button" onclick="closePopup()">Close</button>
+                `;
+            } else if (status === 'failed') {
+                html = `
+                    <div class="popup-icon">❌</div>
+                    <h2>Connection Failed</h2>
+                    <p>Could not connect to the WiFi network. Please check your password and try again.</p>
+                    <button class="popup-button" onclick="retryConnection()">Try Again</button>
+                `;
+            }
+
+            content.innerHTML = html;
+            popup.classList.add('show');
+            overlay.classList.add('show');
+        }
+
+        function closePopup() {
+            const popup = document.getElementById('popup');
+            const overlay = document.getElementById('popupOverlay');
+            popup.classList.remove('show');
+            overlay.classList.remove('show');
+            
+            if (statusPollInterval) {
+                clearInterval(statusPollInterval);
+                statusPollInterval = null;
+            }
+        }
+
+        function retryConnection() {
+            closePopup();
+            
+            // Re-enable form
+            document.getElementById('wifiForm').style.opacity = '1';
+            document.getElementById('wifiForm').style.pointerEvents = 'all';
+            
+            // Clear message
+            document.getElementById('message').textContent = '';
+            document.getElementById('message').className = 'message';
+        }
+
+        function startStatusPolling() {
+            // Poll every 2 seconds
+            statusPollInterval = setInterval(async () => {
+                try {
+                    const response = await fetch('/api/status');
+                    const data = await response.json();
+
+                    if (data.status === 'connected') {
+                        clearInterval(statusPollInterval);
+                        statusPollInterval = null;
+                        showPopup('connected');
+                        
+                        // Close portal after 3 seconds
+                        setTimeout(() => {
+                            closePopup();
+                        }, 3000);
+                    } else if (data.status === 'failed') {
+                        clearInterval(statusPollInterval);
+                        statusPollInterval = null;
+                        showPopup('failed');
+                    }
+                    // If status is 'connecting' or 'waiting', keep polling
+                } catch (error) {
+                    console.error('Status check failed:', error);
+                }
+            }, 2000);
+        }
     </script>
 </body>
 

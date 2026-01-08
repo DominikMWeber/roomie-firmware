@@ -50,12 +50,12 @@ extern "C"
     int captive_portal_start();
 
     /**
-     * @brief   Check if credentials have been successfully provided via portal.
+     * @brief   Check if credentials have been successfully verified.
      *
-     * When true is returned, the WiFi credentials have been saved to storage
-     * and the device is ready to connect to WiFi.
+     * Returns true only after WiFi connection has been confirmed.
+     * This ensures credentials are valid before stopping the portal.
      *
-     * @return  true if credentials have been provided, false otherwise
+     * @return  true if WiFi connection verified, false otherwise
      */
     bool captive_portal_is_configured();
 
@@ -84,6 +84,36 @@ extern "C"
      * @return  true if portal is running, false otherwise
      */
     bool captive_portal_is_running();
+
+    /**
+     * @brief   Confirm that WiFi connection with provided credentials succeeded.
+     *
+     * Called by conn_manager after successful WiFi connection to notify
+     * the portal that the credentials are valid and the portal can be stopped.
+     *
+     * @return  void
+     */
+    void captive_portal_confirm_connection();
+
+    /**
+     * @brief   Reset connection verification status.
+     *
+     * Allows re-configuration if WiFi connection fails or disconnects
+     * during the provisioning process.
+     *
+     * @return  void
+     */
+    void captive_portal_reset_connection();
+
+    /**
+     * @brief   Notify portal that WiFi connection failed.
+     *
+     * Called by conn_manager after connection timeout or authentication failure.
+     * Allows user to re-enter credentials.
+     *
+     * @return  void
+     */
+    void captive_portal_notify_connection_failed();
 
 #ifdef __cplusplus
 }

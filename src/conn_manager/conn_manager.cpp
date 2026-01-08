@@ -24,6 +24,9 @@
 
 /* ###### Private defines ###### */
 
+#define WIFI_MAX_RETRY_ATTEMPTS 3
+#define WIFI_RETRY_DELAY_MS 6000 // Must be longer than WIFI_CONNECT_TIMEOUT_MS (5s)
+
 /**
  * @brief Connection sequence steps.
  *
@@ -44,6 +47,8 @@ typedef enum
 static conn_step_t conn_step = CONN_STEP_PROVISION;
 static bool network_modules_initialized = false;
 static bool provisioning_portal_started = false;
+static uint8_t wifi_retry_count = 0;
+static unsigned long last_wifi_attempt = 0;
 
 /* Registered callbacks. */
 static const conn_manager_callbacks_t *callbacks = NULL;
@@ -125,6 +130,15 @@ static void conn_handle_wifi_step()
 {
     if (true == wifi_connect())
     {
+        // WiFi connected successfully - notify captive portal if it was running
+        if (provisioning_portal_started)
+        {
+            captive_portal_confirm_connection();
+        }
+
+        // Reset retry counter on success
+        wifi_retry_count = 0;
+
         if (true == network_modules_initialized)
         {
             /* Reconnection case - go straight to MQTT */
@@ -134,6 +148,33 @@ static void conn_handle_wifi_step()
         {
             /* Initial connection - need to initialize modules */
             conn_step = CONN_STEP_INIT_MODULES;
+        }
+    }
+    else
+    {
+        // Connection attempt failed or in progress
+        // Check if we're during initial provisioning
+        if (provisioning_portal_started)
+        {
+            unsigned long current_time = millis();
+
+            // Check if enough time has passed since last attempt
+            if (current_time - last_wifi_attempt >= WIFI_RETRY_DELAY_MS)
+            {
+                wifi_retry_count++;
+                last_wifi_attempt = current_time;
+
+                APP_LOGW("WiFi connection attempt %d/%d failed", wifi_retry_count, WIFI_MAX_RETRY_ATTEMPTS);
+
+                // If max retries reached, notify captive portal
+                if (wifi_retry_count >= WIFI_MAX_RETRY_ATTEMPTS)
+                {
+                    APP_LOGE("WiFi connection failed after %d attempts", WIFI_MAX_RETRY_ATTEMPTS);
+                    captive_portal_notify_connection_failed();
+                    wifi_retry_count = 0;            // Reset for next attempt
+                    conn_step = CONN_STEP_PROVISION; // Go back to provisioning
+                }
+            }
         }
     }
     /* else: Keep trying, nothing blocks */

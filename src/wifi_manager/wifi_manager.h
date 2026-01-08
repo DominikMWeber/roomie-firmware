@@ -18,7 +18,7 @@ extern "C"
 #endif
 
 /* WiFi connection timeout in milliseconds */
-#define WIFI_CONNECT_TIMEOUT_MS 10000
+#define WIFI_CONNECT_TIMEOUT_MS 5000
 
     /**
      * @brief   Attempt to connect to WiFi network. Single attempt, non-blocking.
