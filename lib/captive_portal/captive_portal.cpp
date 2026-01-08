@@ -17,14 +17,14 @@
 #include <cstring>
 
 /* ###### Private defines ###### */
-#define AP_SSID "Roomie_Setup"
-#define AP_PASSWORD "roomie1234"
+#define AP_SSID_PREFIX "roomie.setup."
 #define AP_MAX_CLIENTS 4
 
 /* ###### Private variables ###### */
 static httpd_handle_t server = nullptr;
 static bool is_running = false;
 static bool credentials_provided = false;
+static char ap_ssid[32] = {0};
 
 /* ###### Forward declarations ###### */
 static esp_err_t handle_root_request(httpd_req_t *req);
@@ -153,14 +153,19 @@ static esp_err_t handle_not_found(httpd_req_t *req)
  */
 static void enable_ap_mode()
 {
-    wifi_config_t ap_config = {};
-    strncpy((char *)ap_config.ap.ssid, AP_SSID, sizeof(ap_config.ap.ssid) - 1);
-    strncpy((char *)ap_config.ap.password, AP_PASSWORD, sizeof(ap_config.ap.password) - 1);
+    // Generate unique SSID using last 3 bytes of MAC address
+    uint8_t mac[6];
+    esp_wifi_get_mac(WIFI_IF_AP, mac);
+    snprintf(ap_ssid, sizeof(ap_ssid), "%s%02x%02x%02x",
+             AP_SSID_PREFIX, mac[3], mac[4], mac[5]);
 
-    ap_config.ap.ssid_len = strlen(AP_SSID);
+    wifi_config_t ap_config = {};
+    strncpy((char *)ap_config.ap.ssid, ap_ssid, sizeof(ap_config.ap.ssid) - 1);
+
+    ap_config.ap.ssid_len = strlen(ap_ssid);
     ap_config.ap.channel = 6;
     ap_config.ap.max_connection = AP_MAX_CLIENTS;
-    ap_config.ap.authmode = WIFI_AUTH_WPA2_PSK;
+    ap_config.ap.authmode = WIFI_AUTH_OPEN;
     ap_config.ap.beacon_interval = 100;
 
     WiFi.disconnect();
@@ -169,7 +174,7 @@ static void enable_ap_mode()
     esp_wifi_set_config(WIFI_IF_AP, &ap_config);
     WiFi.enableAP(true);
 
-    Serial.printf("[CAPTIVE_PORTAL] AP mode enabled: SSID=%s\n", AP_SSID);
+    Serial.printf("[CAPTIVE_PORTAL] AP mode enabled: SSID=%s\n", ap_ssid);
 }
 
 /**
