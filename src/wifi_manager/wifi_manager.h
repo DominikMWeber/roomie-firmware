@@ -41,6 +41,27 @@ extern "C"
      */
     void wifi_disconnect();
 
+    /**
+     * @brief Get the local IP address of the device.
+     *
+     * @return IPAddress: The local IP address.
+     */
+    IPAddress wifi_get_local_ip();
+
+    /**
+     * @brief Get the MAC address as a string.
+     *
+     * @return String: The MAC address (e.g., "AA:BB:CC:DD:EE:FF").
+     */
+    String wifi_get_mac_address();
+
+    /**
+     * @brief Get a unique device ID based on MAC address.
+     *
+     * @return String: Device ID (e.g., "esp32-intercom-AABBCCDDEEFF").
+     */
+    String wifi_get_device_id();
+
 #ifdef __cplusplus
 }
 #endif

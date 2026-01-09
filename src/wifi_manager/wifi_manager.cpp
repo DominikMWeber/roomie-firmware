@@ -82,3 +82,18 @@ void wifi_disconnect()
     WiFi.disconnect();
     APP_LOGI("WiFi disconnected");
 }
+
+IPAddress wifi_get_local_ip()
+{
+    return WiFi.localIP();
+}
+
+String wifi_get_mac_address()
+{
+    return WiFi.macAddress();
+}
+
+String wifi_get_device_id()
+{
+    return "esp32-intercom-" + wifi_get_mac_address();
+}

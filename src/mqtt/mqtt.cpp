@@ -1,16 +1,18 @@
 /* ###### Includes ###### */
 #include "mqtt.h"
 #include <Arduino.h>
-#include <WiFi.h> // TODO: WiFi should not appear here
 #include <PubSubClient.h>
 #include <stdbool.h>
 // Logging includes
 #define APP_LOG_TAG "app.mqtt"
 #include "logging/app_log.h"
 // Application includes
+#include "mqtt_topics.h"
 #include "call_session/call_session.h" // For setting the role (sender / receiver) of the device
 #include "fsm/fsm.h"                   // For dispatching events received via MQTT to the FSM
 #include "credentials.h"
+#include "credential_storage/credential_storage.h"
+#include "wifi_manager/wifi_manager.h"
 
 /* ###### Private defines ###### */
 
@@ -32,38 +34,27 @@ static char local_ip_char[16];
 
 static String local_id; // Unique identifier string of this device using MAC address.
 
-static const char *mqtt_server = "192.168.178.81"; // IP of HA / MQTT broker, TODO: move to config file.
-static const int mqtt_port = 1883;                 // TODO: +++ move to config file.
-
-static const char *subscribe_topic = "intercom/broker/#"; // Subscribe to messages from broker only (not to own messages).
-
-/* For publishing device messages */ // ++ TODO: Put these MQTT messages in a separate file
-static const char *calling_topic = "intercom/dev/calling";
-static const char *accept_topic = "intercom/dev/accept";
-static const char *reject_topic = "intercom/dev/reject";
-static const char *voice_activity_start_topic = "intercom/dev/talk_request";
-static const char *voice_activity_stop_topic = "intercom/dev/talk_release";
-
-/* For matching broker-published topics */
-static const char *broker_calling_prefix = "intercom/broker/calling";
-static const char *broker_accept_prefix = "intercom/broker/accept";
-static const char *broker_reject_prefix = "intercom/broker/reject";
-static const char *broker_role_sender_prefix = "intercom/broker/role_sender";
-static const char *broker_role_receiver_prefix = "intercom/broker/role_receiver";
-static const char *timeout_topic = "intercom/broker/timeout";
+static char mqtt_server[64]; // MQTT broker server address (loaded from Home Assistant IP)
 
 /* ###### Public function implementation ###### */
 void mqtt_init_network()
 {
+    /* Load MQTT server IP from Home Assistant IP credential storage. */
+    if (credential_storage_load_ha_ip(mqtt_server, sizeof(mqtt_server)) != CRED_STORAGE_OK)
+    {
+        APP_LOGW("Failed to load Home Assistant IP from storage");
+        return;
+    }
+
     /* Setup MQTT communication. */
-    mqtt_client.setServer(mqtt_server, mqtt_port);
+    mqtt_client.setServer(mqtt_server, MQTT_PORT);
     mqtt_client.setCallback(mqtt_callback);
 
     /* Receive local addresses which will be attached to the published MQTT messages and for registration. */
-    local_ip = WiFi.localIP(); // TODO: WiFi should not appear here
+    local_ip = wifi_get_local_ip();
     local_ip.toString().toCharArray(local_ip_char, 16);
 
-    local_id = "esp32-intercom-" + String(WiFi.macAddress()); // Attach MAC address for unique identification when connecting to the MQTT server.
+    local_id = wifi_get_device_id();
 }
 
 bool mqtt_connect()
@@ -78,7 +69,7 @@ bool mqtt_connect()
     if (mqtt_client.connect(local_id.c_str(), MQTT_USER, MQTT_PASSWORD))
     {
         APP_LOGI("MQTT connected");
-        mqtt_client.subscribe(subscribe_topic); // TODO: Check error codes
+        mqtt_client.subscribe(MQTT_SUBSCRIBE); // TODO: Check error codes
         return true;
     }
     else
@@ -90,27 +81,27 @@ bool mqtt_connect()
 
 void mqtt_publish_calling()
 {
-    mqtt_client.publish(calling_topic, local_ip_char);
+    mqtt_client.publish(MQTT_TOPIC_CALLING, local_ip_char);
 }
 
 void mqtt_publish_reject()
 {
-    mqtt_client.publish(reject_topic, local_ip_char);
+    mqtt_client.publish(MQTT_TOPIC_REJECT, local_ip_char);
 }
 
 void mqtt_publish_accept()
 {
-    mqtt_client.publish(accept_topic, local_ip_char);
+    mqtt_client.publish(MQTT_TOPIC_ACCEPT, local_ip_char);
 }
 
 void mqtt_publish_request_sender_role()
 {
-    mqtt_client.publish(voice_activity_start_topic, local_ip_char);
+    mqtt_client.publish(MQTT_TOPIC_VOICE_START, local_ip_char);
 }
 
 void mqtt_publish_release_sender_role()
 {
-    mqtt_client.publish(voice_activity_stop_topic, local_ip_char);
+    mqtt_client.publish(MQTT_TOPIC_VOICE_STOP, local_ip_char);
 }
 
 void mqtt_dispatch()
@@ -150,7 +141,7 @@ static void mqtt_callback(char *topic, byte *message, unsigned int length)
     IPAddress parsed_ip;
 
     /* Timeout by broker. */
-    if (strcmp(topic, timeout_topic) == 0)
+    if (strcmp(topic, MQTT_BROKER_TIMEOUT) == 0)
     {
         event.sig = SERVER_TIMEOUT;
         event.from_local = false;
@@ -161,10 +152,10 @@ static void mqtt_callback(char *topic, byte *message, unsigned int length)
     }
 
     /* Role assignment by broker (non-FSM messages). */
-    if (strncmp(topic, broker_role_sender_prefix, strlen(broker_role_sender_prefix)) == 0 &&
-        topic[strlen(broker_role_sender_prefix)] == '/')
+    if (strncmp(topic, MQTT_BROKER_ROLE_SENDER, strlen(MQTT_BROKER_ROLE_SENDER)) == 0 &&
+        topic[strlen(MQTT_BROKER_ROLE_SENDER)] == '/')
     {
-        const char *ip_part = topic + strlen(broker_role_sender_prefix) + 1;
+        const char *ip_part = topic + strlen(MQTT_BROKER_ROLE_SENDER) + 1;
         if (strcmp(ip_part, local_ip_char) == 0)
         {
             call_session_set_role_sender();
@@ -172,10 +163,10 @@ static void mqtt_callback(char *topic, byte *message, unsigned int length)
         return;
     }
 
-    if (strncmp(topic, broker_role_receiver_prefix, strlen(broker_role_receiver_prefix)) == 0 &&
-        topic[strlen(broker_role_receiver_prefix)] == '/')
+    if (strncmp(topic, MQTT_BROKER_ROLE_RECEIVER, strlen(MQTT_BROKER_ROLE_RECEIVER)) == 0 &&
+        topic[strlen(MQTT_BROKER_ROLE_RECEIVER)] == '/')
     {
-        const char *ip_part = topic + strlen(broker_role_receiver_prefix) + 1;
+        const char *ip_part = topic + strlen(MQTT_BROKER_ROLE_RECEIVER) + 1;
         if (strcmp(ip_part, local_ip_char) == 0)
         {
             call_session_set_role_receiver();
@@ -188,24 +179,24 @@ static void mqtt_callback(char *topic, byte *message, unsigned int length)
     fsm_signal_t matched_signal;
 
     /* Peer requesting a call. */
-    if (strncmp(topic, broker_calling_prefix, strlen(broker_calling_prefix)) == 0 &&
-        topic[strlen(broker_calling_prefix)] == '/')
+    if (strncmp(topic, MQTT_BROKER_CALLING, strlen(MQTT_BROKER_CALLING)) == 0 &&
+        topic[strlen(MQTT_BROKER_CALLING)] == '/')
     {
-        matched_prefix = broker_calling_prefix;
+        matched_prefix = MQTT_BROKER_CALLING;
         matched_signal = PEER_REQUEST_SIG;
     }
     /* Peer accepting. */
-    else if (strncmp(topic, broker_accept_prefix, strlen(broker_accept_prefix)) == 0 &&
-             topic[strlen(broker_accept_prefix)] == '/')
+    else if (strncmp(topic, MQTT_BROKER_ACCEPT, strlen(MQTT_BROKER_ACCEPT)) == 0 &&
+             topic[strlen(MQTT_BROKER_ACCEPT)] == '/')
     {
-        matched_prefix = broker_accept_prefix;
+        matched_prefix = MQTT_BROKER_ACCEPT;
         matched_signal = PEER_ACCEPT_SIG;
     }
     /* Peer rejecting. */
-    else if (strncmp(topic, broker_reject_prefix, strlen(broker_reject_prefix)) == 0 &&
-             topic[strlen(broker_reject_prefix)] == '/')
+    else if (strncmp(topic, MQTT_BROKER_REJECT, strlen(MQTT_BROKER_REJECT)) == 0 &&
+             topic[strlen(MQTT_BROKER_REJECT)] == '/')
     {
-        matched_prefix = broker_reject_prefix;
+        matched_prefix = MQTT_BROKER_REJECT;
         matched_signal = PEER_REJECT_SIG;
     }
     else
