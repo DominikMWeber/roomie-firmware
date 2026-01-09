@@ -8,21 +8,19 @@
 #include "logging/app_log.h"
 // Application includes
 #include "mqtt_topics.h"
-#include "call_session/call_session.h" // For setting the role (sender / receiver) of the device
-#include "fsm/fsm.h"                   // For dispatching events received via MQTT to the FSM
+#include "call_session/call_session.h" // TODO: use callbacks instead -> dependency inversion
+#include "fsm/fsm.h"                   // TODO: use callbacks instead -> dependency inversion
 #include "credentials.h"
 #include "credential_storage/credential_storage.h"
 #include "wifi_manager/wifi_manager.h"
 
 /* ###### Private defines ###### */
 
-// TODO: ++ Refactor MQTT messages to topic + payload -> IP address should be payload, not included in topic!!!
-
 /* ###### Private functions ###### */
 static void mqtt_callback(char *topic, byte *message, unsigned int length);
 
 /* ###### Private variables ###### */
-static WiFiClient wifi_client;
+static WiFiClient wifi_client; // Put this ti wifi manager
 static PubSubClient mqtt_client(wifi_client);
 
 static volatile bool mqtt_event_pending = false;

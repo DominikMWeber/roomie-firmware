@@ -8,10 +8,9 @@
 
 #ifndef MQTT_TOPICS_H
 #define MQTT_TOPICS_H
-// TODO: ++ Refactor MQTT messages to topic + payload -> IP address should be payload, not included in topic!!!
 
 /* ###### MQTT Broker Configuration ###### */
-#define MQTT_PORT 1883
+#define MQTT_PORT 1883 // TODO: move to captive portal (prompt user)
 #define MQTT_TOPIC_CALLING "intercom/dev/calling"
 #define MQTT_TOPIC_ACCEPT "intercom/dev/accept"
 #define MQTT_TOPIC_REJECT "intercom/dev/reject"
