@@ -12,7 +12,7 @@ import base64
 def embed_html():
     """Read portal.html and embed as C string constant"""
     html_file = "data/portal.html"
-    output_file = "lib/captive_portal/portal_html.h"
+    output_file = "src/captive_portal/portal_html.h"
 
     if not os.path.exists(html_file):
         print(f"Warning: {html_file} not found, skipping HTML embedding")

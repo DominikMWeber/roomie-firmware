@@ -6,8 +6,7 @@
  * COPYRIGHT NOTICE: (c) 2025 Dominik Weber. All rights reserved.
  */
 #include "captive_portal.h"
-#include "portal_html.h"
-#include "../credential_storage/credential_storage.h"
+
 #include <Arduino.h>
 #include <WiFi.h>
 #include <esp_http_server.h>
@@ -15,6 +14,9 @@
 #include <lwip/sockets.h>
 #include <nvs.h>
 #include <cstring>
+// Application includes
+#include "portal_html.h"
+#include "credential_storage/credential_storage.h"
 
 /* ###### Private defines ###### */
 #define AP_SSID_PREFIX "roomie.setup."

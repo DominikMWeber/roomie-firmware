@@ -14,10 +14,9 @@
 // Logging includes
 #define APP_LOG_TAG "app.conn.manager"
 #include "logging/app_log.h"
-// Library includes
-#include "../lib/credential_storage/credential_storage.h"
-#include "../lib/captive_portal/captive_portal.h"
 // Application includes
+#include "credential_storage/credential_storage.h"
+#include "captive_portal/captive_portal.h"
 #include "call_session/call_session.h"
 #include "wifi_manager/wifi_manager.h"
 #include "mqtt/mqtt.h"

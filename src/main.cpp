@@ -12,7 +12,7 @@
 #include "conn_manager/conn_manager.h"
 #include "call_session/call_session.h"
 #include "user_input/user_input.h"
-#include "credential_storage.h"
+#include "credential_storage/credential_storage.h"
 
 // TODO: ++ Check if nested includes are neccessary, check for best practice
 // TODO: ++ Check driver lib modules for interoperability, refactor them if neccessary
