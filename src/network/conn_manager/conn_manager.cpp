@@ -11,15 +11,14 @@
 #include <Arduino.h>
 #include <WiFi.h>
 #include <stdbool.h>
-// Logging includes
+
 #define APP_LOG_TAG "app.conn.manager"
 #include "logging/app_log.h"
-// Application includes
-#include "credential_storage/credential_storage.h"
-#include "captive_portal/captive_portal.h"
-#include "call_session/call_session.h"
-#include "wifi_manager/wifi_manager.h"
-#include "mqtt/mqtt.h"
+#include "app/call_session/call_session.h" // TODO: dependency is wrong here!
+#include "network/captive_portal/captive_portal.h"
+#include "network/wifi_manager/wifi_manager.h"
+#include "network/mqtt/mqtt.h"
+#include "platform/credential_storage/credential_storage.h"
 
 /* ###### Private defines ###### */
 

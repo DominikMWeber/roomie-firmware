@@ -1,18 +1,17 @@
-//
-#define APP_LOG_TAG "app.main"
-#include "logging/app_log.h"
-//
 #include <Arduino.h>
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
+
+#define APP_LOG_TAG "app.main"
+#include "logging/app_log.h"
 #include "logging/app_base_log.h"
-#include "fsm/fsm.h"
-#include "fsm/fsm_actions.h"
-#include "mqtt/mqtt.h"
-#include "conn_manager/conn_manager.h"
-#include "call_session/call_session.h"
-#include "user_input/user_input.h"
-#include "credential_storage/credential_storage.h"
+#include "app/fsm/fsm.h"
+#include "app/fsm/fsm_actions.h"
+#include "app/call_session/call_session.h"
+#include "network/mqtt/mqtt.h"
+#include "network/conn_manager/conn_manager.h"
+#include "platform/user_input/user_input.h"
+#include "platform/credential_storage/credential_storage.h"
 
 // TODO: ++ Check if nested includes are neccessary, check for best practice
 // TODO: ++ Check driver lib modules for interoperability, refactor them if neccessary

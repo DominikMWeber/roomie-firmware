@@ -14,15 +14,15 @@
 #include "logging/app_base_log.h"
 // Library includes
 #include "peripheral_config.h"
-#include "rgb_led_drv.h"
-#include "sd_drv.h"
+#include "rgb_led_drv/rgb_led_drv.h"
+#include "sd_drv/sd_drv.h"
 #include "emb_dsp/vox.h"
 // Application includes
 #include "call_session_led_control.h"
-#include "audio_io/audio_io.h"
-#include "audio_playback/audio_playback.h"
-#include "audio_stream/audio_stream.h"
-#include "conn_manager/conn_manager.h"
+#include "network/audio_stream/audio_stream.h"
+#include "network/conn_manager/conn_manager.h"
+#include "platform/audio_io/audio_io.h"
+#include "platform/audio_playback/audio_playback.h"
 
 /* ###### Private defines ###### */
 #define AUDIO_BUFFER_SAMPLE_LEN AUDIO_IO_FRAME_SAMPLES

@@ -7,15 +7,13 @@
  */
 #include "audio_playback.h"
 #include <string.h>
-// Logging includes
+
 #define APP_LOG_TAG "audio.playback"
 #include "logging/app_log.h"
 #include "logging/app_base_log.h"
-// Library includes
-#include "sd_drv.h"
-// Application includes
+#include "platform/audio_io/audio_io.h"
 #include "peripheral_config.h"
-#include "audio_io/audio_io.h"
+#include "sd_drv/sd_drv.h"
 
 static sd_drv_t sd_card;           // SD card mount (shared)
 static FILE *file_incoming = NULL; // File handler for incoming call audio

@@ -12,7 +12,7 @@
 #ifndef __USER_INPUT_H__
 #define __USER_INPUT_H__
 
-#include "btn_drv.h"
+#include "btn_drv/btn_drv.h"
 
 #ifdef __cplusplus
 extern "C"

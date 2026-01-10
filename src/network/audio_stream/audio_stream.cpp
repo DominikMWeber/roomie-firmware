@@ -12,7 +12,7 @@
 #define APP_LOG_TAG "audio.stream"
 #include "logging/app_log.h"
 // Application includes
-#include "audio_io/audio_io.h"
+#include "platform/audio_io/audio_io.h"
 
 static WiFiUDP udp;
 static const int UDP_PORT = 4210;

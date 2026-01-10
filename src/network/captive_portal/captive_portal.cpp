@@ -14,9 +14,9 @@
 #include <lwip/sockets.h>
 #include <nvs.h>
 #include <cstring>
-// Application includes
+
 #include "portal_html.h"
-#include "credential_storage/credential_storage.h"
+#include "platform/credential_storage/credential_storage.h"
 
 /* ###### Private defines ###### */
 #define AP_SSID_PREFIX "roomie.setup."

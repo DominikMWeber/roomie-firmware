@@ -3,16 +3,15 @@
 #include <Arduino.h>
 #include <PubSubClient.h>
 #include <stdbool.h>
-// Logging includes
+
 #define APP_LOG_TAG "app.mqtt"
 #include "logging/app_log.h"
-// Application includes
-#include "mqtt_topics.h"
-#include "call_session/call_session.h" // TODO: use callbacks instead -> dependency inversion
-#include "fsm/fsm.h"                   // TODO: use callbacks instead -> dependency inversion
 #include "credentials.h"
-#include "credential_storage/credential_storage.h"
-#include "wifi_manager/wifi_manager.h"
+#include "mqtt_topics.h"
+#include "app/call_session/call_session.h" // TODO: use callbacks instead -> dependency inversion
+#include "app/fsm/fsm.h"                   // TODO: use callbacks instead -> dependency inversion
+#include "network/wifi_manager/wifi_manager.h"
+#include "platform/credential_storage/credential_storage.h"
 
 /* ###### Private defines ###### */
 
@@ -20,14 +19,14 @@
 static void mqtt_callback(char *topic, byte *message, unsigned int length);
 
 /* ###### Private variables ###### */
-static WiFiClient wifi_client; // Put this ti wifi manager
+static WiFiClient wifi_client; // TODO: Put this to wifi manager
 static PubSubClient mqtt_client(wifi_client);
 
 static volatile bool mqtt_event_pending = false;
 static fsm_event_t mqtt_pending_event;
 
-static IPAddress local_ip;  // This intercom device.
-static IPAddress remote_ip; // Remote intercom device.
+static IPAddress local_ip;
+static IPAddress remote_ip;
 static char local_ip_char[16];
 
 static String local_id; // Unique identifier string of this device using MAC address.

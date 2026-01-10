@@ -5,11 +5,11 @@
 #include "logging/app_log.h"
 //
 #include "fsm.h"
-#include "mqtt/mqtt.h"
-#include "user_input/user_input.h"
-#include "call_session/call_session.h"
-#include "call_session/call_session_led_control.h"
-#include "conn_manager/conn_manager.h"
+#include "app/call_session/call_session.h"
+#include "app/call_session/call_session_led_control.h"
+#include "network/mqtt/mqtt.h"
+#include "network/conn_manager/conn_manager.h"
+#include "platform/user_input/user_input.h"
 
 /* ###### Private defines ###### */
 

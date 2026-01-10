@@ -7,11 +7,10 @@
  */
 #include "user_input.h"
 #include <Arduino.h>
-// Logging includes
+
 #define APP_LOG_TAG "app.user.input"
 #include "logging/app_log.h"
 #include "logging/app_base_log.h"
-// Application includes
 #include "peripheral_config.h"
 
 /* ###### Private defines ###### */
