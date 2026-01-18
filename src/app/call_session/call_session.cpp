@@ -78,7 +78,7 @@ void call_session_init_hardware()
         .release_threshold = 0.010f,
         .attack_time_ms = 5.0f,
         .release_time_ms = 50.0f,
-        .sample_rate = AUDIO_IO_SAMPLE_RATE_HZ};
+        .sample_rate = AUDIO_IO_SYSTEM_SAMPLE_RATE_HZ};
 
     if (vox_open(&vox_instance, &vox_config) != VOX_OK)
     {

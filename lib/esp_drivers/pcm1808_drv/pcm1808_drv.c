@@ -12,6 +12,17 @@
 #define PCM1808_DRV_DMA_BUF_LEN 256    // DMA buffer size in samples
 #define PCM1808_DRV_SAMPLE_LEN_256 256 // Application read size in samples
 
+/*
+ * Quick timing-preserving downsample:
+ * PCM1808 is typically configured for 48 kHz. The rest of the firmware expects
+ * 256 samples per call at ~8 kHz (same timing as the former INMP441 setup).
+ *
+ * So we read 6x samples at 48 kHz (1536) and decimate by 6 to return 256
+ * samples at an effective 8 kHz.
+ */
+#define PCM1808_DRV_DECIM_FACTOR_48K_TO_8K 6
+#define PCM1808_DRV_RAW_SAMPLE_LEN_256 (PCM1808_DRV_SAMPLE_LEN_256 * PCM1808_DRV_DECIM_FACTOR_48K_TO_8K)
+
 /* ###### Private variables ###### */
 static const int PCM1808_DRV_NOISE_THRESHOLD = 0; // According to a signed 16 bit value.
 
@@ -43,6 +54,13 @@ int pcm1808_drv_open(pcm1808_drv_t *dev, const pcm1808_drv_config_t *cfg)
     {
         BASE_LOG(cfg->log, BASE_LOG_ERROR, "invalid sample rate");
         return PCM1808_DRV_ERROR;
+    }
+
+    if (cfg->sample_rate != 48000)
+    {
+        BASE_LOG(cfg->log, BASE_LOG_WARN,
+                 "pcm1808_drv_read_256 assumes 48kHz input for 8kHz decimation (got %d)",
+                 cfg->sample_rate);
     }
 
     /* Optional: configure FMT/MD0/MD1 via GPIO (skip when hardwired) */
@@ -87,60 +105,119 @@ int pcm1808_drv_read_256(const pcm1808_drv_t *dev, int16_t *adc_buffer)
         return PCM1808_DRV_ERROR; // Early return for invalid parameters, don't log to avoid spam.
     }
 
-    /* Read 24 bit sample via I2S and DMA. */
-    int32_t raw_buffer[PCM1808_DRV_SAMPLE_LEN_256];
-    size_t bytes_read;
+    /*
+     * Read 24-bit samples via I2S and DMA.
+     * To preserve legacy timing (~32ms per call), read 6x256 samples at 48kHz
+     * and decimate-by-6 while streaming (no large stack buffer).
+     */
+    int32_t raw_chunk[PCM1808_DRV_SAMPLE_LEN_256];
+    size_t bytes_read = 0;
 
-    esp_err_t result = i2s_read(dev->port, (void *)raw_buffer, sizeof(raw_buffer), &bytes_read, portMAX_DELAY);
+    int out_idx = 0;
+    int decim_phase = 0; // 0..5, take sample when phase==0
 
-    /* Validate I2S read operation */
-    if (result != ESP_OK || bytes_read != sizeof(raw_buffer))
+    for (int chunk = 0; chunk < PCM1808_DRV_DECIM_FACTOR_48K_TO_8K; chunk++)
     {
-        return PCM1808_DRV_ERROR; // Don't log to avoid spam.
+        /*
+         * i2s_read() may return fewer bytes than requested even without a timeout.
+         * To keep the higher layers stable, read until the chunk is completely filled.
+         */
+        size_t bytes_total = 0;
+        while (bytes_total < sizeof(raw_chunk))
+        {
+            size_t bytes_now = 0;
+            esp_err_t result = i2s_read(dev->port,
+                                        (void *)((uint8_t *)raw_chunk + bytes_total),
+                                        sizeof(raw_chunk) - bytes_total,
+                                        &bytes_now,
+                                        portMAX_DELAY);
+
+            if (result != ESP_OK)
+            {
+                return PCM1808_DRV_ERROR; // Don't log to avoid spam.
+            }
+
+            /* Defensive: avoid infinite loop if driver ever returns 0 bytes. */
+            if (bytes_now == 0)
+            {
+                return PCM1808_DRV_ERROR;
+            }
+
+            bytes_total += bytes_now;
+        }
+
+        /*
+            Downscale 24 bit sample to 16 bit sample, this is decent enough audio quality.
+            NOTE: The I2S communication needs a 32 bit buffer, even though only 24 bits of it are used.
+        */
+        for (int i = 0; i < PCM1808_DRV_SAMPLE_LEN_256; i++)
+        {
+            if (decim_phase != 0)
+            {
+                decim_phase++;
+                if (decim_phase >= PCM1808_DRV_DECIM_FACTOR_48K_TO_8K)
+                {
+                    decim_phase = 0;
+                }
+                continue;
+            }
+
+            /* Advance phase for next input sample */
+            decim_phase = 1;
+            if (decim_phase >= PCM1808_DRV_DECIM_FACTOR_48K_TO_8K)
+            {
+                decim_phase = 0;
+            }
+
+            if (out_idx >= PCM1808_DRV_SAMPLE_LEN_256)
+            {
+                return PCM1808_DRV_ERROR;
+            }
+
+            /* 32 bit > 24 bit. */
+            int32_t sample = raw_chunk[i] >> 8;
+
+            if (sample & 0x00800000) // two-complements sign extention
+            {
+                sample |= 0xFF000000;
+            }
+            else
+            {
+                sample &= 0x00FFFFFF;
+            }
+
+            /* 24 bit > 16bit with software gain and saturation protection. */
+            int32_t amplified_sample = sample >> dev->gain_shift; // Configurable gain boost
+
+            /* Apply saturation to prevent overflow/underflow for signed 16-bit */
+            if (amplified_sample > 32767)
+            {
+                amplified_sample = 32767;
+            }
+            else if (amplified_sample < -32768)
+            {
+                amplified_sample = -32768;
+            }
+
+            int16_t final_sample = (int16_t)amplified_sample;
+
+            /* Apply noise threshold to avoid echoes. */
+            if (abs(final_sample) > PCM1808_DRV_NOISE_THRESHOLD)
+            {
+                adc_buffer[out_idx] = final_sample;
+            }
+            else
+            {
+                adc_buffer[out_idx] = 0;
+            }
+
+            out_idx++;
+        }
     }
 
-    /*
-        Downscale 24 bit sample to 16 bit sample, this is decent enough audio quality.
-        NOTE: The I2S communication needs a 32 bit buffer, even though only 24 bits of it are used.
-    */
-    for (int i = 0; i < PCM1808_DRV_SAMPLE_LEN_256; i++)
+    if (out_idx != PCM1808_DRV_SAMPLE_LEN_256)
     {
-        /* 32 bit > 24 bit. */
-        int32_t sample = raw_buffer[i] >> 8;
-
-        if (sample & 0x00800000) // two-complements sign extention
-        {
-            sample |= 0xFF000000;
-        }
-        else
-        {
-            sample &= 0x00FFFFFF;
-        }
-
-        /* 24 bit > 16bit with software gain and saturation protection. */
-        int32_t amplified_sample = sample >> dev->gain_shift; // Configurable gain boost
-
-        /* Apply saturation to prevent overflow/underflow for signed 16-bit */
-        if (amplified_sample > 32767)
-        {
-            amplified_sample = 32767;
-        }
-        else if (amplified_sample < -32768)
-        {
-            amplified_sample = -32768;
-        }
-
-        int16_t final_sample = (int16_t)amplified_sample;
-
-        /* Apply noise threshold to avoid echoes. */
-        if (abs(final_sample) > PCM1808_DRV_NOISE_THRESHOLD)
-        {
-            adc_buffer[i] = final_sample;
-        }
-        else
-        {
-            adc_buffer[i] = 0;
-        }
+        return PCM1808_DRV_ERROR;
     }
 
     return PCM1808_DRV_OK;

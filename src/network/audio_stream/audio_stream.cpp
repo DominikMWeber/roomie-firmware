@@ -29,7 +29,8 @@ void audio_stream_set_remote_ip(IPAddress ip)
 {
     remote_ip = ip;
 
-    APP_LOGI("Remote IP Address set to: %s", remote_ip.toString());
+    const String remote_ip_str = remote_ip.toString();
+    APP_LOGI("Remote IP Address set to: %s", remote_ip_str.c_str());
 }
 
 void audio_stream_flush_rx()

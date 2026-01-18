@@ -6,6 +6,8 @@
  * COPYRIGHT NOTICE: (c) 2025 Dominik Weber. All rights reserved.
  */
 
+// TODO: System timing should be defined by the logical audio rate (8 kHz / 16 kHz), not by the ADC hardware rate (right?)
+
 /* ###### Includes ###### */
 #include "audio_io.h"
 
@@ -13,33 +15,37 @@
 #include "logging/app_log.h"
 #include "logging/app_base_log.h"
 #include "peripheral_config.h"
-#include "inmp441_drv/inmp441_drv.h"
+// #include "inmp441_drv/inmp441_drv.h"
+#include "pcm1808_drv/pcm1808_drv.h"
 #include "max98357a_drv/max98357a_drv.h"
 
 /* ###### Private variables ###### */
-static inmp441_drv_t mic_drv_dev;   // Microphone driver instance (INMP MEMS I2S)
+// static inmp441_drv_t mic_drv_dev;   // Microphone driver instance (INMP MEMS I2S)
+static pcm1808_drv_t mic_drv_dev;   // Microphone driver instance (PCM1808)
 static max98357a_drv_t spk_drv_dev; // Speaker driver instance
 
 /* ###### Public function implementation ###### */
 int audio_io_init()
 {
     /* Microphone Setup */
-    const inmp441_drv_config_t mic_drv_config = {
-        .port = I2S_MIC_PORT,
-        .bck_pin = MIC_SCK_PIN,
-        .ws_pin = MIC_WS_PIN,
-        .data_in_pin = MIC_SD_PIN,
-        .sample_rate = AUDIO_IO_SAMPLE_RATE_HZ,
-        .gain_shift = INMP441_DRV_GAIN_16X,
-        .log =
-            {
-                .fn = app_base_log,
-                .tag = "drv.mic",
-                .level = BASE_LOG_INFO,
-            },
-    };
+    static const pcm1808_drv_config_t mic_drv_config =
+        {
+            .port = I2S_MIC_PORT,
+            .bck_pin = MIC_SCK_PIN,
+            .ws_pin = MIC_WS_PIN,
+            .data_in_pin = MIC_SD_PIN,
+            .configure_ctrl_pins = false,               // Pins are hardwired
+            .sample_rate = AUDIO_IO_PCM_SAMPLE_RATE_HZ, // 48kHz, derived from 12.288 MHz / 256
+            .gain_shift = PCM1808_DRV_GAIN_1X,          // Unity gain
+            .log =
+                {
+                    .fn = app_base_log,
+                    .tag = "drv.mic",
+                    .level = BASE_LOG_INFO,
+                },
+        };
 
-    if (inmp441_drv_open(&mic_drv_dev, &mic_drv_config) != INMP441_DRV_OK)
+    if (pcm1808_drv_open(&mic_drv_dev, &mic_drv_config) != PCM1808_DRV_OK)
     {
         return AUDIO_IO_ERROR;
     }
@@ -52,7 +58,7 @@ int audio_io_init()
         .data_out_pin = SPK_SD_PIN,
         .gain_pin = SPK_GAIN_PIN,
         .high_gain = false, // Start with LOW gain to reduce noise
-        .sample_rate = AUDIO_IO_SAMPLE_RATE_HZ,
+        .sample_rate = AUDIO_IO_SYSTEM_SAMPLE_RATE_HZ,
         .log =
             {
                 .fn = app_base_log,
@@ -76,7 +82,8 @@ int audio_io_read_frame(int16_t *buffer)
         return AUDIO_IO_ERROR;
     }
 
-    if (inmp441_drv_read_256(&mic_drv_dev, buffer) != INMP441_DRV_OK)
+    /* pcm1808_drv_read_256 performs quick 48kHz->8kHz decimation internally. */
+    if (pcm1808_drv_read_256(&mic_drv_dev, buffer) != PCM1808_DRV_OK)
     {
         return AUDIO_IO_ERROR;
     }
@@ -98,6 +105,6 @@ int audio_io_write_frame(const int16_t *buffer)
 
 void audio_io_clear_buffers()
 {
-    inmp441_drv_clear_dma_buffer(&mic_drv_dev);
+    pcm1808_drv_clear_dma_buffer(&mic_drv_dev);
     max98357a_drv_clear_dma_buffer(&spk_drv_dev);
 }

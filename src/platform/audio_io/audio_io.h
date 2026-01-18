@@ -20,7 +20,8 @@ extern "C"
 #define AUDIO_IO_OK 0
 #define AUDIO_IO_ERROR -1
 
-#define AUDIO_IO_SAMPLE_RATE_HZ 8000
+#define AUDIO_IO_SYSTEM_SAMPLE_RATE_HZ 8000
+#define AUDIO_IO_PCM_SAMPLE_RATE_HZ 48000
 #define AUDIO_IO_FRAME_SAMPLES 256
 
     /* ###### Global variables and structs ###### */
