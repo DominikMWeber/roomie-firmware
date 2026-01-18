@@ -56,14 +56,14 @@ int pcm1808_drv_open(pcm1808_drv_t *dev, const pcm1808_drv_config_t *cfg)
         return PCM1808_DRV_ERROR;
     }
 
-    if (cfg->sample_rate != 48000)
+    if (48000 != cfg->sample_rate)
     {
         BASE_LOG(cfg->log, BASE_LOG_WARN,
                  "pcm1808_drv_read_256 assumes 48kHz input for 8kHz decimation (got %d)",
                  cfg->sample_rate);
     }
 
-    /* Optional: configure FMT/MD0/MD1 via GPIO (skip when hardwired) */
+    /* Optional: configure FMT/MD0/MD1 via GPIO (skipped when hardwired) */
     if (true == cfg->configure_ctrl_pins)
     {
         if (pcm1808_drv_configure_ctrl_pins_(cfg) != PCM1808_DRV_OK)
@@ -132,13 +132,13 @@ int pcm1808_drv_read_256(const pcm1808_drv_t *dev, int16_t *adc_buffer)
                                         &bytes_now,
                                         portMAX_DELAY);
 
-            if (result != ESP_OK)
+            if (ESP_OK != result)
             {
                 return PCM1808_DRV_ERROR; // Don't log to avoid spam.
             }
 
             /* Defensive: avoid infinite loop if driver ever returns 0 bytes. */
-            if (bytes_now == 0)
+            if (0 == bytes_now)
             {
                 return PCM1808_DRV_ERROR;
             }
@@ -169,7 +169,7 @@ int pcm1808_drv_read_256(const pcm1808_drv_t *dev, int16_t *adc_buffer)
                 decim_phase = 0;
             }
 
-            if (out_idx >= PCM1808_DRV_SAMPLE_LEN_256)
+            if (PCM1808_DRV_SAMPLE_LEN_256 <= out_idx)
             {
                 return PCM1808_DRV_ERROR;
             }
@@ -177,7 +177,7 @@ int pcm1808_drv_read_256(const pcm1808_drv_t *dev, int16_t *adc_buffer)
             /* 32 bit > 24 bit. */
             int32_t sample = raw_chunk[i] >> 8;
 
-            if (sample & 0x00800000) // two-complements sign extention
+            if (0 != (sample & 0x00800000)) // two-complements sign extention
             {
                 sample |= 0xFF000000;
             }
@@ -190,11 +190,11 @@ int pcm1808_drv_read_256(const pcm1808_drv_t *dev, int16_t *adc_buffer)
             int32_t amplified_sample = sample >> dev->gain_shift; // Configurable gain boost
 
             /* Apply saturation to prevent overflow/underflow for signed 16-bit */
-            if (amplified_sample > 32767)
+            if (32767 < amplified_sample)
             {
                 amplified_sample = 32767;
             }
-            else if (amplified_sample < -32768)
+            else if (-32768 > amplified_sample)
             {
                 amplified_sample = -32768;
             }
@@ -202,7 +202,7 @@ int pcm1808_drv_read_256(const pcm1808_drv_t *dev, int16_t *adc_buffer)
             int16_t final_sample = (int16_t)amplified_sample;
 
             /* Apply noise threshold to avoid echoes. */
-            if (abs(final_sample) > PCM1808_DRV_NOISE_THRESHOLD)
+            if (PCM1808_DRV_NOISE_THRESHOLD < abs(final_sample))
             {
                 adc_buffer[out_idx] = final_sample;
             }
@@ -320,19 +320,25 @@ static int pcm1808_drv_configure_ctrl_pins_(const pcm1808_drv_config_t *cfg)
     switch (cfg->md_ratio)
     {
     case PCM1808_DRV_MSTR_512FS:
+    {
         md1 = 0;
         md0 = 1;
         break;
+    }
 
     case PCM1808_DRV_MSTR_384FS:
+    {
         md1 = 1;
         md0 = 0;
         break;
+    }
 
     case PCM1808_DRV_MSTR_256FS:
+    {
         md1 = 1;
         md0 = 1;
         break;
+    }
 
     default:
         return PCM1808_DRV_ERROR;
