@@ -11,6 +11,7 @@
 #define APP_LOG_TAG "audio.playback"
 #include "logging/app_log.h"
 #include "logging/app_base_log.h"
+#include "platform/audio_pipeline/audio_frame.h"
 #include "platform/audio_io/audio_io.h"
 #include "peripheral_config.h"
 #include "sd_drv/sd_drv.h"
@@ -62,8 +63,8 @@ void audio_playback_reset_files()
 
 int audio_playback_play(audio_playback_tone_t tone)
 {
-    uint8_t read_sd_buffer[2 * AUDIO_IO_FRAME_SAMPLES];
-    int16_t pcm_buffer[AUDIO_IO_FRAME_SAMPLES];
+    uint8_t read_sd_buffer[2 * AUDIO_FRAME_SAMPLES];
+    int16_t pcm_buffer[AUDIO_FRAME_SAMPLES];
     int bytes_read = 0;
 
     if (AUDIO_PLAYBACK_INCOMING == tone)
@@ -87,7 +88,7 @@ int audio_playback_play(audio_playback_tone_t tone)
         }
     }
 
-    static int16_t last_valid_buffer[AUDIO_IO_FRAME_SAMPLES] = {0};
+    static int16_t last_valid_buffer[AUDIO_FRAME_SAMPLES] = {0};
 
     if (0 < bytes_read)
     {

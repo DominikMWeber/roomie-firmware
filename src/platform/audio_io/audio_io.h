@@ -11,6 +11,8 @@
 
 #include <stdint.h>
 
+#include "platform/audio_pipeline/audio_frame.h"
+
 #ifdef __cplusplus
 extern "C"
 {
@@ -20,9 +22,9 @@ extern "C"
 #define AUDIO_IO_OK 0
 #define AUDIO_IO_ERROR -1
 
-#define AUDIO_IO_SYSTEM_SAMPLE_RATE_HZ 8000
-#define AUDIO_IO_PCM_SAMPLE_RATE_HZ 48000
-#define AUDIO_IO_FRAME_SAMPLES 256
+/* Backwards-compatible aliases (prefer AUDIO_FRAME_* in new code). */
+#define AUDIO_IO_SYSTEM_SAMPLE_RATE_HZ AUDIO_FRAME_SAMPLE_RATE_HZ
+#define AUDIO_IO_FRAME_SAMPLES AUDIO_FRAME_SAMPLES
 
     /* ###### Global variables and structs ###### */
 

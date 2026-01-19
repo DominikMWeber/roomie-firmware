@@ -36,11 +36,9 @@ void system_init()
   Serial.begin(115200);
   delay(100);
 
-  /* Initialize application and base (libs/driver) logging modules.
-     NOTE: I use two separate implementations because the base modules use a callback structure for logging,
-     while the app modules include the log modules directly. */
-  app_log_init();
-  app_base_log_init();
+  /* Initialize application and base (libs/driver) logging modules. */
+  app_log_init();      // Application logging
+  app_base_log_init(); // Driver / Library logging
 
   /* Initialize NV Flash memory storage for user credentials. */
   credential_storage_init();

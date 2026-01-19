@@ -19,6 +19,9 @@
 #include "pcm1808_drv/pcm1808_drv.h"
 #include "max98357a_drv/max98357a_drv.h"
 
+/* ###### Private defines ###### */
+static const int AUDIO_IO_PCM_SAMPLE_RATE_HZ = 48000;
+
 /* ###### Private variables ###### */
 // static inmp441_drv_t mic_drv_dev;   // Microphone driver instance (INMP MEMS I2S)
 static pcm1808_drv_t mic_drv_dev;   // Microphone driver instance (PCM1808)
@@ -58,7 +61,7 @@ int audio_io_init()
         .data_out_pin = SPK_SD_PIN,
         .gain_pin = SPK_GAIN_PIN,
         .high_gain = false, // Start with LOW gain to reduce noise
-        .sample_rate = AUDIO_IO_SYSTEM_SAMPLE_RATE_HZ,
+        .sample_rate = AUDIO_FRAME_SAMPLE_RATE_HZ,
         .log =
             {
                 .fn = app_base_log,

@@ -21,11 +21,11 @@
 #include "call_session_led_control.h"
 #include "network/audio_stream/audio_stream.h"
 #include "network/conn_manager/conn_manager.h"
+#include "platform/audio_pipeline/audio_frame.h"
 #include "platform/audio_io/audio_io.h"
 #include "platform/audio_playback/audio_playback.h"
 
 /* ###### Private defines ###### */
-#define AUDIO_BUFFER_SAMPLE_LEN AUDIO_IO_FRAME_SAMPLES
 
 /* ###### Private functions ###### */
 
@@ -78,7 +78,7 @@ void call_session_init_hardware()
         .release_threshold = 0.010f,
         .attack_time_ms = 5.0f,
         .release_time_ms = 50.0f,
-        .sample_rate = AUDIO_IO_SYSTEM_SAMPLE_RATE_HZ};
+        .sample_rate = AUDIO_FRAME_SAMPLE_RATE_HZ};
 
     if (vox_open(&vox_instance, &vox_config) != VOX_OK)
     {

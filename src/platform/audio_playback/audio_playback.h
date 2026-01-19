@@ -50,7 +50,7 @@ extern "C"
     /**
      * @brief Play one audio frame for the selected tone to the speaker.
      *
-     * Reads exactly `AUDIO_IO_FRAME_SAMPLES` samples from the selected SD file.
+     * Reads exactly `AUDIO_FRAME_SAMPLES` samples from the selected SD file.
      * On partial read or EOF, repeats the last valid frame to avoid artifacts.
      *
      * @param tone Selected tone source (incoming/outgoing).
