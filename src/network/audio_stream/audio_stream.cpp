@@ -19,7 +19,7 @@
 #include "platform/audio_io/audio_io.h"
 
 static WiFiUDP udp;
-static const int UDP_PORT = 4210;
+static const int UDP_PORT = 4210; // TODO: Put UDP port to config file.
 static IPAddress remote_ip;
 static volatile bool role_sender = false;
 

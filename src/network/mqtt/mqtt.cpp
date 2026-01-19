@@ -25,6 +25,17 @@ static PubSubClient mqtt_client(wifi_client);
 static volatile bool mqtt_event_pending = false;
 static fsm_event_t mqtt_pending_event;
 
+typedef enum
+{
+    MQTT_ROLE_ACTION_NONE = 0,
+    MQTT_ROLE_ACTION_SET_SENDER,
+    MQTT_ROLE_ACTION_SET_RECEIVER,
+
+} mqtt_role_action_t;
+
+static volatile bool mqtt_role_action_pending = false;
+static mqtt_role_action_t mqtt_pending_role_action = MQTT_ROLE_ACTION_NONE;
+
 static IPAddress local_ip;
 static IPAddress remote_ip;
 static char local_ip_char[16];
@@ -118,6 +129,30 @@ void mqtt_poll_fsm_events()
         mqtt_event_pending = false;
         fsm_dispatch(&mqtt_pending_event);
     }
+
+    /*
+     * Role assignment messages are received in the MQTT callback, but applying them
+     * may touch audio/I2S/UDP and should not happen inside the network callback.
+     */
+    if (true == mqtt_role_action_pending)
+    {
+        mqtt_role_action_pending = false;
+
+        if (MQTT_ROLE_ACTION_SET_SENDER == mqtt_pending_role_action)
+        {
+            mqtt_pending_role_action = MQTT_ROLE_ACTION_NONE;
+            call_session_set_role_sender();
+        }
+        else if (MQTT_ROLE_ACTION_SET_RECEIVER == mqtt_pending_role_action)
+        {
+            mqtt_pending_role_action = MQTT_ROLE_ACTION_NONE;
+            call_session_set_role_receiver();
+        }
+        else
+        {
+            mqtt_pending_role_action = MQTT_ROLE_ACTION_NONE;
+        }
+    }
 }
 
 IPAddress mqtt_get_last_remote_ip()
@@ -155,7 +190,11 @@ static void mqtt_callback(char *topic, byte *message, unsigned int length)
         const char *ip_part = topic + strlen(MQTT_BROKER_ROLE_SENDER) + 1;
         if (strcmp(ip_part, local_ip_char) == 0)
         {
-            call_session_set_role_sender();
+            if (false == mqtt_role_action_pending)
+            {
+                mqtt_pending_role_action = MQTT_ROLE_ACTION_SET_SENDER;
+                mqtt_role_action_pending = true;
+            }
         }
         return;
     }
@@ -166,7 +205,11 @@ static void mqtt_callback(char *topic, byte *message, unsigned int length)
         const char *ip_part = topic + strlen(MQTT_BROKER_ROLE_RECEIVER) + 1;
         if (strcmp(ip_part, local_ip_char) == 0)
         {
-            call_session_set_role_receiver();
+            if (false == mqtt_role_action_pending)
+            {
+                mqtt_pending_role_action = MQTT_ROLE_ACTION_SET_RECEIVER;
+                mqtt_role_action_pending = true;
+            }
         }
         return;
     }
