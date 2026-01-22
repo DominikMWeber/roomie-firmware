@@ -27,7 +27,7 @@ extern "C"
      *
      * @return  void
      */
-    void mqtt_init_network();
+    void mqtt_init();
 
     // TODO: Update docstring
     /**

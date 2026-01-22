@@ -24,7 +24,7 @@ extern "C"
      * @brief Initialize UDP socket for audio streaming.
      * @return AUDIO_STREAM_OK on success, AUDIO_STREAM_ERROR otherwise.
      */
-    int audio_stream_init_network();
+    int audio_stream_init();
 
     /**
      * @brief Set remote peer IP for outgoing UDP packets.

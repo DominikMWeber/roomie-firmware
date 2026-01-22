@@ -1,6 +1,6 @@
 /** @file audio_frame_fifo.h
  *
- * @brief Non-blocking FIFO for fixed-size audio frames (single-loop friendly).
+ * @brief Non-blocking FIFO for fixed-size audio frames.
  *
  * @par
  * COPYRIGHT NOTICE: (c) 2025 Dominik Weber. All rights reserved.

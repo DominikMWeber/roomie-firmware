@@ -69,7 +69,7 @@ static void audio_stream_rx_reset_()
     (void)audio_tick_reset(&rx_tick, get_audio_tick_now_us());
 }
 
-int audio_stream_init_network()
+int audio_stream_init()
 {
     udp.begin(UDP_PORT);
     audio_stream_rx_init_once_();

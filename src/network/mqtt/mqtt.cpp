@@ -45,7 +45,7 @@ static String local_id; // Unique identifier string of this device using MAC add
 static char mqtt_server[64]; // MQTT broker server address (loaded from Home Assistant IP)
 
 /* ###### Public function implementation ###### */
-void mqtt_init_network()
+void mqtt_init()
 {
     /* Load MQTT server IP from Home Assistant IP credential storage. */
     if (credential_storage_load_ha_ip(mqtt_server, sizeof(mqtt_server)) != CRED_STORAGE_OK)

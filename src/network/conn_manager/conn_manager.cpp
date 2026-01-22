@@ -188,8 +188,8 @@ static void conn_handle_wifi_step()
  */
 static void conn_handle_module_init_step()
 {
-    mqtt_init_network();
-    call_session_init_network();
+    mqtt_init();
+    call_session_init_nw();
     network_modules_initialized = true;
     conn_step = CONN_STEP_MQTT;
 }

@@ -47,7 +47,7 @@ void system_init()
   user_input_init();
 
   /* Initialize audio hardware drivers. */
-  call_session_init_hardware();
+  call_session_init_hw();
 
   /* Initialize connection manager, which will handle connects and reconnects. */
   conn_manager_init();

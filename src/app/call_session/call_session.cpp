@@ -38,7 +38,7 @@ static rgb_led_drv_t rgb_led_dev; // RGB LED for call status indication
 static vox_t vox_instance; // Voice activity detection instance
 
 /* ###### Public function implementation ###### */
-void call_session_init_hardware()
+void call_session_init_hw()
 {
     /* Audio Hardware Setup */
     if (audio_io_init() != AUDIO_IO_OK)
@@ -87,10 +87,9 @@ void call_session_init_hardware()
     }
 }
 
-void call_session_init_network()
+void call_session_init_nw()
 {
-    /* Network Setup delegated to audio_stream */
-    audio_stream_init_network();
+    audio_stream_init();
 }
 
 void call_session_loop()

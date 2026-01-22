@@ -27,14 +27,14 @@ extern "C"
      *
      * @return  void
      */
-    void call_session_init_hardware();
+    void call_session_init_hw();
 
     /**
      * @brief   Initializes the network functionality for establishing a call session.
      *
      * @return  void
      */
-    void call_session_init_network();
+    void call_session_init_nw();
 
     /**
      * @brief   Call this function periodically in the main loop to stream audio data over UDP.
