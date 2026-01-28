@@ -32,9 +32,9 @@ extern "C"
     void audio_stream_set_remote_ip(IPAddress ip);
 
     /**
-     * @brief Clear pending UDP packets in receive buffer.
+     * @brief Flush UDP buffer and flush RX and TF audio frame FIFOs.
      */
-    void audio_stream_flush_rx();
+    void audio_stream_flush_all();
 
     /**
      * @brief Set device role to sender (transmit mic audio).

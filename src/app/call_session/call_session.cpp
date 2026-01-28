@@ -41,7 +41,7 @@ static vox_t vox_instance; // Voice activity detection instance
 void call_session_init_hw()
 {
     /* Audio Hardware Setup */
-    if (audio_io_init() != AUDIO_IO_OK)
+    if (audio_io_init() != AUDIO_IO_OK) // TODO: Shouldnt this be done in audio_stream?
     {
         // TODO: + Implement proper error handling and recovery
         return;
@@ -67,20 +67,6 @@ void call_session_init_hw()
     };
 
     if (rgb_led_open(&rgb_led_dev, &rgb_led_config) != RGB_LED_DRV_OK)
-    {
-        // TODO: + Implement proper error handling and recovery
-        return;
-    }
-
-    /* Voice Activity (VOX) Algorithm Setup */
-    const vox_config_t vox_config = {
-        .attack_threshold = 0.015f,
-        .release_threshold = 0.010f,
-        .attack_time_ms = 5.0f,
-        .release_time_ms = 50.0f,
-        .sample_rate = AUDIO_FRAME_SAMPLE_RATE_HZ};
-
-    if (vox_open(&vox_instance, &vox_config) != VOX_OK)
     {
         // TODO: + Implement proper error handling and recovery
         return;
@@ -153,12 +139,7 @@ void call_session_led_set_off()
 void call_session_clear_audio_buffers()
 {
     audio_io_clear_buffers();
-    vox_reset(&vox_instance);
-}
-
-void call_session_flush_network_buffers()
-{
-    audio_stream_flush_rx();
+    audio_stream_flush_all();
 }
 
 void call_session_reset_audio_files()
@@ -169,13 +150,11 @@ void call_session_reset_audio_files()
 void call_session_set_role_sender()
 {
     call_session_clear_audio_buffers();
-    call_session_flush_network_buffers();
     audio_stream_set_role_sender();
 }
 
 void call_session_set_role_receiver()
 {
     call_session_clear_audio_buffers();
-    call_session_flush_network_buffers();
     audio_stream_set_role_receiver();
 }

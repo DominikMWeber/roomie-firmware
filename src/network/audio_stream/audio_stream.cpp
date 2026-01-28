@@ -19,7 +19,7 @@
 #include "platform/audio_io/audio_io.h"
 
 static WiFiUDP udp;
-static const int UDP_PORT = 4210; // TODO: Put UDP port to config file.
+static const int UDP_PORT = 4210; // TODO: Put UDP port to config file or make it a default config
 static IPAddress remote_ip;
 static volatile bool role_sender = false;
 
@@ -29,8 +29,8 @@ static volatile bool role_sender = false;
 #define AUDIO_STREAM_TICK_HARD_LIMIT 6
 
 /* ###### RX playback buffering/timing ###### */
-#define AUDIO_STREAM_RX_FIFO_CAPACITY_FRAMES 12
-#define AUDIO_STREAM_RX_PREFILL_FRAMES 3
+#define AUDIO_STREAM_RX_FIFO_CAPACITY_FRAMES 12 // maximum number of audio frames in the RX FIFO
+#define AUDIO_STREAM_RX_PREFILL_FRAMES 3        // at least prefill the RX FIFO by this amount to counteract WiFi jitter
 
 static audio_frame_t rx_fifo_storage[AUDIO_STREAM_RX_FIFO_CAPACITY_FRAMES];
 static audio_frame_fifo_t rx_fifo;
@@ -39,78 +39,99 @@ static bool rx_initialized = false;
 static bool rx_started = false;
 static uint32_t rx_seq = 0;
 
-/* ###### TX FIFO ADC buffering/timing (48kHz -> 8 kHz) ###### */
+/* ###### TX FIFO ADC buffering/timing (8 kHz) ###### */
 #define AUDIO_STREAM_TX_FIFO_CAPACITY_FRAMES 8
-
+// NOTE: no prefilling needed here, since we want to send as fast as possible, there shouldn't be any jitter in reading out sensor values
 static audio_frame_t tx_fifo_storage[AUDIO_STREAM_TX_FIFO_CAPACITY_FRAMES];
 static audio_frame_fifo_t tx_fifo;
 static audio_tick_t tx_tick;
 static bool tx_initialized = false;
 static uint32_t tx_seq = 0;
 
-static void audio_stream_rx_init_once_()
+/* ###### Private functions ###### */
+
+static void _audio_stream_rx_init_once()
 {
-    if (true == rx_initialized)
+    if (rx_initialized == true)
     {
         return;
     }
 
-    (void)audio_frame_fifo_init(&rx_fifo,
-                                rx_fifo_storage,
-                                AUDIO_STREAM_RX_FIFO_CAPACITY_FRAMES,
-                                AUDIO_FRAME_FIFO_OVERFLOW_OVERWRITE_OLDEST);
+    audio_frame_fifo_init(&rx_fifo,
+                          rx_fifo_storage,
+                          AUDIO_STREAM_RX_FIFO_CAPACITY_FRAMES,
+                          AUDIO_FRAME_FIFO_OVERFLOW_OVERWRITE_OLDEST); // minimize latency, don't use old frames on overflow
 
-    (void)audio_tick_init(&rx_tick, (uint32_t)AUDIO_FRAME_PERIOD_MS * 1000U);
-    (void)audio_tick_reset(&rx_tick, get_audio_tick_now_us());
+    audio_tick_init(&rx_tick, (uint32_t)AUDIO_FRAME_PERIOD_MS * 1000U);
+    audio_tick_reset(&rx_tick, get_audio_tick_now_us());
 
     rx_started = false;
     rx_seq = 0;
     rx_initialized = true;
 }
 
-static void audio_stream_rx_reset_()
+static void _audio_stream_rx_reset()
 {
-    audio_stream_rx_init_once_();
-
-    (void)audio_frame_fifo_clear(&rx_fifo);
+    _audio_stream_rx_init_once();
+    audio_frame_fifo_clear(&rx_fifo);
     rx_started = false;
     rx_seq = 0;
-    (void)audio_tick_reset(&rx_tick, get_audio_tick_now_us());
+
+    audio_tick_reset(&rx_tick, get_audio_tick_now_us());
 }
 
-static void audio_stream_tx_init_once_()
+static void _audio_stream_tx_init_once()
 {
-    if (true == tx_initialized)
+    if (tx_initialized == true)
     {
         return;
     }
 
-    (void)audio_frame_fifo_init(&tx_fifo,
-                                tx_fifo_storage,
-                                AUDIO_STREAM_TX_FIFO_CAPACITY_FRAMES,
-                                AUDIO_FRAME_FIFO_OVERFLOW_OVERWRITE_OLDEST);
+    audio_frame_fifo_init(&tx_fifo,
+                          tx_fifo_storage,
+                          AUDIO_STREAM_TX_FIFO_CAPACITY_FRAMES,
+                          AUDIO_FRAME_FIFO_OVERFLOW_OVERWRITE_OLDEST); // minimize latency, don't use old frames on overflow
 
-    (void)audio_tick_init(&tx_tick, (uint32_t)AUDIO_FRAME_PERIOD_MS * 1000U);
-    (void)audio_tick_reset(&tx_tick, get_audio_tick_now_us());
+    audio_tick_init(&tx_tick, (uint32_t)AUDIO_FRAME_PERIOD_MS * 1000U);
+    audio_tick_reset(&tx_tick, get_audio_tick_now_us());
 
     tx_seq = 0;
     tx_initialized = true;
 }
 
-static void audio_stream_tx_reset_()
+static void _audio_stream_tx_reset()
 {
-    audio_stream_tx_init_once_();
+    _audio_stream_tx_init_once();
+    audio_frame_fifo_clear(&tx_fifo);
 
-    (void)audio_frame_fifo_clear(&tx_fifo);
     tx_seq = 0;
-    (void)audio_tick_reset(&tx_tick, get_audio_tick_now_us());
+
+    audio_tick_reset(&tx_tick, get_audio_tick_now_us());
 }
+
+static void _audio_stream_flush_rx()
+{
+    while (udp.parsePacket() > 0)
+    {
+        uint8_t dump[512];
+        udp.read((char *)dump, sizeof(dump));
+    }
+
+    _audio_stream_rx_reset();
+}
+
+static void _audio_stream_flush_tx()
+{
+    _audio_stream_tx_reset();
+}
+
+/* ###### Public functions ###### */
 
 int audio_stream_init()
 {
     udp.begin(UDP_PORT);
-    audio_stream_rx_init_once_();
-    audio_stream_tx_init_once_();
+    _audio_stream_rx_init_once();
+    _audio_stream_tx_init_once();
     return AUDIO_STREAM_OK;
 }
 
@@ -122,30 +143,20 @@ void audio_stream_set_remote_ip(IPAddress ip)
     APP_LOGI("Remote IP Address set to: %s", remote_ip_str.c_str());
 }
 
-void audio_stream_flush_rx()
+void audio_stream_flush_all()
 {
-    while (udp.parsePacket() > 0)
-    {
-        uint8_t dump[512];
-        udp.read((char *)dump, sizeof(dump));
-    }
-
-    audio_stream_rx_reset_();
-    audio_stream_tx_reset_();
+    _audio_stream_flush_rx(); // Drains UDP buffer, flushes RX FIFO and resets RX state
+    _audio_stream_flush_tx(); // Flushes TX FIFO and resets TX state
 }
 
 void audio_stream_set_role_sender()
 {
-    audio_io_clear_buffers();
-    audio_stream_flush_rx();
-    role_sender = true;
+    role_sender = true; // Flushing FIFO buffers is done in call_session
 }
 
 void audio_stream_set_role_receiver()
 {
-    audio_io_clear_buffers();
-    audio_stream_flush_rx();
-    role_sender = false;
+    role_sender = false; // Flushing FIFO buffers is done in call_session
 }
 
 void audio_stream_loop()
@@ -153,44 +164,43 @@ void audio_stream_loop()
     static int16_t silence[AUDIO_FRAME_SAMPLES] = {0};
     static int16_t mic_udp_buffer[AUDIO_FRAME_SAMPLES];
 
-    if (true == role_sender)
+    if (role_sender == true)
     {
-        // if (AUDIO_IO_OK != audio_io_read_frame(mic_udp_buffer))
-        // {
-        //     (void)audio_io_write_frame(silence);
-        //     return;
-        // }
-        // udp.beginPacket(remote_ip, UDP_PORT);
-        // udp.write((uint8_t *)mic_udp_buffer, sizeof(mic_udp_buffer));
-        // udp.endPacket();
-        // (void)audio_io_write_frame(silence);
-        audio_stream_tx_init_once_();
+        /* Start with fresh TX buffer when role switched to sender. */
+        _audio_stream_tx_init_once();
 
-        if (AUDIO_IO_OK == audio_io_read_frame(mic_udp_buffer))
+        if (audio_io_read_frame(mic_udp_buffer) == AUDIO_IO_OK)
         {
             audio_frame_t in;
+
+            /* Directly copy samples from mic buffer to audio frame since they have the same sample rate. */
             memcpy(in.samples, mic_udp_buffer, sizeof(in.samples));
-            in.seq = tx_seq++;
-            (void)audio_frame_fifo_push(&tx_fifo, &in);
+            in.seq = tx_seq++; // sequence number counts the audio frames, not samples.
+
+            audio_frame_fifo_push(&tx_fifo, &in);
         }
 
+        /* Check if we are late transmitting audio frames. */
         const uint64_t now_us = get_audio_tick_now_us();
-        uint16_t due = get_audio_tick_due(&tx_tick, now_us, AUDIO_STREAM_TICK_MAX_DUE);
+        uint16_t due = get_audio_tick_due(&tx_tick, now_us, AUDIO_STREAM_TICK_MAX_DUE); // keeps due ticks measured in audio frames, not as time unit (µs).
 
         if (due > AUDIO_STREAM_TICK_HARD_LIMIT)
         {
             /* Large stall: reset schedule and buffer to recover quickly. */
-            audio_stream_tx_reset_();
+            _audio_stream_tx_reset();
             due = 0;
         }
         else if (due > AUDIO_STREAM_TICK_SOFT_LIMIT)
         {
             /* We are behind: drop old frames to keep latency bounded. */
             uint16_t to_drop = (uint16_t)(due - 1);
+
+            /* Drop all until there is only one remaining frame in the buffer. */
             while (to_drop > 0)
             {
-                audio_frame_t drop;
-                if (AUDIO_FRAME_FIFO_OK != audio_frame_fifo_pop(&tx_fifo, &drop))
+                audio_frame_t drop; // dummy buffer
+
+                if (audio_frame_fifo_pop(&tx_fifo, &drop) != AUDIO_FRAME_FIFO_OK)
                 {
                     break;
                 }
@@ -199,29 +209,32 @@ void audio_stream_loop()
             due = 1;
         }
 
+        /* Send all audio frames in the TX FIFO per WiFi/UDP. */
         while (due > 0)
         {
-            if (remote_ip != IPAddress())
+            if (remote_ip != IPAddress()) // if remote IP is set
             {
                 audio_frame_t out;
-                if (AUDIO_FRAME_FIFO_OK != audio_frame_fifo_pop(&tx_fifo, &out))
+
+                if (audio_frame_fifo_pop(&tx_fifo, &out) != AUDIO_FRAME_FIFO_OK)
                 {
                     memcpy(out.samples, silence, sizeof(out.samples));
                     out.seq = tx_seq;
                 }
 
-                udp.beginPacket(remote_ip, UDP_PORT);
-                udp.write((uint8_t *)out.samples, sizeof(out.samples));
-                udp.endPacket();
+                /* Blocking (at least briefly) WiFi/UDP sending. */
+                udp.beginPacket(remote_ip, UDP_PORT);                   // prepare 1/2
+                udp.write((uint8_t *)out.samples, sizeof(out.samples)); // prepare 2/2
+                udp.endPacket();                                        // send here (might block briefly)
             }
 
-            (void)audio_io_write_frame(silence);
+            audio_io_write_frame(silence);
             due--;
         }
     }
     else // role: receiver
     {
-        audio_stream_rx_init_once_();
+        _audio_stream_rx_init_once();
 
         int packetSize;
         while ((packetSize = udp.parsePacket()) > 0)
@@ -235,7 +248,7 @@ void audio_stream_loop()
 
             audio_frame_t frame;
             const int bytesRead = udp.read((char *)frame.samples, sizeof(frame.samples));
-            if ((int)sizeof(frame.samples) == bytesRead)
+            if (bytesRead == (int)sizeof(frame.samples))
             {
                 frame.seq = rx_seq++;
                 (void)audio_frame_fifo_push(&rx_fifo, &frame);
@@ -248,7 +261,7 @@ void audio_stream_loop()
         if (due > AUDIO_STREAM_TICK_HARD_LIMIT)
         {
             /* Large stall: reset schedule and buffer to recover quickly. */
-            audio_stream_rx_reset_();
+            _audio_stream_rx_reset();
             due = 0;
         }
         else if (due > AUDIO_STREAM_TICK_SOFT_LIMIT)
@@ -258,7 +271,7 @@ void audio_stream_loop()
             while (to_drop > 0)
             {
                 audio_frame_t drop;
-                if (AUDIO_FRAME_FIFO_OK != audio_frame_fifo_pop(&rx_fifo, &drop))
+                if (audio_frame_fifo_pop(&rx_fifo, &drop) != AUDIO_FRAME_FIFO_OK)
                 {
                     break;
                 }
@@ -269,7 +282,7 @@ void audio_stream_loop()
 
         while (due > 0)
         {
-            if (false == rx_started)
+            if (rx_started == false)
             {
                 if (get_audio_frame_fifo_count(&rx_fifo) >= AUDIO_STREAM_RX_PREFILL_FRAMES)
                 {
@@ -277,10 +290,10 @@ void audio_stream_loop()
                 }
             }
 
-            if (true == rx_started)
+            if (rx_started == true)
             {
                 audio_frame_t out;
-                if (AUDIO_FRAME_FIFO_OK == audio_frame_fifo_pop(&rx_fifo, &out))
+                if (audio_frame_fifo_pop(&rx_fifo, &out) == AUDIO_FRAME_FIFO_OK)
                 {
                     (void)audio_io_write_frame(out.samples);
                 }
