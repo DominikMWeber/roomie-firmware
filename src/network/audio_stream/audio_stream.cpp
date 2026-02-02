@@ -49,7 +49,9 @@ static bool tx_initialized = false;
 static uint32_t tx_seq = 0;
 
 /* ###### Private functions ###### */
-
+/**
+ * @brief Initialize RX FIFO buffer and initialize audio tick for RX. Do nothing, if already initialized.
+ */
 static void _audio_stream_rx_init_once()
 {
     if (rx_initialized == true)
@@ -70,6 +72,9 @@ static void _audio_stream_rx_init_once()
     rx_initialized = true;
 }
 
+/**
+ * @brief Initialize RX FIFO buffer + audio tick. Clear RX FIFO buffer.
+ */
 static void _audio_stream_rx_reset()
 {
     _audio_stream_rx_init_once();
@@ -80,6 +85,9 @@ static void _audio_stream_rx_reset()
     audio_tick_reset(&rx_tick, get_audio_tick_now_us());
 }
 
+/**
+ * @brief Initialize TX FIFO buffer and initialize audio tick for TX. Do nothing, if already initialized.
+ */
 static void _audio_stream_tx_init_once()
 {
     if (tx_initialized == true)
@@ -99,6 +107,9 @@ static void _audio_stream_tx_init_once()
     tx_initialized = true;
 }
 
+/**
+ * @brief Initialize TX FIFO buffer + audio tick. Clear TX FIFO buffer.
+ */
 static void _audio_stream_tx_reset()
 {
     _audio_stream_tx_init_once();
@@ -109,6 +120,9 @@ static void _audio_stream_tx_reset()
     audio_tick_reset(&tx_tick, get_audio_tick_now_us());
 }
 
+/**
+ * @brief Flush UDP buffers + reset RX FIFO buffer.
+ */
 static void _audio_stream_flush_rx()
 {
     while (udp.parsePacket() > 0)
@@ -120,6 +134,9 @@ static void _audio_stream_flush_rx()
     _audio_stream_rx_reset();
 }
 
+/**
+ * @brief Reset TX FIFO buffer.
+ */
 static void _audio_stream_flush_tx()
 {
     _audio_stream_tx_reset();
@@ -226,12 +243,14 @@ void audio_stream_loop()
                 udp.beginPacket(remote_ip, UDP_PORT);                   // prepare 1/2
                 udp.write((uint8_t *)out.samples, sizeof(out.samples)); // prepare 2/2
                 udp.endPacket();                                        // send here (might block briefly)
+                // TODO: check return codes of UDP for dropped frames
             }
 
             audio_io_write_frame(silence);
             due--;
         }
     }
+    // TODO: Understand and comment the vibe coded receiver code
     else // role: receiver
     {
         _audio_stream_rx_init_once();

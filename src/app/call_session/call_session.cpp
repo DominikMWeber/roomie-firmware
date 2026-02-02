@@ -16,7 +16,6 @@
 #include "peripheral_config.h"
 #include "rgb_led_drv/rgb_led_drv.h"
 #include "sd_drv/sd_drv.h"
-#include "emb_dsp/vox.h"
 // Application includes
 #include "call_session_led_control.h"
 #include "network/audio_stream/audio_stream.h"
@@ -33,9 +32,6 @@
 
 /* Hardware driver instances. */
 static rgb_led_drv_t rgb_led_dev; // RGB LED for call status indication
-
-/* DSP algorithm instances. */
-static vox_t vox_instance; // Voice activity detection instance
 
 /* ###### Public function implementation ###### */
 void call_session_init_hw()
