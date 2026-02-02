@@ -21,6 +21,7 @@ extern "C"
 /* ###### Global defines and switches ###### */
 #define AUDIO_IO_OK 0
 #define AUDIO_IO_ERROR -1
+#define AUDIO_IO_READ_FRAME_NOT_READY_YET -2
 
 /* Backwards-compatible aliases (prefer AUDIO_FRAME_* in new code). */
 #define AUDIO_IO_SYSTEM_SAMPLE_RATE_HZ AUDIO_FRAME_SAMPLE_RATE_HZ

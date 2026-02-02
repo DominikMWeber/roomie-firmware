@@ -24,7 +24,7 @@ extern "C"
  * One "frame" is the common unit that moves through the application pipeline.
  * At 8 kHz and 256 samples, one frame corresponds to 32 ms.
  */
-#define AUDIO_FRAME_SAMPLE_RATE_HZ 8000
+#define AUDIO_FRAME_SAMPLE_RATE_HZ 8000 // NOTE: Do NOT change this without 
 #define AUDIO_FRAME_SAMPLES 256
 #define AUDIO_FRAME_PERIOD_MS ((AUDIO_FRAME_SAMPLES * 1000) / AUDIO_FRAME_SAMPLE_RATE_HZ)
 
