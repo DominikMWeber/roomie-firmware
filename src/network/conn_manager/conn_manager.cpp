@@ -260,12 +260,45 @@ void conn_manager_loop()
 void conn_manager_watchdog()
 {
     static bool was_connected = true;
+    static bool last_wifi_ok = true;
+    static bool last_mqtt_ok = true;
+    static unsigned long not_ok_since_ms = 0;
 
-    bool wifi_ok = (WiFi.status() == WL_CONNECTED);
+    static const unsigned long WATCHDOG_DEBOUNCE_MS = 1500;
+
+    wl_status_t wifi_status = WiFi.status();
+    bool wifi_ok = (wifi_status == WL_CONNECTED);
     bool mqtt_ok = mqtt_is_connected();
 
-    if ((false == wifi_ok || false == mqtt_ok) && true == was_connected)
+    if (wifi_ok != last_wifi_ok)
     {
+        APP_LOGW("Watchdog: WiFi status changed (ok=%d, status=%d)", wifi_ok, (int)wifi_status);
+        last_wifi_ok = wifi_ok;
+    }
+
+    if (mqtt_ok != last_mqtt_ok)
+    {
+        APP_LOGW("Watchdog: MQTT status changed (ok=%d)", mqtt_ok);
+        last_mqtt_ok = mqtt_ok;
+    }
+
+    if (false == wifi_ok || false == mqtt_ok)
+    {
+        if (0 == not_ok_since_ms)
+        {
+            not_ok_since_ms = millis();
+        }
+    }
+    else
+    {
+        not_ok_since_ms = 0;
+    }
+
+    if ((false == wifi_ok || false == mqtt_ok) && true == was_connected &&
+        (0 != not_ok_since_ms) && (millis() - not_ok_since_ms >= WATCHDOG_DEBOUNCE_MS))
+    {
+        APP_LOGW("Watchdog: connection lost (wifi_ok=%d mqtt_ok=%d status=%d)", wifi_ok, mqtt_ok, (int)wifi_status);
+
         /* Inform application that network connection was lost */
         if (NULL != callbacks && NULL != callbacks->on_disconnected)
         {

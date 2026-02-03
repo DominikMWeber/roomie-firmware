@@ -13,6 +13,42 @@
 #include "logging/app_log.h"
 #include "platform/credential_storage/credential_storage.h"
 
+static bool wifi_event_handler_registered = false;
+
+static void wifi_event_handler(WiFiEvent_t event, WiFiEventInfo_t info)
+{
+#if defined(ARDUINO_EVENT_WIFI_STA_DISCONNECTED)
+    if (event == ARDUINO_EVENT_WIFI_STA_DISCONNECTED)
+    {
+        APP_LOGW("WiFi STA disconnected (reason=%d)", info.wifi_sta_disconnected.reason);
+    }
+    else if (event == ARDUINO_EVENT_WIFI_STA_GOT_IP)
+    {
+        APP_LOGI("WiFi STA got IP: %s", WiFi.localIP().toString().c_str());
+    }
+    else if (event == ARDUINO_EVENT_WIFI_STA_CONNECTED)
+    {
+        APP_LOGI("WiFi STA connected to AP");
+    }
+#elif defined(SYSTEM_EVENT_STA_DISCONNECTED)
+    if (event == SYSTEM_EVENT_STA_DISCONNECTED)
+    {
+        APP_LOGW("WiFi STA disconnected (reason=%d)", info.disconnected.reason);
+    }
+    else if (event == SYSTEM_EVENT_STA_GOT_IP)
+    {
+        APP_LOGI("WiFi STA got IP: %s", WiFi.localIP().toString().c_str());
+    }
+    else if (event == SYSTEM_EVENT_STA_CONNECTED)
+    {
+        APP_LOGI("WiFi STA connected to AP");
+    }
+#else
+    (void)event;
+    (void)info;
+#endif
+}
+
 bool wifi_connect()
 {
     static bool connection_started = false;
@@ -43,14 +79,14 @@ bool wifi_connect()
         connection_started = false; // Force reconnection attempt with loaded credentials
     }
 
-    // Reset and retry on failure
-    if (WL_CONNECT_FAILED == status || WL_NO_SSID_AVAIL == status)
+    if (false == wifi_event_handler_registered)
     {
-        APP_LOGE("Connection failed, retrying...");
-        connection_started = false;
+        WiFi.onEvent(wifi_event_handler);
+        wifi_event_handler_registered = true;
     }
+
     // Reset and retry on timeout
-    else if (true == connection_started && (millis() - start_time > WIFI_CONNECT_TIMEOUT_MS))
+    if (true == connection_started && (millis() - start_time > WIFI_CONNECT_TIMEOUT_MS))
     {
         APP_LOGE("Connection timeout, retrying...");
         connection_started = false;
@@ -59,11 +95,14 @@ bool wifi_connect()
     // Start connection only once (or after reset/timeout)
     if (false == connection_started)
     {
+        WiFi.mode(WIFI_STA);
+        WiFi.persistent(false);
+        WiFi.setAutoReconnect(true);
+        WiFi.setSleep(false);
         WiFi.disconnect();
         delay(100);
         WiFi.begin(ssid, password);
-        WiFi.setSleep(false);
-        APP_LOGI("WiFi connecting to SSID: %s\n", ssid);
+        APP_LOGI("WiFi connecting to SSID: %s", ssid);
         connection_started = true;
         start_time = millis(); // Record when we started
     }
