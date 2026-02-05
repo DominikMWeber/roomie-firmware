@@ -10,7 +10,6 @@
 
 /* ###### Private defines ###### */
 #define PCM1808_DRV_DMA_BUF_LEN 256    // DMA buffer size in samples
-#define PCM1808_DRV_SAMPLE_LEN_256 256 // Application read size in samples
 
 /* ###### Private variables ###### */
 static const int PCM1808_DRV_NOISE_THRESHOLD = 0; // According to a signed 16 bit value.

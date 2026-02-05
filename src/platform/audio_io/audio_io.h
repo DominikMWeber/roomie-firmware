@@ -43,7 +43,13 @@ extern "C"
      * @param[out] buffer   Destination buffer for 16-bit PCM samples.
      *                      Must have size AUDIO_IO_FRAME_SAMPLES elements.
      *
-     * @return  AUDIO_IO_OK on success, AUDIO_IO_ERROR on failure.
+     * @return  AUDIO_IO_OK when a full frame is available.
+     * @return  AUDIO_IO_READ_FRAME_NOT_READY_YET when only a partial frame was produced.
+     *          In this case, the implementation may have written the first N samples into
+     *          @p buffer and the caller must preserve and pass the same buffer again on
+     *          subsequent calls until AUDIO_IO_OK is returned.
+     *
+     * @return  AUDIO_IO_ERROR on failure.
      */
     int audio_io_read_frame(int16_t *buffer);
 

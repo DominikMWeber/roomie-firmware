@@ -263,12 +263,35 @@ void conn_manager_watchdog()
     static bool last_wifi_ok = true;
     static bool last_mqtt_ok = true;
     static unsigned long not_ok_since_ms = 0;
+    static unsigned long last_mqtt_reconnect_attempt_ms = 0;
 
     static const unsigned long WATCHDOG_DEBOUNCE_MS = 1500;
 
     wl_status_t wifi_status = WiFi.status();
     bool wifi_ok = (wifi_status == WL_CONNECTED);
     bool mqtt_ok = mqtt_is_connected();
+
+    /* If only MQTT dropped but WiFi is still associated, try to reconnect MQTT in-place.
+     * This avoids a full FSM reconnect cycle for transient broker/TCP hiccups.
+     */
+    if (true == wifi_ok && false == mqtt_ok)
+    {
+        const unsigned long now_ms = millis();
+        static const unsigned long MQTT_RECONNECT_BACKOFF_MS = 2000;
+
+        if (now_ms - last_mqtt_reconnect_attempt_ms >= MQTT_RECONNECT_BACKOFF_MS)
+        {
+            last_mqtt_reconnect_attempt_ms = now_ms;
+            (void)mqtt_connect();
+            mqtt_ok = mqtt_is_connected();
+
+            if (true == mqtt_ok)
+            {
+                not_ok_since_ms = 0;
+                was_connected = true;
+            }
+        }
+    }
 
     if (wifi_ok != last_wifi_ok)
     {

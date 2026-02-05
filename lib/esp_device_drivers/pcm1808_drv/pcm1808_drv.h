@@ -37,6 +37,8 @@ extern "C"
 #define PCM1808_DRV_GAIN_16X 4 ///< 16x gain boost
 #define PCM1808_DRV_GAIN_64X 2 ///< 64x gain boost (very high, may cause saturation)
 
+#define PCM1808_DRV_SAMPLE_LEN_256 256 // Application read size in samples
+
     /* ###### Global variables and structs ###### */
 
     /**
