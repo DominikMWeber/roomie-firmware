@@ -7,9 +7,17 @@
 //
 #include <driver/i2s.h>
 #include <driver/gpio.h>
+//
+#include <freertos/FreeRTOS.h>
+#include <freertos/task.h>
 
 /* ###### Private defines ###### */
 #define PCM1808_DRV_DMA_BUF_LEN 256 // DMA buffer size in samples
+/*
+ * Bounded read timeout to avoid stalling the whole system if I2S stops.
+ * At 48 kHz, 256 samples take ~5.33 ms, so 20 ms provides ample slack.
+ */
+#define PCM1808_DRV_I2S_READ_TIMEOUT_MS 20
 
 /* ###### Private variables ###### */
 static const int PCM1808_DRV_NOISE_THRESHOLD = 0; // According to a signed 16 bit value.
@@ -21,30 +29,30 @@ static int pcm1808_drv_configure_i2s_(const pcm1808_drv_config_t *cfg);
 /* ###### Public function implementation ###### */
 int pcm1808_drv_open(pcm1808_drv_t *dev, const pcm1808_drv_config_t *cfg)
 {
-    if (NULL == dev || NULL == cfg)
+    if (dev == NULL || cfg == NULL)
     {
         return PCM1808_DRV_ERROR;
     }
 
-    if (true == dev->initialized)
+    if (dev->initialized == true)
     {
         BASE_LOG(cfg->log, BASE_LOG_WARN, "I2S ADC already initialized");
         return PCM1808_DRV_OK;
     }
 
-    if (PCM1808_DRV_MIN_GAIN_SHIFT > cfg->gain_shift || PCM1808_DRV_MAX_GAIN_SHIFT < cfg->gain_shift)
+    if (cfg->gain_shift < PCM1808_DRV_MIN_GAIN_SHIFT || cfg->gain_shift > PCM1808_DRV_MAX_GAIN_SHIFT)
     {
         BASE_LOG(cfg->log, BASE_LOG_ERROR, "invalid gain shift");
         return PCM1808_DRV_ERROR;
     }
 
-    if (0 >= cfg->sample_rate)
+    if (cfg->sample_rate <= 0)
     {
         BASE_LOG(cfg->log, BASE_LOG_ERROR, "invalid sample rate");
         return PCM1808_DRV_ERROR;
     }
 
-    if (48000 != cfg->sample_rate)
+    if (cfg->sample_rate != 48000)
     {
         BASE_LOG(cfg->log, BASE_LOG_WARN,
                  "firmware audio pipeline expects 48kHz mic input (got %d)",
@@ -52,7 +60,7 @@ int pcm1808_drv_open(pcm1808_drv_t *dev, const pcm1808_drv_config_t *cfg)
     }
 
     /* Optional: configure FMT/MD0/MD1 via GPIO (skipped when hardwired) */
-    if (true == cfg->configure_ctrl_pins)
+    if (cfg->configure_ctrl_pins == true)
     {
         if (pcm1808_drv_configure_ctrl_pins_(cfg) != PCM1808_DRV_OK)
         {
@@ -88,7 +96,7 @@ int pcm1808_drv_open(pcm1808_drv_t *dev, const pcm1808_drv_config_t *cfg)
 int pcm1808_drv_read_256(const pcm1808_drv_t *dev, int16_t *adc_buffer)
 {
     /* Parameter validation */
-    if (NULL == dev || NULL == adc_buffer)
+    if (dev == NULL || adc_buffer == NULL)
     {
         return PCM1808_DRV_ERROR; // Early return for invalid parameters, don't log to avoid spam.
     }
@@ -101,31 +109,37 @@ int pcm1808_drv_read_256(const pcm1808_drv_t *dev, int16_t *adc_buffer)
     int32_t raw_chunk[PCM1808_DRV_SAMPLE_LEN_256];
 
     /*
-     * i2s_read() may return fewer bytes than requested even without a timeout.
-     * To keep the higher layers stable, read until the chunk is completely filled.
+     * Read one chunk with a bounded wait.
+     * If fewer bytes than requested are available within the timeout,
+     * pad the remainder with zeros (silence) to keep a stable cadence.
      */
-    size_t bytes_total = 0;
-    while (bytes_total < sizeof(raw_chunk))
-    {
-        size_t bytes_now = 0;
-        esp_err_t result = i2s_read(dev->port,
-                                    (void *)((uint8_t *)raw_chunk + bytes_total),
-                                    sizeof(raw_chunk) - bytes_total,
-                                    &bytes_now,
-                                    portMAX_DELAY); // TODO: Might block the main loop forever and stalls the whole system
+    size_t bytes_read = 0;
+    esp_err_t result = i2s_read(dev->port,
+                                (void *)raw_chunk,
+                                sizeof(raw_chunk),
+                                &bytes_read,
+                                pdMS_TO_TICKS(PCM1808_DRV_I2S_READ_TIMEOUT_MS));
 
-        if (ESP_OK != result)
+    /* On timeout/partial availability, i2s_read may return fewer bytes. */
+    if (result != ESP_OK)
+    {
+        /* If the driver reports a timeout explicitly, treat it as silence. */
+        if (result != ESP_ERR_TIMEOUT)
         {
             return PCM1808_DRV_ERROR; // Don't log to avoid spam.
         }
+    }
 
-        /* Defensive: avoid infinite loop if driver ever returns 0 bytes. */
-        if (0 == bytes_now)
-        {
-            return PCM1808_DRV_ERROR;
-        }
+    /* Defensive: must be sample-aligned (32-bit words). */
+    if ((bytes_read % sizeof(int32_t)) != 0)
+    {
+        return PCM1808_DRV_ERROR;
+    }
 
-        bytes_total += bytes_now;
+    const size_t samples_read = bytes_read / sizeof(int32_t);
+    for (size_t i = samples_read; i < (size_t)PCM1808_DRV_SAMPLE_LEN_256; i++)
+    {
+        raw_chunk[i] = 0;
     }
 
     /*
@@ -137,7 +151,7 @@ int pcm1808_drv_read_256(const pcm1808_drv_t *dev, int16_t *adc_buffer)
         /* 32 bit > 24 bit. */
         int32_t sample = raw_chunk[i] >> 8;
 
-        if (0 != (sample & 0x00800000)) // two-complements sign extention
+        if ((sample & 0x00800000) != 0) // two-complements sign extention
         {
             sample |= 0xFF000000;
         }
@@ -150,11 +164,11 @@ int pcm1808_drv_read_256(const pcm1808_drv_t *dev, int16_t *adc_buffer)
         int32_t amplified_sample = sample >> dev->gain_shift; // Configurable gain boost
 
         /* Apply saturation to prevent overflow/underflow for signed 16-bit */
-        if (32767 < amplified_sample)
+        if (amplified_sample > 32767)
         {
             amplified_sample = 32767;
         }
-        else if (-32768 > amplified_sample)
+        else if (amplified_sample < -32768)
         {
             amplified_sample = -32768;
         }
@@ -162,7 +176,7 @@ int pcm1808_drv_read_256(const pcm1808_drv_t *dev, int16_t *adc_buffer)
         int16_t final_sample = (int16_t)amplified_sample;
 
         /* Apply noise threshold to avoid echoes. */
-        if (PCM1808_DRV_NOISE_THRESHOLD < abs(final_sample))
+        if (abs(final_sample) > PCM1808_DRV_NOISE_THRESHOLD)
         {
             adc_buffer[i] = final_sample;
         }
@@ -177,7 +191,7 @@ int pcm1808_drv_read_256(const pcm1808_drv_t *dev, int16_t *adc_buffer)
 
 int pcm1808_drv_clear_dma_buffer(const pcm1808_drv_t *dev)
 {
-    if (NULL == dev)
+    if (dev == NULL)
     {
         return PCM1808_DRV_ERROR;
     }
@@ -198,7 +212,7 @@ int pcm1808_drv_clear_dma_buffer(const pcm1808_drv_t *dev)
 
 int pcm1808_drv_close(pcm1808_drv_t *dev)
 {
-    if (NULL == dev)
+    if (dev == NULL)
     {
         return PCM1808_DRV_ERROR;
     }
@@ -230,12 +244,12 @@ int pcm1808_drv_close(pcm1808_drv_t *dev)
 /* ###### Private functions implementation ###### */
 static int pcm1808_drv_configure_ctrl_pins_(const pcm1808_drv_config_t *cfg)
 {
-    if (NULL == cfg)
+    if (cfg == NULL)
     {
         return PCM1808_DRV_ERROR;
     }
 
-    if (false == cfg->configure_ctrl_pins)
+    if (cfg->configure_ctrl_pins == false)
     {
         return PCM1808_DRV_OK;
     }
@@ -311,7 +325,7 @@ static int pcm1808_drv_configure_ctrl_pins_(const pcm1808_drv_config_t *cfg)
 
 static int pcm1808_drv_configure_i2s_(const pcm1808_drv_config_t *cfg)
 {
-    if (NULL == cfg)
+    if (cfg == NULL)
     {
         return PCM1808_DRV_ERROR;
     }

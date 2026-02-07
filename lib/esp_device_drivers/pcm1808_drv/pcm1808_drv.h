@@ -125,7 +125,7 @@ extern "C"
     /**
      * @brief   Reads 256 samples (NOTE: not bytes!) from the I2S interface to the provided buffer.
      *          NOTE: This function converts the signed 24 bit audio samples to signed 16 bit values (decent enough quality).
-     *          NOTE: Uses I2S_CHANNEL_FMT_ONLY_LEFT (as requested).
+     *          NOTE: Uses I2S_CHANNEL_FMT_ONLY_LEFT.
      *
      * @param[in]   dev         Driver instance struct
      * @param[out]  adc_buffer  Buffer with 256 elements for storing the audio samples
