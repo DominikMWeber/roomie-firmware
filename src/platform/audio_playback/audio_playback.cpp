@@ -42,12 +42,12 @@ int audio_playback_init()
     }
 
     // Open both files separately on the same SD card
-    if (sd_drv_open_file(&sd_card, "/in.raw", &file_incoming) != SD_DRV_OK)
+    if (sd_drv_open_file(&sd_card, "/in16.raw", &file_incoming) != SD_DRV_OK)
     {
         return AUDIO_PLAYBACK_ERROR;
     }
 
-    if (sd_drv_open_file(&sd_card, "/out.raw", &file_outgoing) != SD_DRV_OK)
+    if (sd_drv_open_file(&sd_card, "/out16.raw", &file_outgoing) != SD_DRV_OK)
     {
         return AUDIO_PLAYBACK_ERROR;
     }

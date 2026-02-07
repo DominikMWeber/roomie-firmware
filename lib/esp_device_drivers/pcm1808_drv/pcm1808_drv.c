@@ -9,7 +9,7 @@
 #include <driver/gpio.h>
 
 /* ###### Private defines ###### */
-#define PCM1808_DRV_DMA_BUF_LEN 256    // DMA buffer size in samples
+#define PCM1808_DRV_DMA_BUF_LEN 256 // DMA buffer size in samples
 
 /* ###### Private variables ###### */
 static const int PCM1808_DRV_NOISE_THRESHOLD = 0; // According to a signed 16 bit value.
@@ -112,7 +112,7 @@ int pcm1808_drv_read_256(const pcm1808_drv_t *dev, int16_t *adc_buffer)
                                     (void *)((uint8_t *)raw_chunk + bytes_total),
                                     sizeof(raw_chunk) - bytes_total,
                                     &bytes_now,
-                                    portMAX_DELAY);
+                                    portMAX_DELAY); // TODO: Might block the main loop forever and stalls the whole system
 
         if (ESP_OK != result)
         {

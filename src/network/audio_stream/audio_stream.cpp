@@ -41,7 +41,7 @@ static uint32_t rx_seq = 0;
 
 /* ###### TX FIFO ADC buffering/timing (8 kHz) ###### */
 #define AUDIO_STREAM_TX_FIFO_CAPACITY_FRAMES 8
-// NOTE: no prefilling needed here, since we want to send as fast as possible, there shouldn't be any jitter in reading out sensor values
+// NOTE: No prefilling needed for TX, since we want to send as fast as possible, we assume there is no jitter in reading out sensor values
 static audio_frame_t tx_fifo_storage[AUDIO_STREAM_TX_FIFO_CAPACITY_FRAMES];
 static audio_frame_fifo_t tx_fifo;
 static audio_tick_t tx_tick;

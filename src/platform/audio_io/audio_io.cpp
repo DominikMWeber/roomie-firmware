@@ -29,19 +29,19 @@ static max98357a_drv_t spk_drv_dev; // Speaker driver instance
 
 #if ROOMIE_MIC_TYPE == 1 // PCM1808
 
-#define AUDIO_IO_DECIM_FACTOR_48K_TO_8K 6
+#define AUDIO_IO_DECIM_FACTOR 3 // 48kHz -> 16kHz
 static const int AUDIO_IO_PCM_SAMPLE_RATE_HZ = 48000;
 static pcm1808_drv_t mic_drv_dev; // Microphone driver instance (PCM1808)
 
 /*
  * Mic resampling state.
- * We read 256 raw samples @ 48 kHz and decimate-by-6 into the 8 kHz logical audio domain.
+ * We read 256 raw samples @ 48 kHz and decimate-by-6 into the 16 kHz logical audio domain.
  * This is designed to be "non-blocking" at the frame-assembly level (may return NOT_READY_YET).
  */
 static int16_t mic_raw_48k_buffer[256] = {0};
 static uint16_t mic_raw_48k_index = 256; // 0..256, 256 means "buffer empty"
-static uint8_t mic_decim_phase = 0;      // 0..(AUDIO_IO_DECIM_FACTOR_48K_TO_8K-1)
-static uint16_t mic_out_8k_index = 0;    // 0..AUDIO_IO_FRAME_SAMPLES
+static uint8_t mic_decim_phase = 0;      // 0..(AUDIO_IO_DECIM_FACTOR-1)
+static uint16_t mic_out_index = 0;       // 0..AUDIO_IO_FRAME_SAMPLES
 #else
 static inmp441_drv_t mic_drv_dev; // Microphone driver instance (INMP MEMS I2S)
 #endif
@@ -59,7 +59,7 @@ int audio_io_init()
             .ws_pin = MIC_WS_PIN,
             .data_in_pin = MIC_SD_PIN,
             .configure_ctrl_pins = false,               // Pins are hardwired
-            .sample_rate = AUDIO_IO_PCM_SAMPLE_RATE_HZ, // 48kHz, derived from 12.288 MHz / 256
+            .sample_rate = AUDIO_IO_PCM_SAMPLE_RATE_HZ, // 48kHz, derived from 12.288 MHz (fixed by hardware oscillator) / 256 (configurable with hw pins)
             .gain_shift = PCM1808_DRV_GAIN_1X,          // Unity gain
             .log =
                 {
@@ -142,50 +142,53 @@ int audio_io_read_frame(int16_t *buffer)
         mic_raw_48k_index = 0;
     }
 
-    /* FIR Anti-Alias Filter for decimation from 48 kHz to 8 kHz, cutoff ~3.6 kHz */
+    /* FIR Anti-Alias Filter for decimation from 48 kHz to 16 kHz, cutoff 7 kHz */
     // TODO: filter mic_raw_48k_buffer with state across blocks.
 
     /*
-     * Decimate-by-6 with phase tracking.
+     * Decimate-by-3 with phase tracking.
      * Stop when either raw block is consumed or the caller's frame is full.
      * Leftover raw samples remain in mic_raw_48k_buffer for the next call.
      */
-    while (mic_raw_48k_index < 256 && mic_out_8k_index < AUDIO_IO_FRAME_SAMPLES)
+    while (mic_raw_48k_index < 256 && mic_out_index < AUDIO_IO_FRAME_SAMPLES)
     {
         const int16_t in_sample = mic_raw_48k_buffer[mic_raw_48k_index];
         mic_raw_48k_index++;
 
         if (mic_decim_phase == 0)
         {
-            buffer[mic_out_8k_index] = in_sample;
-            mic_out_8k_index++;
+            buffer[mic_out_index] = in_sample;
+            mic_out_index++;
             mic_decim_phase = 1;
         }
         else
         {
             mic_decim_phase++;
-            if (mic_decim_phase >= AUDIO_IO_DECIM_FACTOR_48K_TO_8K)
+            if (mic_decim_phase >= AUDIO_IO_DECIM_FACTOR)
             {
                 mic_decim_phase = 0;
             }
         }
     }
 
-    if (mic_out_8k_index < AUDIO_IO_FRAME_SAMPLES)
+    if (mic_out_index < AUDIO_IO_FRAME_SAMPLES)
     {
         return AUDIO_IO_READ_FRAME_NOT_READY_YET;
     }
 
-    mic_out_8k_index = 0;
+    mic_out_index = 0;
 
     return AUDIO_IO_OK;
+
 #else // INMP441
+
     if (inmp441_drv_read_256(&mic_drv_dev, buffer) != INMP441_DRV_OK)
     {
         return AUDIO_IO_ERROR;
     }
 
     return AUDIO_IO_OK;
+
 #endif
 }
 
@@ -209,7 +212,7 @@ void audio_io_clear_buffers()
     /* Reset resampling state to avoid mixing old/new audio after a clear. */
     mic_raw_48k_index = 256;
     mic_decim_phase = 0;
-    mic_out_8k_index = 0;
+    mic_out_index = 0;
 #else
     inmp441_drv_clear_dma_buffer(&mic_drv_dev);
 #endif

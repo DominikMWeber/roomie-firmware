@@ -22,11 +22,11 @@ extern "C"
  * Logical system audio contract.
  *
  * One "frame" is the common unit that moves through the application pipeline.
- * At 8 kHz and 256 samples, one frame corresponds to 32 ms.
+ * At 16 kHz and 256 samples, one frame corresponds to 16 ms.
  */
-#define AUDIO_FRAME_SAMPLE_RATE_HZ 8000 // NOTE: Do NOT change this without 
+#define AUDIO_FRAME_SAMPLE_RATE_HZ 16000
 #define AUDIO_FRAME_SAMPLES 256
-#define AUDIO_FRAME_PERIOD_MS ((AUDIO_FRAME_SAMPLES * 1000) / AUDIO_FRAME_SAMPLE_RATE_HZ)
+#define AUDIO_FRAME_PERIOD_MS ((AUDIO_FRAME_SAMPLES * 1000) / AUDIO_FRAME_SAMPLE_RATE_HZ) // NOTE: Expression shall yield an integer value! Otherwise the audio pipeline will become out of sync over time!
 
     /* Optional: convenient container for a full frame. */
     typedef struct
