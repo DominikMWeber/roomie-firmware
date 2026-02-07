@@ -7,10 +7,19 @@
 #include <driver/i2s.h>
 #include <driver/gpio.h>
 
+#include <freertos/FreeRTOS.h>
+#include <freertos/task.h>
+
 /* ###### Private defines ###### */
 #define MAX98357A_DRV_DMA_BUF_LEN 256
 #define MAX98357A_DRV_SAMPLE_LEN_256 256
 #define MAX98357A_DRV_SAMPLE_LEN_512 512
+
+/*
+ * Bounded write timeout to avoid stalling the whole system if I2S TX stops
+ * (e.g. TX DMA full or peripheral misconfigured).
+ */
+#define MAX98357A_DRV_I2S_WRITE_TIMEOUT_MS 50
 
 /* ###### Private variables ###### */
 
@@ -19,20 +28,20 @@
 /* ###### Public function implementation ###### */
 int max98357a_drv_open(max98357a_drv_t *dev, const max98357a_drv_config_t *cfg)
 {
-    if (NULL == dev || NULL == cfg)
+    if (dev == NULL || cfg == NULL)
     {
         return MAX98357A_DRV_ERROR;
     }
 
     /* Prevent double initialization */
-    if (true == dev->initialized)
+    if (dev->initialized == true)
     {
         BASE_LOG(cfg->log, BASE_LOG_WARN, "Speaker already initialized");
         return MAX98357A_DRV_OK;
     }
 
     /* Validate configuration parameters */
-    if (0 >= cfg->sample_rate || 192000 < cfg->sample_rate)
+    if (cfg->sample_rate <= 0 || cfg->sample_rate > 192000)
     {
         BASE_LOG(cfg->log, BASE_LOG_ERROR,
                  "invalid sample rate");
@@ -40,7 +49,7 @@ int max98357a_drv_open(max98357a_drv_t *dev, const max98357a_drv_config_t *cfg)
         return MAX98357A_DRV_ERROR;
     }
 
-    if (I2S_NUM_0 != cfg->port && I2S_NUM_1 != cfg->port)
+    if (cfg->port != I2S_NUM_0 && cfg->port != I2S_NUM_1)
     {
         BASE_LOG(cfg->log, BASE_LOG_ERROR,
                  "invalid I2S port");
@@ -107,7 +116,7 @@ int max98357a_drv_open(max98357a_drv_t *dev, const max98357a_drv_config_t *cfg)
     }
 
     /* Configure gain control pin for MAX98357A */
-    if (0 <= cfg->gain_pin)
+    if (cfg->gain_pin >= 0)
     {
         gpio_config_t gain_pin_config = {
             .pin_bit_mask = (1ULL << cfg->gain_pin),
@@ -141,7 +150,7 @@ int max98357a_drv_open(max98357a_drv_t *dev, const max98357a_drv_config_t *cfg)
 
 void max98357a_drv_write_256_to_512(const max98357a_drv_t *dev, const int16_t *spk_buffer)
 {
-    if (NULL == dev || NULL == spk_buffer)
+    if (dev == NULL || spk_buffer == NULL)
     {
         return;
     }
@@ -155,24 +164,42 @@ void max98357a_drv_write_256_to_512(const max98357a_drv_t *dev, const int16_t *s
         extended_spk_buffer[2 * i + 1] = spk_buffer[i]; // Right
     }
 
-    i2s_write(dev->port, (void *)extended_spk_buffer, sizeof(extended_spk_buffer), &bytes_written, portMAX_DELAY);
+    esp_err_t result = i2s_write(dev->port,
+                                 (void *)extended_spk_buffer,
+                                 sizeof(extended_spk_buffer),
+                                 &bytes_written,
+                                 pdMS_TO_TICKS(MAX98357A_DRV_I2S_WRITE_TIMEOUT_MS));
+    if (result != ESP_OK)
+    {
+        /* Drop audio on timeout/error to keep the system responsive. */
+        return;
+    }
 }
 
 void max98357a_drv_write_256(const max98357a_drv_t *dev, const int16_t *spk_buffer)
 {
-    if (NULL == dev || NULL == spk_buffer)
+    if (dev == NULL || spk_buffer == NULL)
     {
         return;
     }
 
     size_t bytes_written;
 
-    i2s_write(dev->port, (void *)spk_buffer, sizeof(int16_t) * MAX98357A_DRV_SAMPLE_LEN_256, &bytes_written, portMAX_DELAY);
+    esp_err_t result = i2s_write(dev->port,
+                                 (void *)spk_buffer,
+                                 sizeof(int16_t) * MAX98357A_DRV_SAMPLE_LEN_256,
+                                 &bytes_written,
+                                 pdMS_TO_TICKS(MAX98357A_DRV_I2S_WRITE_TIMEOUT_MS));
+    if (result != ESP_OK)
+    {
+        /* Drop audio on timeout/error to keep the system responsive. */
+        return;
+    }
 }
 
 int max98357a_drv_clear_dma_buffer(const max98357a_drv_t *dev)
 {
-    if (NULL == dev)
+    if (dev == NULL)
     {
         return MAX98357A_DRV_ERROR;
     }
@@ -193,7 +220,7 @@ int max98357a_drv_clear_dma_buffer(const max98357a_drv_t *dev)
 
 int max98357a_drv_close(max98357a_drv_t *dev)
 {
-    if (NULL == dev)
+    if (dev == NULL)
     {
         return MAX98357A_DRV_ERROR;
     }
@@ -223,7 +250,7 @@ int max98357a_drv_close(max98357a_drv_t *dev)
 
 int max98357a_drv_set_gain(max98357a_drv_t *dev, bool high_gain)
 {
-    if (NULL == dev || 0 > dev->gain_pin)
+    if (dev == NULL || dev->gain_pin < 0)
     {
         return MAX98357A_DRV_ERROR;
     }
@@ -237,7 +264,7 @@ int max98357a_drv_set_gain(max98357a_drv_t *dev, bool high_gain)
      * LOW GAIN (high_gain = false):
      *   - GAIN pin = VDD (3.3V) -> 6dB gain (or 3dB if 100kΩ to VDD)
      */
-    if (true == high_gain)
+    if (high_gain == true)
     {
         /* Set pin to GND for HIGH gain */
         gpio_set_level(dev->gain_pin, 0);
