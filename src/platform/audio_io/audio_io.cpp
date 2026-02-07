@@ -35,7 +35,7 @@ static pcm1808_drv_t mic_drv_dev; // Microphone driver instance (PCM1808)
 
 /*
  * Mic resampling state.
- * We read 256 raw samples @ 48 kHz and decimate-by-6 into the 16 kHz logical audio domain.
+ * We read 256 raw samples @ 48 kHz and decimate-by-3 into the 16 kHz logical audio domain.
  * This is designed to be "non-blocking" at the frame-assembly level (may return NOT_READY_YET).
  */
 static int16_t mic_raw_48k_buffer[256] = {0};
