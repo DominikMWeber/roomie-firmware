@@ -6,8 +6,6 @@
  * COPYRIGHT NOTICE: (c) 2025 Dominik Weber. All rights reserved.
  */
 
-// TODO: System timing should be defined by the logical audio rate (8 kHz / 16 kHz), not by the ADC hardware rate (right?)
-
 /* ###### Includes ###### */
 #include "audio_io.h"
 
@@ -15,22 +13,25 @@
 #include "logging/app_log.h"
 #include "logging/app_base_log.h"
 #include "peripheral_config.h"
-// #include "inmp441_drv/inmp441_drv.h" // TODO: Make this configurable with a DEFINE
-#include "pcm1808_drv/pcm1808_drv.h"
 #include "max98357a_drv/max98357a_drv.h"
-// DSP includes
+
+#if ROOMIE_MIC_TYPE == 1 // PCM1808
+#include "pcm1808_drv/pcm1808_drv.h"
 #include "../../lib/emb_dsp_lib/include/emb_dsp/core/fir.h" // TODO: Replace with decim filter in /chains
+#else                                                       // INMP441
+#include "inmp441_drv/inmp441_drv.h"
+#endif
 
 /* ###### Private defines ###### */
-static const int AUDIO_IO_PCM_SAMPLE_RATE_HZ = 48000;
-
-#define AUDIO_IO_DECIM_FACTOR_48K_TO_8K 6
-#define AUDIO_IO_RAW_SAMPLE_LEN (AUDIO_FRAME_SAMPLES * AUDIO_IO_DECIM_FACTOR_48K_TO_8K) // NOTE: Make sure this is being a multiple of 256 so that xxx_drv_read_256() can fill it completely.
 
 /* ###### Private variables ###### */
-// static inmp441_drv_t mic_drv_dev;   // Microphone driver instance (INMP MEMS I2S)
-static pcm1808_drv_t mic_drv_dev;   // Microphone driver instance (PCM1808)
 static max98357a_drv_t spk_drv_dev; // Speaker driver instance
+
+#if ROOMIE_MIC_TYPE == 1 // PCM1808
+
+#define AUDIO_IO_DECIM_FACTOR_48K_TO_8K 6
+static const int AUDIO_IO_PCM_SAMPLE_RATE_HZ = 48000;
+static pcm1808_drv_t mic_drv_dev; // Microphone driver instance (PCM1808)
 
 /*
  * Mic resampling state.
@@ -41,11 +42,16 @@ static int16_t mic_raw_48k_buffer[256] = {0};
 static uint16_t mic_raw_48k_index = 256; // 0..256, 256 means "buffer empty"
 static uint8_t mic_decim_phase = 0;      // 0..(AUDIO_IO_DECIM_FACTOR_48K_TO_8K-1)
 static uint16_t mic_out_8k_index = 0;    // 0..AUDIO_IO_FRAME_SAMPLES
+#else
+static inmp441_drv_t mic_drv_dev; // Microphone driver instance (INMP MEMS I2S)
+#endif
 
 /* ###### Public function implementation ###### */
 int audio_io_init()
 {
     /* Microphone Setup */
+#if ROOMIE_MIC_TYPE == 1 // PCM1808
+
     static const pcm1808_drv_config_t mic_drv_config =
         {
             .port = I2S_MIC_PORT,
@@ -67,6 +73,30 @@ int audio_io_init()
     {
         return AUDIO_IO_ERROR;
     }
+
+#else // INMP441
+
+    const inmp441_drv_config_t mic_drv_config = {
+        .port = I2S_MIC_PORT,
+        .bck_pin = MIC_SCK_PIN,
+        .ws_pin = MIC_WS_PIN,
+        .data_in_pin = MIC_SD_PIN,
+        .sample_rate = AUDIO_FRAME_SAMPLE_RATE_HZ,
+        .gain_shift = INMP441_DRV_GAIN_16X,
+        .log =
+            {
+                .fn = app_base_log,
+                .tag = "drv.mic",
+                .level = BASE_LOG_INFO,
+            },
+    };
+
+    if (inmp441_drv_open(&mic_drv_dev, &mic_drv_config) != INMP441_DRV_OK)
+    {
+        return AUDIO_IO_ERROR;
+    }
+
+#endif
 
     /* Speaker Setup */
     const max98357a_drv_config_t spk_drv_config = {
@@ -99,6 +129,8 @@ int audio_io_read_frame(int16_t *buffer)
     {
         return AUDIO_IO_ERROR;
     }
+
+#if ROOMIE_MIC_TYPE == 1 // PCM1808
 
     /* Read a new raw 48 kHz block only when the previous one is fully consumed. */
     if (mic_raw_48k_index >= 256)
@@ -145,7 +177,16 @@ int audio_io_read_frame(int16_t *buffer)
     }
 
     mic_out_8k_index = 0;
+
     return AUDIO_IO_OK;
+#else // INMP441
+    if (inmp441_drv_read_256(&mic_drv_dev, buffer) != INMP441_DRV_OK)
+    {
+        return AUDIO_IO_ERROR;
+    }
+
+    return AUDIO_IO_OK;
+#endif
 }
 
 int audio_io_write_frame(const int16_t *buffer)
@@ -162,11 +203,16 @@ int audio_io_write_frame(const int16_t *buffer)
 
 void audio_io_clear_buffers()
 {
+#if ROOMIE_MIC_TYPE == 1 // PCM1808
     pcm1808_drv_clear_dma_buffer(&mic_drv_dev);
-    max98357a_drv_clear_dma_buffer(&spk_drv_dev);
 
     /* Reset resampling state to avoid mixing old/new audio after a clear. */
     mic_raw_48k_index = 256;
     mic_decim_phase = 0;
     mic_out_8k_index = 0;
+#else
+    inmp441_drv_clear_dma_buffer(&mic_drv_dev);
+#endif
+
+    max98357a_drv_clear_dma_buffer(&spk_drv_dev);
 }

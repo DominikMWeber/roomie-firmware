@@ -23,6 +23,8 @@ extern "C"
 #define AUDIO_IO_ERROR -1
 #define AUDIO_IO_READ_FRAME_NOT_READY_YET -2
 
+#define I
+
 /* Backwards-compatible aliases (prefer AUDIO_FRAME_* in new code). */
 #define AUDIO_IO_SYSTEM_SAMPLE_RATE_HZ AUDIO_FRAME_SAMPLE_RATE_HZ
 #define AUDIO_IO_FRAME_SAMPLES AUDIO_FRAME_SAMPLES
