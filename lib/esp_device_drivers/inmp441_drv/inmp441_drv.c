@@ -8,9 +8,18 @@
 //
 #include <driver/i2s.h>
 
+#include <freertos/FreeRTOS.h>
+#include <freertos/task.h>
+
 /* ###### Private defines ###### */
 #define INMP441_DRV_DMA_BUF_LEN 256    // DMA buffer size in samples
 #define INMP441_DRV_SAMPLE_LEN_256 256 // Application read size in samples
+
+/*
+ * Bounded read timeout to avoid stalling the whole system if I2S stops.
+ * At 16 kHz, 256 samples take 16 ms; at 48 kHz, 256 samples take ~5.33 ms.
+ */
+#define INMP441_DRV_I2S_READ_TIMEOUT_MS 20
 
 /* ###### Private variables ###### */
 static const int INMP441_DRV_NOISE_THRESHOLD = 0; // According to a signed 16 bit value.
@@ -20,20 +29,20 @@ static const int INMP441_DRV_NOISE_THRESHOLD = 0; // According to a signed 16 bi
 /* ###### Public function implementation ###### */
 int inmp441_drv_open(inmp441_drv_t *dev, const inmp441_drv_config_t *cfg)
 {
-    if (NULL == dev || NULL == cfg)
+    if (dev == NULL || cfg == NULL)
     {
         return INMP441_DRV_ERROR;
     }
 
     /* Prevent double initialization */
-    if (true == dev->initialized)
+    if (dev->initialized == true)
     {
         BASE_LOG(cfg->log, BASE_LOG_WARN, "I2S microphone already initialized");
         return INMP441_DRV_OK;
     }
 
     /* Validate configuration parameters */
-    if (INMP441_DRV_MIN_GAIN_SHIFT > cfg->gain_shift || INMP441_DRV_MAX_GAIN_SHIFT < cfg->gain_shift)
+    if (cfg->gain_shift < INMP441_DRV_MIN_GAIN_SHIFT || cfg->gain_shift > INMP441_DRV_MAX_GAIN_SHIFT)
     {
         BASE_LOG(cfg->log, BASE_LOG_ERROR,
                  "invalid gain shift");
@@ -41,7 +50,7 @@ int inmp441_drv_open(inmp441_drv_t *dev, const inmp441_drv_config_t *cfg)
         return INMP441_DRV_ERROR;
     }
 
-    if (0 >= cfg->sample_rate)
+    if (cfg->sample_rate <= 0)
     {
         BASE_LOG(cfg->log, BASE_LOG_ERROR,
                  "invalid sample rate");
@@ -118,21 +127,40 @@ int inmp441_drv_open(inmp441_drv_t *dev, const inmp441_drv_config_t *cfg)
 int inmp441_drv_read_256(const inmp441_drv_t *dev, int16_t *mic_buffer)
 {
     /* Parameter validation */
-    if (NULL == dev || NULL == mic_buffer)
+    if (dev == NULL || mic_buffer == NULL)
     {
         return INMP441_DRV_ERROR; // Early return for invalid parameters, don't log to avoid spam.
     }
 
     /* Read 24 bit sample via I2S and DMA. */
     int32_t raw_buffer[INMP441_DRV_SAMPLE_LEN_256];
-    size_t bytes_read;
+    size_t bytes_read = 0;
 
-    esp_err_t result = i2s_read(dev->port, (void *)raw_buffer, sizeof(raw_buffer), &bytes_read, portMAX_DELAY);
+    esp_err_t result = i2s_read(dev->port,
+                                (void *)raw_buffer,
+                                sizeof(raw_buffer),
+                                &bytes_read,
+                                pdMS_TO_TICKS(INMP441_DRV_I2S_READ_TIMEOUT_MS));
 
-    /* Validate I2S read operation */
-    if (result != ESP_OK || bytes_read != sizeof(raw_buffer))
+    /* On timeout/partial availability, i2s_read may return fewer bytes. */
+    if (result != ESP_OK)
     {
-        return INMP441_DRV_ERROR; // Don't log to avoid spam.
+        if (result != ESP_ERR_TIMEOUT)
+        {
+            return INMP441_DRV_ERROR; // Don't log to avoid spam.
+        }
+    }
+
+    /* Defensive: must be sample-aligned (32-bit words). */
+    if ((bytes_read % sizeof(int32_t)) != 0)
+    {
+        return INMP441_DRV_ERROR;
+    }
+
+    const size_t samples_read = bytes_read / sizeof(int32_t);
+    for (size_t i = samples_read; i < (size_t)INMP441_DRV_SAMPLE_LEN_256; i++)
+    {
+        raw_buffer[i] = 0;
     }
 
     /*
@@ -144,7 +172,7 @@ int inmp441_drv_read_256(const inmp441_drv_t *dev, int16_t *mic_buffer)
         /* 32 bit > 24 bit. */
         int32_t sample = raw_buffer[i] >> 8;
 
-        if (sample & 0x00800000) // two-complements sign extention
+        if ((sample & 0x00800000) != 0) // two-complements sign extention
         {
             sample |= 0xFF000000;
         }
@@ -184,7 +212,7 @@ int inmp441_drv_read_256(const inmp441_drv_t *dev, int16_t *mic_buffer)
 
 int inmp441_drv_clear_dma_buffer(const inmp441_drv_t *dev)
 {
-    if (NULL == dev)
+    if (dev == NULL)
     {
         return INMP441_DRV_ERROR;
     }
@@ -205,7 +233,7 @@ int inmp441_drv_clear_dma_buffer(const inmp441_drv_t *dev)
 
 int inmp441_drv_close(inmp441_drv_t *dev)
 {
-    if (NULL == dev)
+    if (dev == NULL)
     {
         return INMP441_DRV_ERROR;
     }
