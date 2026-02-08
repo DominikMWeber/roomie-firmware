@@ -17,8 +17,8 @@
 /* v2: UDP payload starts with a small header (magic/version/flags/seq), then PCM16 samples. */
 #define AUDIO_STREAM_PROTOCOL_VERSION_V2 2
 
-/* Current protocol version emitted by TX (when implemented). */
-#define AUDIO_STREAM_PROTOCOL_VERSION AUDIO_STREAM_PROTOCOL_VERSION_V1
+/* Current protocol version emitted/accepted by TX/RX. */
+#define AUDIO_STREAM_PROTOCOL_VERSION AUDIO_STREAM_PROTOCOL_VERSION_V2
 
 /* ###### Sizes ###### */
 
@@ -53,6 +53,10 @@ typedef struct __attribute__((packed))
 
 #define AUDIO_STREAM_UDP_HEADER_BYTES_V2 ((uint16_t)sizeof(audio_stream_v2_header_t))
 #define AUDIO_STREAM_UDP_PACKET_BYTES_V2 (AUDIO_STREAM_UDP_HEADER_BYTES_V2 + AUDIO_STREAM_UDP_PAYLOAD_BYTES_V1)
+
+/* Active (current) wire-format sizes. */
+#define AUDIO_STREAM_UDP_HEADER_BYTES AUDIO_STREAM_UDP_HEADER_BYTES_V2
+#define AUDIO_STREAM_UDP_PACKET_BYTES AUDIO_STREAM_UDP_PACKET_BYTES_V2
 
 #if defined(__cplusplus)
 static_assert(sizeof(audio_stream_v2_header_t) == 8, "audio_stream_v2_header_t must be 8 bytes");

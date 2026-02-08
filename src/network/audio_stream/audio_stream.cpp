@@ -41,8 +41,7 @@ static bool rx_started = false;
 static uint32_t rx_seq = 0;
 
 /* ###### TX FIFO ADC buffering/timing (8 kHz) ###### */
-#define AUDIO_STREAM_TX_FIFO_CAPACITY_FRAMES 8
-// NOTE: No prefilling needed for TX, since we want to send as fast as possible, we assume there is no jitter in reading out sensor values
+#define AUDIO_STREAM_TX_FIFO_CAPACITY_FRAMES 8 // NOTE: No prefilling needed for TX, since we want to send as fast as possible; we assume there is no jitter in reading out sensor values
 static audio_frame_t tx_fifo_storage[AUDIO_STREAM_TX_FIFO_CAPACITY_FRAMES];
 static audio_frame_fifo_t tx_fifo;
 static audio_tick_t tx_tick;
@@ -50,6 +49,29 @@ static bool tx_initialized = false;
 static uint32_t tx_seq = 0;
 
 /* ###### Private functions ###### */
+
+static void _audio_stream_udp_drain_current_packet(int packet_size)
+{
+    uint8_t dump[128];
+
+    int remaining = packet_size;
+    while (remaining > 0)
+    {
+        int chunk = remaining;
+        if (chunk > (int)sizeof(dump))
+        {
+            chunk = (int)sizeof(dump);
+        }
+
+        const int bytes_read = udp.read((char *)dump, chunk);
+        if (bytes_read <= 0)
+        {
+            break;
+        }
+
+        remaining -= bytes_read;
+    }
+}
 /**
  * @brief Initialize RX FIFO buffer and initialize audio tick for RX. Do nothing, if already initialized.
  */
@@ -130,9 +152,7 @@ static void _audio_stream_flush_rx()
 
     while (packet_size > 0)
     {
-        /* NOTE: Drains one v1 audio payload per packet. */
-        uint8_t dump[AUDIO_STREAM_UDP_PAYLOAD_BYTES];
-        udp.read((char *)dump, sizeof(dump));
+        _audio_stream_udp_drain_current_packet(packet_size);
 
         packet_size = udp.parsePacket();
     }
@@ -239,16 +259,24 @@ void audio_stream_loop()
             {
                 audio_frame_t out;
 
+                audio_stream_v2_header_t header;
+                header.magic[0] = AUDIO_STREAM_V2_MAGIC_0;
+                header.magic[1] = AUDIO_STREAM_V2_MAGIC_1;
+                header.version = (uint8_t)AUDIO_STREAM_PROTOCOL_VERSION_V2;
+                header.flags = 0;
+                header.seq = tx_seq++;
+                out.seq = header.seq;
+
                 if (audio_frame_fifo_pop(&tx_fifo, &out) != AUDIO_FRAME_FIFO_OK)
                 {
                     memcpy(out.samples, silence, sizeof(out.samples));
-                    out.seq = tx_seq;
                 }
 
                 /* Blocking (at least briefly) WiFi/UDP sending. */
-                udp.beginPacket(remote_ip, UDP_PORT);                   // prepare 1/2
-                udp.write((uint8_t *)out.samples, sizeof(out.samples)); // prepare 2/2
-                udp.endPacket();                                        // send here (might block briefly)
+                udp.beginPacket(remote_ip, UDP_PORT);
+                udp.write((const uint8_t *)&header, sizeof(header));
+                udp.write((uint8_t *)out.samples, sizeof(out.samples));
+                udp.endPacket();
                 // TODO: check return codes of UDP for dropped frames
             }
 
@@ -268,11 +296,36 @@ void audio_stream_loop()
             /* Drop packets which come from this device, e.g. by broadcast, to avoid local echo/feedback. */
             if (udp.remoteIP() == WiFi.localIP())
             {
-                uint8_t dump[AUDIO_STREAM_UDP_PAYLOAD_BYTES];
-
-                udp.read((char *)dump, sizeof(dump));
+                _audio_stream_udp_drain_current_packet(packet_size);
                 packet_size = udp.parsePacket();
 
+                continue;
+            }
+
+            /* Check if the packet size corresponds to the v2 packet size. If not reject it and flush UDP buffer. */
+            if (packet_size != (int)AUDIO_STREAM_UDP_PACKET_BYTES)
+            {
+                _audio_stream_udp_drain_current_packet(packet_size);
+                packet_size = udp.parsePacket();
+                continue;
+            }
+
+            /* Read and parse the v2 header (same order as udp.write above)*/
+            audio_stream_v2_header_t header;
+            const int header_bytes = udp.read((char *)&header, (int)sizeof(header));
+            if (header_bytes != (int)sizeof(header))
+            {
+                _audio_stream_udp_drain_current_packet(packet_size - header_bytes);
+                packet_size = udp.parsePacket();
+                continue;
+            }
+
+            if (header.magic[0] != AUDIO_STREAM_V2_MAGIC_0 ||
+                header.magic[1] != AUDIO_STREAM_V2_MAGIC_1 ||
+                header.version != (uint8_t)AUDIO_STREAM_PROTOCOL_VERSION_V2)
+            {
+                _audio_stream_udp_drain_current_packet(packet_size - (int)sizeof(header));
+                packet_size = udp.parsePacket();
                 continue;
             }
 
@@ -282,7 +335,7 @@ void audio_stream_loop()
 
             if (bytes_read == (int)sizeof(frame.samples))
             {
-                frame.seq = rx_seq++;
+                frame.seq = header.seq;
                 (void)audio_frame_fifo_push(&rx_fifo, &frame);
             }
 
