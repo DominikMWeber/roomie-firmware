@@ -6,6 +6,7 @@
  * COPYRIGHT NOTICE: (c) 2025 Dominik Weber. All rights reserved.
  */
 #include "audio_stream.h"
+#include "audio_stream_protocol.h"
 #include <Arduino.h>
 #include <WiFiUdp.h>
 #include <string.h>
@@ -125,10 +126,15 @@ static void _audio_stream_tx_reset()
  */
 static void _audio_stream_flush_rx()
 {
-    while (udp.parsePacket() > 0)
+    int packet_size = udp.parsePacket();
+
+    while (packet_size > 0)
     {
-        uint8_t dump[512];
+        /* NOTE: Drains one v1 audio payload per packet. */
+        uint8_t dump[AUDIO_STREAM_UDP_PAYLOAD_BYTES];
         udp.read((char *)dump, sizeof(dump));
+
+        packet_size = udp.parsePacket();
     }
 
     _audio_stream_rx_reset();
@@ -250,28 +256,37 @@ void audio_stream_loop()
             due--;
         }
     }
-    // TODO: Understand and comment the vibe coded receiver code
-    else // role: receiver
+    else // Role: receiver
     {
         _audio_stream_rx_init_once();
 
-        int packetSize;
-        while ((packetSize = udp.parsePacket()) > 0)
+        int packet_size = udp.parsePacket();
+
+        /* Read all UDP packets in the UDP buffer. */
+        while (packet_size > 0)
         {
+            /* Drop packets which come from this device, e.g. by broadcast, to avoid local echo/feedback. */
             if (udp.remoteIP() == WiFi.localIP())
             {
-                uint8_t dump[512];
+                uint8_t dump[AUDIO_STREAM_UDP_PAYLOAD_BYTES];
+
                 udp.read((char *)dump, sizeof(dump));
+                packet_size = udp.parsePacket();
+
                 continue;
             }
 
+            /* Create audio frame for each UDP packet. Each UDP packet yields one audio frame. */
             audio_frame_t frame;
-            const int bytesRead = udp.read((char *)frame.samples, sizeof(frame.samples));
-            if (bytesRead == (int)sizeof(frame.samples))
+            const int bytes_read = udp.read((char *)frame.samples, sizeof(frame.samples));
+
+            if (bytes_read == (int)sizeof(frame.samples))
             {
                 frame.seq = rx_seq++;
                 (void)audio_frame_fifo_push(&rx_fifo, &frame);
             }
+
+            packet_size = udp.parsePacket();
         }
 
         const uint64_t now_us = get_audio_tick_now_us();
