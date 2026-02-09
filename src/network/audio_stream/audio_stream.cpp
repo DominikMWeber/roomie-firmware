@@ -18,10 +18,14 @@
 #include "platform/audio_pipeline/audio_frame_fifo.h"
 #include "platform/audio_pipeline/audio_tick.h"
 #include "platform/audio_io/audio_io.h"
+#include "peripheral_config.h"
 
+/* WiFI UDP */
 static WiFiUDP udp;
-static const int UDP_PORT = 4210; // TODO: Put UDP port to config file or make it a default config
+static const int UDP_PORT = AUDIO_STREAM_UDP_PORT;
 static IPAddress remote_ip;
+
+/* Half-duplex sender / receiver role management */
 static volatile bool role_sender = false;
 
 /* Tick catch-up policy */
@@ -41,7 +45,7 @@ static bool rx_started = false;
 static uint32_t rx_seq = 0;
 static bool rx_seq_valid = false;
 
-/* ###### TX FIFO ADC buffering/timing (8 kHz) ###### */
+/* ###### TX FIFO ADC buffering/timing (16 kHz) ###### */
 #define AUDIO_STREAM_TX_FIFO_CAPACITY_FRAMES 8 // NOTE: No prefilling needed for TX, since we want to send as fast as possible; we assume there is no jitter in reading out sensor values
 static audio_frame_t tx_fifo_storage[AUDIO_STREAM_TX_FIFO_CAPACITY_FRAMES];
 static audio_frame_fifo_t tx_fifo;

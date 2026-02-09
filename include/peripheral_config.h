@@ -46,6 +46,9 @@ extern "C"
 #define SD_SPI_SCK_PIN 18
 #define SD_SPI_CS_PIN 5
 
+/* Configuration for UDP audio stream */
+#define AUDIO_STREAM_UDP_PORT 4210
+
 #ifdef __cplusplus
 }
 #endif
