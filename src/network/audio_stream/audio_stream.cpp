@@ -1,6 +1,18 @@
 /** @file audio_stream.cpp
  *
- * @brief UDP audio streaming helper.
+ * @brief Half-duplex UDP PCM audio stream (sender/receiver).
+ *
+ * @details
+ * Implements a small real-time audio pipeline on top of UDP:
+ * - Sender role: reads PCM frames from the microphone (`audio_io_read_frame()`), buffers them in a FIFO,
+ *   and transmits one UDP datagram per audio frame.
+ * - Receiver role: parses incoming datagrams, buffers frames in an RX FIFO, and plays them out on a tick.
+ *
+ * Packet format: protocol v2 (see `audio_stream_protocol.h`) with a fixed header (magic/version/flags/seq)
+ * followed by one PCM frame payload. The `seq` value is assigned when frames are created (mic or generated
+ * silence on underrun). Gaps in received `seq` indicate missing frames anywhere between capture and playback.
+ *
+ * Configuration: UDP port is provided by `peripheral_config.h`.
  *
  * @par
  * COPYRIGHT NOTICE: (c) 2025 Dominik Weber. All rights reserved.
