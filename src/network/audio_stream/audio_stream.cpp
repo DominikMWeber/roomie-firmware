@@ -39,6 +39,7 @@ static audio_tick_t rx_tick;
 static bool rx_initialized = false;
 static bool rx_started = false;
 static uint32_t rx_seq = 0;
+static bool rx_seq_valid = false;
 
 /* ###### TX FIFO ADC buffering/timing (8 kHz) ###### */
 #define AUDIO_STREAM_TX_FIFO_CAPACITY_FRAMES 8 // NOTE: No prefilling needed for TX, since we want to send as fast as possible; we assume there is no jitter in reading out sensor values
@@ -96,6 +97,7 @@ static void _audio_stream_rx_init_once()
 
     rx_started = false;
     rx_seq = 0;
+    rx_seq_valid = false;
     rx_initialized = true;
 }
 
@@ -108,6 +110,7 @@ static void _audio_stream_rx_reset()
     audio_frame_fifo_clear(&rx_fifo);
     rx_started = false;
     rx_seq = 0;
+    rx_seq_valid = false;
 
     audio_tick_reset(&rx_tick, get_audio_tick_now_us());
 }
@@ -342,18 +345,47 @@ void audio_stream_loop()
             }
 
             /* Create audio frame for each UDP packet. Each UDP packet yields one audio frame. */
-            audio_frame_t frame;
-            const int bytes_read = udp.read((char *)frame.samples, sizeof(frame.samples));
+            audio_frame_t frame_in_fifo_rx;
+            const int bytes_read = udp.read((char *)frame_in_fifo_rx.samples, sizeof(frame_in_fifo_rx.samples));
 
-            if (bytes_read == (int)sizeof(frame.samples))
+            if (bytes_read == (int)sizeof(frame_in_fifo_rx.samples))
             {
-                frame.seq = header.seq;
-                (void)audio_frame_fifo_push(&rx_fifo, &frame);
+                frame_in_fifo_rx.seq = header.seq;
+
+                if (rx_seq_valid == false)
+                {
+                    rx_seq = header.seq + 1U;
+                    rx_seq_valid = true;
+                }
+                else
+                {
+                    if (header.seq > rx_seq)
+                    {
+                        const uint32_t missing = header.seq - rx_seq;
+                        APP_LOGD("RX missing %lu frame(s): expected %lu got %lu",
+                                 (unsigned long)missing,
+                                 (unsigned long)rx_seq,
+                                 (unsigned long)header.seq);
+
+                        rx_seq = header.seq + 1U;
+                    }
+                    else if (header.seq == rx_seq)
+                    {
+                        rx_seq++;
+                    }
+                    else
+                    {
+                        /* Old/out-of-order packet: don't move rx_seq backwards. */
+                    }
+                }
+
+                audio_frame_fifo_push(&rx_fifo, &frame_in_fifo_rx);
             }
 
             packet_size = udp.parsePacket();
         }
 
+        /* From here: Read frames from RX FIFO after AUDIO_STREAM_RX_PREFILL_FRAMES is reached. */
         const uint64_t now_us = get_audio_tick_now_us();
         uint16_t due = get_audio_tick_due(&rx_tick, now_us, AUDIO_STREAM_TICK_MAX_DUE);
 
@@ -379,6 +411,7 @@ void audio_stream_loop()
             due = 1;
         }
 
+        /* Read all reaming audio frames in the RX FIFO. */
         while (due > 0)
         {
             if (rx_started == false)
@@ -391,19 +424,20 @@ void audio_stream_loop()
 
             if (rx_started == true)
             {
-                audio_frame_t out;
-                if (audio_frame_fifo_pop(&rx_fifo, &out) == AUDIO_FRAME_FIFO_OK)
+                audio_frame_t frame_out_fifo_rx;
+
+                if (audio_frame_fifo_pop(&rx_fifo, &frame_out_fifo_rx) == AUDIO_FRAME_FIFO_OK)
                 {
-                    (void)audio_io_write_frame(out.samples);
+                    audio_io_write_frame(frame_out_fifo_rx.samples);
                 }
                 else
                 {
-                    (void)audio_io_write_frame(silence);
+                    audio_io_write_frame(silence);
                 }
             }
             else
             {
-                (void)audio_io_write_frame(silence);
+                audio_io_write_frame(silence);
             }
 
             due--;
