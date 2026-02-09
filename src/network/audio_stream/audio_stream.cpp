@@ -23,7 +23,7 @@
 #include <WiFiUdp.h>
 #include <string.h>
 // Logging includes
-#define APP_LOG_TAG "audio.stream"
+#define APP_LOG_TAG "network.audiostream"
 #include "logging/app_log.h"
 // Application includes
 #include "platform/audio_pipeline/audio_frame.h"
