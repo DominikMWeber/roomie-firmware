@@ -47,6 +47,10 @@ static audio_frame_fifo_t tx_fifo;
 static audio_tick_t tx_tick;
 static bool tx_initialized = false;
 static uint32_t tx_seq = 0;
+/* NOTE on tx_seq:
+tx_seq counts every audio frame created on the sender side (mic frames pushed into the TX FIFO + generated silence frames on FIFO underrun).
+It does not count frames that were dropped/overwritten in the FIFO or any extra “send attempts” beyond those created frames.
+By doing this, the receiver can detect dropped/missing frames in the end-to-end pipeline (e.g., TX FIFO drops, network loss, RX FIFO drops) by observing gaps in seq. */
 
 /* ###### Private functions ###### */
 
@@ -207,6 +211,7 @@ void audio_stream_loop()
     static int16_t silence[AUDIO_FRAME_SAMPLES] = {0};
     static int16_t mic_udp_buffer[AUDIO_FRAME_SAMPLES];
 
+    /* ============== ROLE: SENDER ============== */
     if (role_sender == true)
     {
         /* Start with fresh TX buffer when role switched to sender. */
@@ -214,14 +219,16 @@ void audio_stream_loop()
 
         if (audio_io_read_frame(mic_udp_buffer) == AUDIO_IO_OK)
         {
-            audio_frame_t in;
+            audio_frame_t frame_in_fifo_tx;
 
             /* Directly copy samples from mic buffer to audio frame since they have the same sample rate. */
-            memcpy(in.samples, mic_udp_buffer, sizeof(in.samples));
-            in.seq = tx_seq++; // sequence number counts the audio frames, not samples.
+            memcpy(frame_in_fifo_tx.samples, mic_udp_buffer, sizeof(frame_in_fifo_tx.samples));
+            frame_in_fifo_tx.seq = tx_seq;
+            tx_seq++; // sequence number counts the audio frames, not samples.
 
-            audio_frame_fifo_push(&tx_fifo, &in);
+            audio_frame_fifo_push(&tx_fifo, &frame_in_fifo_tx);
         }
+        // else: Failed to read audio frame -> no frame will be pushed to the TX FIFO.
 
         /* Check if we are late transmitting audio frames. */
         const uint64_t now_us = get_audio_tick_now_us();
@@ -257,25 +264,29 @@ void audio_stream_loop()
         {
             if (remote_ip != IPAddress()) // if remote IP is set
             {
-                audio_frame_t out;
+                audio_frame_t frame_out_fifo_tx;
 
                 audio_stream_v2_header_t header;
                 header.magic[0] = AUDIO_STREAM_V2_MAGIC_0;
                 header.magic[1] = AUDIO_STREAM_V2_MAGIC_1;
                 header.version = (uint8_t)AUDIO_STREAM_PROTOCOL_VERSION_V2;
                 header.flags = 0;
-                header.seq = tx_seq++;
-                out.seq = header.seq;
 
-                if (audio_frame_fifo_pop(&tx_fifo, &out) != AUDIO_FRAME_FIFO_OK)
+                if (audio_frame_fifo_pop(&tx_fifo, &frame_out_fifo_tx) != AUDIO_FRAME_FIFO_OK)
                 {
-                    memcpy(out.samples, silence, sizeof(out.samples));
+                    /* If there are no frames in the FIFO, create a silence frame and advance tx_seq. */
+                    memcpy(frame_out_fifo_tx.samples, silence, sizeof(frame_out_fifo_tx.samples));
+
+                    frame_out_fifo_tx.seq = tx_seq;
+                    tx_seq++;
                 }
+
+                header.seq = frame_out_fifo_tx.seq;
 
                 /* Blocking (at least briefly) WiFi/UDP sending. */
                 udp.beginPacket(remote_ip, UDP_PORT);
                 udp.write((const uint8_t *)&header, sizeof(header));
-                udp.write((uint8_t *)out.samples, sizeof(out.samples));
+                udp.write((uint8_t *)frame_out_fifo_tx.samples, sizeof(frame_out_fifo_tx.samples));
                 udp.endPacket();
                 // TODO: check return codes of UDP for dropped frames
             }
@@ -284,7 +295,8 @@ void audio_stream_loop()
             due--;
         }
     }
-    else // Role: receiver
+    /* ============== ROLE: RECEIVER ============== */
+    else
     {
         _audio_stream_rx_init_once();
 
