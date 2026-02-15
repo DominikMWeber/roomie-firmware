@@ -9,7 +9,7 @@
 /* ###### Includes ###### */
 #include "audio_io.h"
 
-#define APP_LOG_TAG "audio.io"
+#define APP_LOG_TAG "platform.audio.io"
 #include "logging/app_log.h"
 #include "logging/app_base_log.h"
 #include "peripheral_config.h"
@@ -71,6 +71,7 @@ int audio_io_init()
 
     if (pcm1808_drv_open(&mic_drv_dev, &mic_drv_config) != PCM1808_DRV_OK)
     {
+        APP_LOGE("Error opening PCM1808 microphone driver.");
         return AUDIO_IO_ERROR;
     }
 
@@ -87,12 +88,14 @@ int audio_io_init()
             {
                 .fn = app_base_log,
                 .tag = "drv.mic",
-                .level = BASE_LOG_INFO,
+                .level = BASE_LOG_DEBUG,
             },
     };
 
+    APP_LOGD("Attempting to open INMP441 microphone driver.");
     if (inmp441_drv_open(&mic_drv_dev, &mic_drv_config) != INMP441_DRV_OK)
     {
+        APP_LOGE("Error opening INMP441 microphone driver.");
         return AUDIO_IO_ERROR;
     }
 
@@ -111,15 +114,18 @@ int audio_io_init()
             {
                 .fn = app_base_log,
                 .tag = "drv.spk",
-                .level = BASE_LOG_INFO,
+                .level = BASE_LOG_DEBUG,
             },
     };
 
+    APP_LOGD("Attempting to open MAX98357 speaker driver.");
     if (max98357a_drv_open(&spk_drv_dev, &spk_drv_config) != MAX98357A_DRV_OK)
     {
+        APP_LOGE("Error opening MAX98357 speaker driver.");
         return AUDIO_IO_ERROR;
     }
 
+    APP_LOGI("Audio io platform initialized.");
     return AUDIO_IO_OK;
 }
 

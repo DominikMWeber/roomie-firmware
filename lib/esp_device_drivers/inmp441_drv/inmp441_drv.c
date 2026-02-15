@@ -37,7 +37,7 @@ int inmp441_drv_open(inmp441_drv_t *dev, const inmp441_drv_config_t *cfg)
     /* Prevent double initialization */
     if (dev->initialized == true)
     {
-        BASE_LOG(cfg->log, BASE_LOG_WARN, "I2S microphone already initialized");
+        BASE_LOG(cfg->log, BASE_LOG_WARN, "I2S microphone already initialized.");
         return INMP441_DRV_OK;
     }
 
@@ -45,7 +45,7 @@ int inmp441_drv_open(inmp441_drv_t *dev, const inmp441_drv_config_t *cfg)
     if (cfg->gain_shift < INMP441_DRV_MIN_GAIN_SHIFT || cfg->gain_shift > INMP441_DRV_MAX_GAIN_SHIFT)
     {
         BASE_LOG(cfg->log, BASE_LOG_ERROR,
-                 "invalid gain shift");
+                 "invalid gain shift.");
 
         return INMP441_DRV_ERROR;
     }
@@ -53,7 +53,7 @@ int inmp441_drv_open(inmp441_drv_t *dev, const inmp441_drv_config_t *cfg)
     if (cfg->sample_rate <= 0)
     {
         BASE_LOG(cfg->log, BASE_LOG_ERROR,
-                 "invalid sample rate");
+                 "invalid sample rate.");
 
         return INMP441_DRV_ERROR;
     }
@@ -82,31 +82,38 @@ int inmp441_drv_open(inmp441_drv_t *dev, const inmp441_drv_config_t *cfg)
         .data_out_num = I2S_PIN_NO_CHANGE,
         .data_in_num = cfg->data_in_pin};
 
+    BASE_LOG(cfg->log, BASE_LOG_DEBUG,
+             "Attempting to install I2S driver on port %d.", cfg->port);
     if (i2s_driver_install(cfg->port, &mic_config, 0, NULL) != ESP_OK)
     {
         BASE_LOG(cfg->log, BASE_LOG_ERROR,
-                 "Failed installing I2S on port %d", cfg->port);
+                 "Failed installing I2S on port %d.", cfg->port);
 
         return INMP441_DRV_ERROR;
     }
 
+    BASE_LOG(cfg->log, BASE_LOG_DEBUG,
+             "Attempting to set I2S pins (BCK:%d WS:%d DIN:%d).",
+             cfg->bck_pin, cfg->ws_pin, cfg->data_in_pin);
     if (i2s_set_pin(cfg->port, &mic_pins) != ESP_OK)
     {
         i2s_driver_uninstall(cfg->port); // Cleanup on failure
 
         BASE_LOG(cfg->log, BASE_LOG_ERROR,
-                 "Failed setting I2S pins (BCK:%d WS:%d DIN:%d)",
+                 "Failed setting I2S pins (BCK:%d WS:%d DIN:%d).",
                  cfg->bck_pin, cfg->ws_pin, cfg->data_in_pin);
 
         return INMP441_DRV_ERROR;
     }
 
+    BASE_LOG(cfg->log, BASE_LOG_DEBUG,
+             "Attempting to zero I2S DMA buffer.");
     if (i2s_zero_dma_buffer(cfg->port) != ESP_OK)
     {
         i2s_driver_uninstall(cfg->port); // Cleanup on failure
 
         BASE_LOG(cfg->log, BASE_LOG_ERROR,
-                 "Failed zeroing I2S DMA buffer");
+                 "Failed zeroing I2S DMA buffer.");
 
         return INMP441_DRV_ERROR;
     }

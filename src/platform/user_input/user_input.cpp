@@ -8,7 +8,7 @@
 #include "user_input.h"
 #include <Arduino.h>
 
-#define APP_LOG_TAG "app.user.input"
+#define APP_LOG_TAG "platform.user.input"
 #include "logging/app_log.h"
 #include "logging/app_base_log.h"
 #include "peripheral_config.h"
@@ -61,20 +61,20 @@ int user_input_init()
     /* Initialize button drivers */
     if (btn_drv_open(&green_button, &green_cfg) != BTN_DRV_OK)
     {
-        APP_LOGE("Failed to open button driver for: green button");
+        APP_LOGE("Failed to open button driver for: green button.");
         return USER_INPUT_ERROR;
     }
 
     if (btn_drv_open(&red_button, &red_cfg) != BTN_DRV_OK)
     {
-        APP_LOGE("Failed to open button driver for: red button");
+        APP_LOGE("Failed to open button driver for: red button.");
         return USER_INPUT_ERROR;
     }
 
     red_button_press_start = 0;
     factory_reset_triggered = false;
 
-    APP_LOGI("Hardware for user input initialized");
+    APP_LOGI("Hardware for user input initialized.");
     return USER_INPUT_OK;
 }
 

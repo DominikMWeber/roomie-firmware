@@ -40,12 +40,14 @@ void call_session_init_hw()
     if (audio_io_init() != AUDIO_IO_OK) // TODO: Shouldnt this be done in audio_stream?
     {
         // TODO: + Implement proper error handling and recovery
+        APP_LOGE("Error initializing audio io platform.");
         return;
     }
 
     if (audio_playback_init() != AUDIO_PLAYBACK_OK)
     {
         // TODO: + Implement proper error handling and recovery
+        APP_LOGE("Error initializing audio playback platform.");
         return;
     }
 
@@ -65,8 +67,11 @@ void call_session_init_hw()
     if (rgb_led_open(&rgb_led_dev, &rgb_led_config) != RGB_LED_DRV_OK)
     {
         // TODO: + Implement proper error handling and recovery
+        APP_LOGE("Error initializing RGB LED platform.");
         return;
     }
+
+    APP_LOGI("Hardware for call session initialized.");
 }
 
 void call_session_init_nw()

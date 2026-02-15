@@ -15,13 +15,13 @@
 /* ###### Public function implementation ###### */
 int sd_drv_open(sd_drv_t *dev, const sd_drv_config_t *cfg)
 {
-    if (NULL == dev || NULL == cfg)
+    if (dev == NULL || cfg == NULL)
     {
         return SD_DRV_ERROR;
     }
 
     /* Initialize only once */
-    if (true == dev->initialized)
+    if (dev->initialized == true)
     {
         BASE_LOG(cfg->log, BASE_LOG_WARN, "SD card already initialized");
         return SD_DRV_OK;
@@ -43,7 +43,7 @@ int sd_drv_open(sd_drv_t *dev, const sd_drv_config_t *cfg)
 
     esp_err_t ret = spi_bus_initialize((spi_host_device_t)host.slot, &bus_cfg, SPI_DMA_CH_AUTO);
 
-    if (ESP_OK != ret)
+    if (ret != ESP_OK)
     {
         BASE_LOG(cfg->log, BASE_LOG_ERROR, "Failed to initialize SPI bus");
         return SD_DRV_ERROR;
@@ -63,9 +63,9 @@ int sd_drv_open(sd_drv_t *dev, const sd_drv_config_t *cfg)
     sdmmc_card_t *card;
     ret = esp_vfs_fat_sdspi_mount(MOUNT_POINT, &host, &slot_config, &mount_config, &card);
 
-    if (ESP_OK != ret)
+    if (ret != ESP_OK)
     {
-        if (ESP_FAIL == ret)
+        if (ret == ESP_FAIL)
         {
             BASE_LOG(cfg->log, BASE_LOG_ERROR, "Failed to mount filesystem");
         }
@@ -89,7 +89,7 @@ int sd_drv_open(sd_drv_t *dev, const sd_drv_config_t *cfg)
 
 int sd_drv_open_file(sd_drv_t *dev, const char *path, FILE **file)
 {
-    if (NULL == dev || NULL == path || NULL == file || false == dev->initialized)
+    if (dev == NULL || path == NULL || file == NULL || dev->initialized == false)
     {
         BASE_LOG(dev->log, BASE_LOG_ERROR, "SD card not initialized");
         return SD_DRV_ERROR;
@@ -102,7 +102,7 @@ int sd_drv_open_file(sd_drv_t *dev, const char *path, FILE **file)
     /* Open file for reading */
     *file = fopen(full_path, "rb");
 
-    if (NULL == *file)
+    if (*file == NULL)
     {
         BASE_LOG(dev->log, BASE_LOG_ERROR, "Failed to open file: %s", full_path);
         return SD_DRV_ERROR;
@@ -114,14 +114,14 @@ int sd_drv_open_file(sd_drv_t *dev, const char *path, FILE **file)
 
 int sd_drv_read(FILE *file, uint8_t *buffer, size_t len)
 {
-    if (NULL == file || NULL == buffer)
+    if (file == NULL || buffer == NULL)
     {
         return SD_DRV_ERROR;
     }
 
     size_t bytes_read = fread(buffer, 1, len, file);
 
-    if (0 == bytes_read && 0 != ferror(file))
+    if (bytes_read == 0 && ferror(file) != 0)
     {
         return SD_DRV_ERROR;
     }
@@ -131,7 +131,7 @@ int sd_drv_read(FILE *file, uint8_t *buffer, size_t len)
 
 int sd_drv_seek(FILE *file, size_t pos)
 {
-    if (NULL == file)
+    if (file == NULL)
     {
         return SD_DRV_ERROR;
     }
@@ -146,7 +146,7 @@ int sd_drv_seek(FILE *file, size_t pos)
 
 int sd_drv_close_file(FILE *file)
 {
-    if (NULL == file)
+    if (file == NULL)
     {
         return SD_DRV_ERROR;
     }
@@ -161,7 +161,7 @@ int sd_drv_close_file(FILE *file)
 
 int sd_drv_close(sd_drv_t *dev)
 {
-    if (NULL == dev || false == dev->initialized)
+    if (dev == NULL || dev->initialized == false)
     {
         return SD_DRV_ERROR;
     }
@@ -170,7 +170,7 @@ int sd_drv_close(sd_drv_t *dev)
 
     /* Unmount filesystem */
     esp_err_t ret = esp_vfs_fat_sdcard_unmount(MOUNT_POINT, dev->card);
-    if (ESP_OK != ret)
+    if (ret != ESP_OK)
     {
         BASE_LOG(dev->log, BASE_LOG_ERROR, "Failed to unmount filesystem (%s)", esp_err_to_name(ret));
         result = SD_DRV_ERROR;
@@ -178,7 +178,7 @@ int sd_drv_close(sd_drv_t *dev)
 
     /* Free SPI bus */
     ret = spi_bus_free((spi_host_device_t)dev->host.slot);
-    if (ESP_OK != ret)
+    if (ret != ESP_OK)
     {
         BASE_LOG(dev->log, BASE_LOG_ERROR, "Failed to free SPI bus (%s)", esp_err_to_name(ret));
         result = SD_DRV_ERROR;
@@ -187,7 +187,7 @@ int sd_drv_close(sd_drv_t *dev)
     dev->initialized = false;
     dev->card = NULL;
 
-    if (SD_DRV_OK == result)
+    if (result == SD_DRV_OK)
     {
         BASE_LOG(dev->log, BASE_LOG_INFO, "SD card unmounted");
     }

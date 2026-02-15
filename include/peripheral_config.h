@@ -21,30 +21,30 @@ extern "C"
 #define I2S_SPK_PORT I2S_NUM_1
 
 /* I2S Microphone */
-#define MIC_WS_PIN 15
-#define MIC_SD_PIN 32
-#define MIC_SCK_PIN 14
+#define MIC_WS_PIN 1
+#define MIC_SD_PIN 21
+#define MIC_SCK_PIN 2
 
 /*  I2S Speaker */
-#define SPK_WS_PIN 22
-#define SPK_SD_PIN 25
-#define SPK_SCK_PIN 26
-#define SPK_GAIN_PIN 27
+#define SPK_WS_PIN 17
+#define SPK_SD_PIN 7
+#define SPK_SCK_PIN 6
+#define SPK_GAIN_PIN 18
 
 /* Configuration for RGB LED*/
-#define RGB_LED_RED_PIN 4
-#define RGB_LED_GREEN_PIN 2
-#define RGB_LED_BLUE_PIN 0
+#define RGB_LED_RED_PIN 4   // dummy pin, not connected
+#define RGB_LED_GREEN_PIN 5 // dummy pin, not connected
+#define RGB_LED_BLUE_PIN 14 // dummy pin, not connected
 
 /* Configuration for Buttons */
-#define BTN_GREEN_PIN 16
-#define BTN_RED_PIN 17
+#define BTN_GREEN_PIN 9
+#define BTN_RED_PIN 8
 
 /* Configuration SD Card Reader via SPI */
-#define SD_SPI_MOSI_PIN 23
-#define SD_SPI_MISO_PIN 19
-#define SD_SPI_SCK_PIN 18
-#define SD_SPI_CS_PIN 5
+#define SD_SPI_MOSI_PIN 12
+#define SD_SPI_MISO_PIN 13
+#define SD_SPI_SCK_PIN 11
+#define SD_SPI_CS_PIN 10
 
 /* Configuration for UDP audio stream */
 #define AUDIO_STREAM_UDP_PORT 4210

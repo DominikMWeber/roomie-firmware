@@ -8,7 +8,7 @@
 #include "audio_playback.h"
 #include <string.h>
 
-#define APP_LOG_TAG "audio.playback"
+#define APP_LOG_TAG "platform.audio.playback"
 #include "logging/app_log.h"
 #include "logging/app_base_log.h"
 #include "platform/audio_pipeline/audio_frame.h"
@@ -31,27 +31,32 @@ int audio_playback_init()
             {
                 .fn = app_base_log,
                 .tag = "drv.sd.spi",
-                .level = BASE_LOG_INFO,
+                .level = BASE_LOG_DEBUG,
             },
     };
 
+    APP_LOGD("Attempting to open SD card driver.");
     // Initialize SD card once (shared for both files)
     if (sd_drv_open(&sd_card, &sd_cfg) != SD_DRV_OK)
     {
+        APP_LOGE("Error opening SD card driver.");
         return AUDIO_PLAYBACK_ERROR;
     }
 
     // Open both files separately on the same SD card
     if (sd_drv_open_file(&sd_card, "/in16.raw", &file_incoming) != SD_DRV_OK)
     {
+        APP_LOGE("Error opening audio file on SD card: incoming call.");
         return AUDIO_PLAYBACK_ERROR;
     }
 
     if (sd_drv_open_file(&sd_card, "/out16.raw", &file_outgoing) != SD_DRV_OK)
     {
+        APP_LOGE("Error opening audio file on SD card: outgoing call.");
         return AUDIO_PLAYBACK_ERROR;
     }
 
+    APP_LOGI("Audio playback from SD card initialized.");
     return AUDIO_PLAYBACK_OK;
 }
 
