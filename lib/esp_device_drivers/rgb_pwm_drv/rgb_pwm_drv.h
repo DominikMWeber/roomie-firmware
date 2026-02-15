@@ -1,6 +1,16 @@
 /** @file rgb_pwm_drv.h
  *
- * @brief RGB LED HAL driver with PWM control and animation (singleton pattern).
+ * @brief Discrete (3-wire) RGB LED driver using ESP-IDF LEDC PWM.
+ *
+ * @details
+ * This driver targets non-addressable RGB LEDs that expose separate R/G/B pins.
+ * It drives three GPIOs with LEDC PWM (8-bit values 0..255) and provides an
+ * optional pulsing animation implemented using an esp_timer.
+ *
+ * Electrical assumption: common-anode / active-low LED wiring (PWM duty is
+ * inverted internally so 0 = off and 255 = full brightness).
+ *
+ * Scope: this is NOT for digital/addressable LEDs (e.g., WS2812/SK6812/APA102).
  *
  * @par COPYRIGHT NOTICE: (c) 2025 Dominik Weber. All rights reserved.
  */
