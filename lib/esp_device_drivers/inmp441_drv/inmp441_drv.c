@@ -65,7 +65,7 @@ int inmp441_drv_open(inmp441_drv_t *dev, const inmp441_drv_config_t *cfg)
         .mode = i2s_mode,
         .sample_rate = cfg->sample_rate,
         .bits_per_sample = I2S_BITS_PER_SAMPLE_32BIT,
-        .channel_format = I2S_CHANNEL_FMT_ONLY_RIGHT, // NOTE: RIGHT is actually LEFT (it's a bug!).
+        .channel_format = I2S_CHANNEL_FMT_ONLY_LEFT, // INMP441 typically outputs LEFT. Note: on some older ESP32 I2S RX setups this appeared swapped (ONLY_RIGHT yielded LEFT). ESP32-S3 behaves "as expected" (LEFT is LEFT).
         .communication_format = I2S_COMM_FORMAT_STAND_I2S,
         .intr_alloc_flags = ESP_INTR_FLAG_LEVEL1,
         .dma_buf_count = 3,

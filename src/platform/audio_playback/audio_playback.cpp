@@ -31,7 +31,7 @@ int audio_playback_init()
             {
                 .fn = app_base_log,
                 .tag = "drv.sd.spi",
-                .level = BASE_LOG_DEBUG,
+                .level = BASE_LOG_INFO,
             },
     };
 

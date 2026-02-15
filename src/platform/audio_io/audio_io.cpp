@@ -88,7 +88,7 @@ int audio_io_init()
             {
                 .fn = app_base_log,
                 .tag = "drv.mic",
-                .level = BASE_LOG_DEBUG,
+                .level = BASE_LOG_INFO,
             },
     };
 
@@ -114,7 +114,7 @@ int audio_io_init()
             {
                 .fn = app_base_log,
                 .tag = "drv.spk",
-                .level = BASE_LOG_DEBUG,
+                .level = BASE_LOG_INFO,
             },
     };
 
