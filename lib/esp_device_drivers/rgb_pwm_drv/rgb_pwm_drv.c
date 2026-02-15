@@ -1,18 +1,18 @@
-/** @file rgb_led_drv.c
+/** @file rgb_pwm_drv.c
  *
  * @brief RGB LED HAL driver with PWM control and animation (singleton pattern).
  *
  * @par COPYRIGHT NOTICE: (c) 2025 Dominik Weber. All rights reserved.
  */
 /* ###### Includes ###### */
-#include "rgb_led_drv.h"
+#include "rgb_pwm_drv.h"
 #include "driver/ledc.h"
 
 /* ###### Private defines ###### */
 
 /* ###### Private functions ###### */
-static int rgb_led_set_pwm(uint8_t r, uint8_t g, uint8_t b);
-static void rgb_led_timer_callback(void *arg);
+static int rgb_pwm_set_pwm(uint8_t r, uint8_t g, uint8_t b);
+static void rgb_pwm_timer_callback(void *arg);
 
 /* ###### Private variables ###### */
 static const uint32_t PWM_FREQ_HZ = 5000;                      // High frequency to avoid flicker.
@@ -21,21 +21,21 @@ static const uint64_t TIMER_PERIOD_US = 50000;                 // Update animati
 static const uint16_t PULSE_COUNT_LIMIT = 230;                 // Don't use maximum of 255 since it will overflow with the increment.
 
 /* Singleton instance pointer */
-static rgb_led_drv_t *g_rgb_led_instance = NULL;
+static rgb_pwm_drv_t *g_rgb_pwm_instance = NULL;
 
 /* ###### Public function implementation ###### */
-int rgb_led_open(rgb_led_drv_t *dev, const rgb_led_drv_config_t *cfg)
+int rgb_pwm_open(rgb_pwm_drv_t *dev, const rgb_pwm_drv_config_t *cfg)
 {
     if (NULL == dev || NULL == cfg)
     {
-        return RGB_LED_DRV_ERROR;
+        return RGB_PWM_DRV_ERROR;
     }
 
     /* Check if already initialized (singleton pattern) */
-    if (NULL != g_rgb_led_instance)
+    if (NULL != g_rgb_pwm_instance)
     {
         BASE_LOG(cfg->log, BASE_LOG_ERROR, "RGB LED driver already initialized");
-        return RGB_LED_DRV_ERROR;
+        return RGB_PWM_DRV_ERROR;
     }
 
     /* Initialize spinlock */
@@ -59,7 +59,7 @@ int rgb_led_open(rgb_led_drv_t *dev, const rgb_led_drv_config_t *cfg)
         BASE_LOG(cfg->log, BASE_LOG_ERROR,
                  "Failed configuring LEDC timer 0 (freq=%d Hz, res=%d bits)", PWM_FREQ_HZ, PWM_RES_BITS);
 
-        return RGB_LED_DRV_ERROR;
+        return RGB_PWM_DRV_ERROR;
     }
 
     /* LEDC channel setup for RGB pins */
@@ -95,7 +95,7 @@ int rgb_led_open(rgb_led_drv_t *dev, const rgb_led_drv_config_t *cfg)
         BASE_LOG(cfg->log, BASE_LOG_ERROR,
                  "Failed configuring LEDC channel 0 (red, GPIO=%d)", cfg->red_pin);
 
-        return RGB_LED_DRV_ERROR;
+        return RGB_PWM_DRV_ERROR;
     }
 
     if (ledc_channel_config(&ledc_channel_g) != ESP_OK)
@@ -103,7 +103,7 @@ int rgb_led_open(rgb_led_drv_t *dev, const rgb_led_drv_config_t *cfg)
         BASE_LOG(cfg->log, BASE_LOG_ERROR,
                  "Failed configuring LEDC channel 1 (green, GPIO=%d)", cfg->green_pin);
 
-        return RGB_LED_DRV_ERROR;
+        return RGB_PWM_DRV_ERROR;
     }
 
     if (ledc_channel_config(&ledc_channel_b) != ESP_OK)
@@ -111,15 +111,15 @@ int rgb_led_open(rgb_led_drv_t *dev, const rgb_led_drv_config_t *cfg)
         BASE_LOG(cfg->log, BASE_LOG_ERROR,
                  "Failed configuring LEDC channel 2 (blue, GPIO=%d)", cfg->blue_pin);
 
-        return RGB_LED_DRV_ERROR;
+        return RGB_PWM_DRV_ERROR;
     }
 
-    if (rgb_led_set_pwm(0, 0, 0) != RGB_LED_DRV_OK)
+    if (rgb_pwm_set_pwm(0, 0, 0) != RGB_PWM_DRV_OK)
     {
         BASE_LOG(cfg->log, BASE_LOG_ERROR,
                  "Failed initializing LED PWM (set to off)");
 
-        return RGB_LED_DRV_ERROR;
+        return RGB_PWM_DRV_ERROR;
     }
 
     /* Animation state defaults */
@@ -132,9 +132,9 @@ int rgb_led_open(rgb_led_drv_t *dev, const rgb_led_drv_config_t *cfg)
 
     /* Timer setup */
     esp_timer_create_args_t timer_args = {
-        .callback = &rgb_led_timer_callback,
+        .callback = &rgb_pwm_timer_callback,
         .arg = dev,
-        .name = "rgb_led_timer"};
+        .name = "rgb_pwm_timer"};
 
     if (esp_timer_create(&timer_args, &dev->timer_handle) != ESP_OK)
     {
@@ -142,7 +142,7 @@ int rgb_led_open(rgb_led_drv_t *dev, const rgb_led_drv_config_t *cfg)
                  "Failed creating timer instance (period=%llu us)",
                  TIMER_PERIOD_US);
 
-        return RGB_LED_DRV_ERROR;
+        return RGB_PWM_DRV_ERROR;
     }
 
     if (esp_timer_start_periodic(dev->timer_handle, TIMER_PERIOD_US) != ESP_OK)
@@ -153,23 +153,23 @@ int rgb_led_open(rgb_led_drv_t *dev, const rgb_led_drv_config_t *cfg)
                  "Failed starting periodic timer (period=%llu us)",
                  TIMER_PERIOD_US);
 
-        return RGB_LED_DRV_ERROR;
+        return RGB_PWM_DRV_ERROR;
     }
 
-    g_rgb_led_instance = dev;
+    g_rgb_pwm_instance = dev;
 
     BASE_LOG(cfg->log, BASE_LOG_INFO,
              "open: R=%d, G=%d, B=%d (PWM: %d Hz, %d-bit)",
              cfg->red_pin, cfg->green_pin, cfg->blue_pin, PWM_FREQ_HZ, 8);
 
-    return RGB_LED_DRV_OK;
+    return RGB_PWM_DRV_OK;
 }
 
-int rgb_led_close(rgb_led_drv_t *dev)
+int rgb_pwm_close(rgb_pwm_drv_t *dev)
 {
     if (NULL == dev)
     {
-        return RGB_LED_DRV_ERROR;
+        return RGB_PWM_DRV_ERROR;
     }
 
     /* Stop and delete the timer */
@@ -180,7 +180,7 @@ int rgb_led_close(rgb_led_drv_t *dev)
             BASE_LOG(dev->log, BASE_LOG_ERROR,
                      "close: Failed stopping timer instance");
 
-            return RGB_LED_DRV_ERROR;
+            return RGB_PWM_DRV_ERROR;
         }
 
         if (esp_timer_delete(dev->timer_handle) != ESP_OK)
@@ -188,34 +188,34 @@ int rgb_led_close(rgb_led_drv_t *dev)
             BASE_LOG(dev->log, BASE_LOG_ERROR,
                      "close: Failed deleting timer instance");
 
-            return RGB_LED_DRV_ERROR;
+            return RGB_PWM_DRV_ERROR;
         }
 
         dev->timer_handle = NULL;
     }
 
     /* Turn off all LEDs */
-    if (rgb_led_set_pwm(0, 0, 0) != RGB_LED_DRV_OK)
+    if (rgb_pwm_set_pwm(0, 0, 0) != RGB_PWM_DRV_OK)
     {
         BASE_LOG(dev->log, BASE_LOG_ERROR,
                  "close: Failed turning off LEDs");
 
-        return RGB_LED_DRV_ERROR;
+        return RGB_PWM_DRV_ERROR;
     }
 
-    g_rgb_led_instance = NULL;
+    g_rgb_pwm_instance = NULL;
 
     BASE_LOG(dev->log, BASE_LOG_INFO,
              "close: RGB LED driver closed");
 
-    return RGB_LED_DRV_OK;
+    return RGB_PWM_DRV_OK;
 }
 
-int rgb_led_loop(rgb_led_drv_t *dev)
+int rgb_pwm_loop(rgb_pwm_drv_t *dev)
 {
     if (NULL == dev)
     {
-        return RGB_LED_DRV_ERROR;
+        return RGB_PWM_DRV_ERROR;
     }
 
     /*
@@ -244,26 +244,26 @@ int rgb_led_loop(rgb_led_drv_t *dev)
         uint8_t g = (local_pulse_brightness * color_g) / PULSE_COUNT_LIMIT;
         uint8_t b = (local_pulse_brightness * color_b) / PULSE_COUNT_LIMIT;
 
-        return rgb_led_set_pwm(r, g, b);
+        return rgb_pwm_set_pwm(r, g, b);
     }
     else
     {
         /* Always on: full target color */
-        return rgb_led_set_pwm(color_r, color_g, color_b);
+        return rgb_pwm_set_pwm(color_r, color_g, color_b);
     }
 }
 
-int rgb_led_set_pulse_interval(rgb_led_drv_t *dev, uint32_t interval_ms)
+int rgb_pwm_set_pulse_interval(rgb_pwm_drv_t *dev, uint32_t interval_ms)
 {
     if (NULL == dev)
     {
-        return RGB_LED_DRV_ERROR;
+        return RGB_PWM_DRV_ERROR;
     }
 
     /* Aquire spinlock to avoid race conditions. See comment above. */
     portENTER_CRITICAL(&dev->mutex);
 
-    if (RGB_LED_PULSE_INTERVAL_ALWAYS_ON == interval_ms)
+    if (RGB_PWM_PULSE_INTERVAL_ALWAYS_ON == interval_ms)
     {
         dev->animation_enabled = false;
     }
@@ -282,14 +282,14 @@ int rgb_led_set_pulse_interval(rgb_led_drv_t *dev, uint32_t interval_ms)
 
     portEXIT_CRITICAL(&dev->mutex);
 
-    return RGB_LED_DRV_OK;
+    return RGB_PWM_DRV_OK;
 }
 
-int rgb_led_set_color(rgb_led_drv_t *dev, uint8_t r, uint8_t g, uint8_t b)
+int rgb_pwm_set_color(rgb_pwm_drv_t *dev, uint8_t r, uint8_t g, uint8_t b)
 {
     if (NULL == dev)
     {
-        return RGB_LED_DRV_ERROR;
+        return RGB_PWM_DRV_ERROR;
     }
 
     /* Aquire spinlock to avoid race conditions. See comment above. */
@@ -299,14 +299,14 @@ int rgb_led_set_color(rgb_led_drv_t *dev, uint8_t r, uint8_t g, uint8_t b)
     dev->pulse_color_b = b;
     portEXIT_CRITICAL(&dev->mutex);
 
-    return RGB_LED_DRV_OK;
+    return RGB_PWM_DRV_OK;
 }
 
-int rgb_led_force_off(rgb_led_drv_t *dev)
+int rgb_pwm_force_off(rgb_pwm_drv_t *dev)
 {
     if (NULL == dev)
     {
-        return RGB_LED_DRV_ERROR;
+        return RGB_PWM_DRV_ERROR;
     }
 
     /* Aquire spinlock to avoid race conditions. See comment above. */
@@ -317,12 +317,12 @@ int rgb_led_force_off(rgb_led_drv_t *dev)
     dev->pulse_color_b = 0;
     portEXIT_CRITICAL(&dev->mutex);
 
-    if (rgb_led_set_pwm(0, 0, 0) != RGB_LED_DRV_OK)
+    if (rgb_pwm_set_pwm(0, 0, 0) != RGB_PWM_DRV_OK)
     {
-        return RGB_LED_DRV_ERROR;
+        return RGB_PWM_DRV_ERROR;
     }
 
-    return RGB_LED_DRV_OK;
+    return RGB_PWM_DRV_OK;
 }
 
 /* ###### Private functions implementation ###### */
@@ -333,9 +333,9 @@ int rgb_led_force_off(rgb_led_drv_t *dev)
  * @param[in]  g   Green value (0-255)
  * @param[in]  b   Blue value (0-255)
  *
- * @return  RGB_LED_DRV_OK on success, RGB_LED_DRV_ERROR on failure
+ * @return  RGB_PWM_DRV_OK on success, RGB_PWM_DRV_ERROR on failure
  */
-static int rgb_led_set_pwm(uint8_t r, uint8_t g, uint8_t b)
+static int rgb_pwm_set_pwm(uint8_t r, uint8_t g, uint8_t b)
 {
     /* Invert values: 0 = full brightness, 255 = off (common anode LED) */
     /* Use (1 << 8) = 256 for fully off instead of 255 to ensure 100% duty */
@@ -345,37 +345,37 @@ static int rgb_led_set_pwm(uint8_t r, uint8_t g, uint8_t b)
 
     if (ledc_set_duty(LEDC_LOW_SPEED_MODE, LEDC_CHANNEL_0, duty_r) != ESP_OK)
     {
-        return RGB_LED_DRV_ERROR;
+        return RGB_PWM_DRV_ERROR;
     }
     if (ledc_update_duty(LEDC_LOW_SPEED_MODE, LEDC_CHANNEL_0) != ESP_OK)
     {
-        return RGB_LED_DRV_ERROR;
+        return RGB_PWM_DRV_ERROR;
     }
 
     if (ledc_set_duty(LEDC_LOW_SPEED_MODE, LEDC_CHANNEL_1, duty_g) != ESP_OK)
     {
-        return RGB_LED_DRV_ERROR;
+        return RGB_PWM_DRV_ERROR;
     }
     if (ledc_update_duty(LEDC_LOW_SPEED_MODE, LEDC_CHANNEL_1) != ESP_OK)
     {
-        return RGB_LED_DRV_ERROR;
+        return RGB_PWM_DRV_ERROR;
     }
 
     if (ledc_set_duty(LEDC_LOW_SPEED_MODE, LEDC_CHANNEL_2, duty_b) != ESP_OK)
     {
-        return RGB_LED_DRV_ERROR;
+        return RGB_PWM_DRV_ERROR;
     }
     if (ledc_update_duty(LEDC_LOW_SPEED_MODE, LEDC_CHANNEL_2) != ESP_OK)
     {
-        return RGB_LED_DRV_ERROR;
+        return RGB_PWM_DRV_ERROR;
     }
 
-    return RGB_LED_DRV_OK;
+    return RGB_PWM_DRV_OK;
 }
 
-static void rgb_led_timer_callback(void *arg)
+static void rgb_pwm_timer_callback(void *arg)
 {
-    rgb_led_drv_t *dev = (rgb_led_drv_t *)arg;
+    rgb_pwm_drv_t *dev = (rgb_pwm_drv_t *)arg;
 
     /* Aquire spinlock to avoid race conditions. See comment above. */
     portENTER_CRITICAL(&dev->mutex);

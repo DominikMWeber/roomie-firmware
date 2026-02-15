@@ -1,12 +1,12 @@
-/** @file rgb_led_drv.h
+/** @file rgb_pwm_drv.h
  *
  * @brief RGB LED HAL driver with PWM control and animation (singleton pattern).
  *
  * @par COPYRIGHT NOTICE: (c) 2025 Dominik Weber. All rights reserved.
  */
 
-#ifndef __RGB_LED_DRV__H__
-#define __RGB_LED_DRV__H__
+#ifndef __RGB_PWM_DRV__H__
+#define __RGB_PWM_DRV__H__
 
 #include <stdint.h>
 #include "esp_timer.h"
@@ -20,20 +20,20 @@ extern "C"
 #endif
 
     /* ###### Global defines and switches ###### */
-#define RGB_LED_DRV_OK 0     ///< Simple HAL level error: OK!
-#define RGB_LED_DRV_ERROR -1 ///< Simple HAL level error: ERROR!
+#define RGB_PWM_DRV_OK 0     ///< Simple HAL level error: OK!
+#define RGB_PWM_DRV_ERROR -1 ///< Simple HAL level error: ERROR!
 
-#define RGB_LED_PULSE_INTERVAL_ALWAYS_ON 0
-#define RGB_LED_PULSE_INTERVAL_FAST 400
-#define RGB_LED_PULSE_INTERVAL_MEDIUM 700
-#define RGB_LED_PULSE_INTERVAL_SLOW 1000
+#define RGB_PWM_PULSE_INTERVAL_ALWAYS_ON 0
+#define RGB_PWM_PULSE_INTERVAL_FAST 400
+#define RGB_PWM_PULSE_INTERVAL_MEDIUM 700
+#define RGB_PWM_PULSE_INTERVAL_SLOW 1000
 
-#define RGB_LED_COLOR_OFF 0, 0, 0
-#define RGB_LED_COLOR_RED 255, 0, 0
-#define RGB_LED_COLOR_GREEN 0, 255, 0
-#define RGB_LED_COLOR_BLUE 0, 0, 255
-#define RGB_LED_COLOR_PURPLE 160, 0, 128
-#define RGB_LED_COLOR_WHITE 255, 255, 255
+#define RGB_PWM_COLOR_OFF 0, 0, 0
+#define RGB_PWM_COLOR_RED 255, 0, 0
+#define RGB_PWM_COLOR_GREEN 0, 255, 0
+#define RGB_PWM_COLOR_BLUE 0, 0, 255
+#define RGB_PWM_COLOR_PURPLE 160, 0, 128
+#define RGB_PWM_COLOR_WHITE 255, 255, 255
 
     /* ###### Global variables and structs ###### */
     /**
@@ -46,7 +46,7 @@ extern "C"
         int blue_pin;   ///< GPIO pin for blue led.
         base_log_t log; ///< Logging interface, provided by application code
 
-    } rgb_led_drv_config_t;
+    } rgb_pwm_drv_config_t;
 
     /**
      * @brief Struct for handling the RGB led driver instance (singleton).
@@ -78,7 +78,7 @@ extern "C"
 
         base_log_t log;
 
-    } rgb_led_drv_t;
+    } rgb_pwm_drv_t;
 
     /* ###### Header functions ###### */
     /**
@@ -90,27 +90,27 @@ extern "C"
      * @param[out]  dev     Driver instance struct to be initialized
      * @param[in]   cfg     Configuration struct
      *
-     * @return  RGB_LED_DRV_OK on success, RGB_LED_DRV_ERROR if already initialized
+     * @return  RGB_PWM_DRV_OK on success, RGB_PWM_DRV_ERROR if already initialized
      */
-    int rgb_led_open(rgb_led_drv_t *dev, const rgb_led_drv_config_t *cfg);
+    int rgb_pwm_open(rgb_pwm_drv_t *dev, const rgb_pwm_drv_config_t *cfg);
 
     /**
      * @brief   Closes the RGB led driver singleton instance and releases all resources.
      *
      * @param[in, out]  dev Driver instance struct
      *
-     * @return  RGB_LED_DRV_OK on success, RGB_LED_DRV_ERROR if timer operations fail
+     * @return  RGB_PWM_DRV_OK on success, RGB_PWM_DRV_ERROR if timer operations fail
      */
-    int rgb_led_close(rgb_led_drv_t *dev);
+    int rgb_pwm_close(rgb_pwm_drv_t *dev);
 
     /**
      * @brief This function should be called periodically to execute the animation updates.
      *
      * @param[in, out]  dev Driver instance struct
      *
-     * @return  RGB_LED_DRV_OK on success, RGB_LED_DRV_ERROR otherwise
+     * @return  RGB_PWM_DRV_OK on success, RGB_PWM_DRV_ERROR otherwise
      */
-    int rgb_led_loop(rgb_led_drv_t *dev);
+    int rgb_pwm_loop(rgb_pwm_drv_t *dev);
 
     /**
      * @brief   Sets the pulse interval in milliseconds.
@@ -118,9 +118,9 @@ extern "C"
      * @param[in]  dev         Driver instance struct
      * @param[in]  interval_ms Interval in milliseconds (0 = always on)
      *
-     * @return  RGB_LED_DRV_OK on success, RGB_LED_DRV_ERROR otherwise
+     * @return  RGB_PWM_DRV_OK on success, RGB_PWM_DRV_ERROR otherwise
      */
-    int rgb_led_set_pulse_interval(rgb_led_drv_t *dev, uint32_t interval_ms);
+    int rgb_pwm_set_pulse_interval(rgb_pwm_drv_t *dev, uint32_t interval_ms);
 
     /**
      * @brief   Sets the LED color as RGB values.
@@ -130,21 +130,21 @@ extern "C"
      * @param[in]  g   Green value (0-255)
      * @param[in]  b   Blue value (0-255)
      *
-     * @return  RGB_LED_DRV_OK on success, RGB_LED_DRV_ERROR otherwise
+     * @return  RGB_PWM_DRV_OK on success, RGB_PWM_DRV_ERROR otherwise
      */
-    int rgb_led_set_color(rgb_led_drv_t *dev, uint8_t r, uint8_t g, uint8_t b);
+    int rgb_pwm_set_color(rgb_pwm_drv_t *dev, uint8_t r, uint8_t g, uint8_t b);
 
     /**
      * @brief   Forces the LED to turn off immediately.
      *
      * @param[in]  dev Driver instance struct
      *
-     * @return  RGB_LED_DRV_OK on success, RGB_LED_DRV_ERROR otherwise
+     * @return  RGB_PWM_DRV_OK on success, RGB_PWM_DRV_ERROR otherwise
      */
-    int rgb_led_force_off(rgb_led_drv_t *dev);
+    int rgb_pwm_force_off(rgb_pwm_drv_t *dev);
 
 #ifdef __cplusplus
 }
 #endif
 
-#endif /* __RGB_LED_DRV__H__ */
+#endif /* __RGB_PWM_DRV__H__ */

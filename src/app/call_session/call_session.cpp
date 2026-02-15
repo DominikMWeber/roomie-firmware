@@ -14,7 +14,7 @@
 #include "logging/app_base_log.h"
 // Library includes
 #include "peripheral_config.h"
-#include "rgb_led_drv/rgb_led_drv.h"
+#include "rgb_pwm_drv/rgb_pwm_drv.h"
 #include "sd_drv/sd_drv.h"
 // Application includes
 #include "call_session_led_control.h"
@@ -31,7 +31,7 @@
 /* ###### Private variables ###### */
 
 /* Hardware driver instances. */
-static rgb_led_drv_t rgb_led_dev; // RGB LED for call status indication
+static rgb_pwm_drv_t rgb_pwm_dev; // RGB LED for call status indication
 
 /* ###### Public function implementation ###### */
 void call_session_init_hw()
@@ -52,10 +52,10 @@ void call_session_init_hw()
     }
 
     /* Peripheral Hardware Setup */
-    const rgb_led_drv_config_t rgb_led_config = {
-        .red_pin = RGB_LED_RED_PIN,
-        .green_pin = RGB_LED_GREEN_PIN,
-        .blue_pin = RGB_LED_BLUE_PIN,
+    const rgb_pwm_drv_config_t rgb_pwm_config = {
+        .red_pin = RGB_PWM_RED_PIN,
+        .green_pin = RGB_PWM_GREEN_PIN,
+        .blue_pin = RGB_PWM_BLUE_PIN,
         .log =
             {
                 .fn = app_base_log,
@@ -64,7 +64,7 @@ void call_session_init_hw()
             },
     };
 
-    if (rgb_led_open(&rgb_led_dev, &rgb_led_config) != RGB_LED_DRV_OK)
+    if (rgb_pwm_open(&rgb_pwm_dev, &rgb_pwm_config) != RGB_PWM_DRV_OK)
     {
         // TODO: + Implement proper error handling and recovery
         APP_LOGE("Error initializing RGB LED platform.");
@@ -81,25 +81,25 @@ void call_session_init_nw()
 
 void call_session_loop()
 {
-    (void)rgb_led_loop(&rgb_led_dev);
+    (void)rgb_pwm_loop(&rgb_pwm_dev);
     audio_stream_loop();
 }
 
 void call_session_incoming_loop()
 {
-    (void)rgb_led_loop(&rgb_led_dev);
+    (void)rgb_pwm_loop(&rgb_pwm_dev);
     audio_playback_play(AUDIO_PLAYBACK_INCOMING);
 }
 
 void call_session_outgoing_loop()
 {
-    (void)rgb_led_loop(&rgb_led_dev);
+    (void)rgb_pwm_loop(&rgb_pwm_dev);
     audio_playback_play(AUDIO_PLAYBACK_OUTGOING);
 }
 
 void call_session_connect_loop()
 {
-    (void)rgb_led_loop(&rgb_led_dev);
+    (void)rgb_pwm_loop(&rgb_pwm_dev);
     conn_manager_loop();
 }
 
@@ -110,31 +110,31 @@ void call_session_set_remote_ip(IPAddress ip)
 
 void call_session_led_set_incoming()
 {
-    rgb_led_set_pulse_interval(&rgb_led_dev, RGB_LED_PULSE_INTERVAL_FAST);
-    rgb_led_set_color(&rgb_led_dev, RGB_LED_COLOR_PURPLE);
+    rgb_pwm_set_pulse_interval(&rgb_pwm_dev, RGB_PWM_PULSE_INTERVAL_FAST);
+    rgb_pwm_set_color(&rgb_pwm_dev, RGB_PWM_COLOR_PURPLE);
 }
 
 void call_session_led_set_outgoing()
 {
-    rgb_led_set_pulse_interval(&rgb_led_dev, RGB_LED_PULSE_INTERVAL_SLOW);
-    rgb_led_set_color(&rgb_led_dev, RGB_LED_COLOR_GREEN);
+    rgb_pwm_set_pulse_interval(&rgb_pwm_dev, RGB_PWM_PULSE_INTERVAL_SLOW);
+    rgb_pwm_set_color(&rgb_pwm_dev, RGB_PWM_COLOR_GREEN);
 }
 
 void call_session_led_set_during_call()
 {
-    rgb_led_set_pulse_interval(&rgb_led_dev, RGB_LED_PULSE_INTERVAL_ALWAYS_ON);
-    rgb_led_set_color(&rgb_led_dev, RGB_LED_COLOR_GREEN);
+    rgb_pwm_set_pulse_interval(&rgb_pwm_dev, RGB_PWM_PULSE_INTERVAL_ALWAYS_ON);
+    rgb_pwm_set_color(&rgb_pwm_dev, RGB_PWM_COLOR_GREEN);
 }
 
 void call_session_led_set_connecting()
 {
-    rgb_led_set_pulse_interval(&rgb_led_dev, RGB_LED_PULSE_INTERVAL_SLOW);
-    rgb_led_set_color(&rgb_led_dev, RGB_LED_COLOR_BLUE);
+    rgb_pwm_set_pulse_interval(&rgb_pwm_dev, RGB_PWM_PULSE_INTERVAL_SLOW);
+    rgb_pwm_set_color(&rgb_pwm_dev, RGB_PWM_COLOR_BLUE);
 }
 
 void call_session_led_set_off()
 {
-    rgb_led_force_off(&rgb_led_dev);
+    rgb_pwm_force_off(&rgb_pwm_dev);
 }
 
 void call_session_clear_audio_buffers()

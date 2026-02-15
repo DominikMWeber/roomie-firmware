@@ -31,10 +31,10 @@ extern "C"
 #define SPK_SCK_PIN 6
 #define SPK_GAIN_PIN 18
 
-/* Configuration for RGB LED*/
-#define RGB_LED_RED_PIN 4   // dummy pin, not connected
-#define RGB_LED_GREEN_PIN 5 // dummy pin, not connected
-#define RGB_LED_BLUE_PIN 14 // dummy pin, not connected
+/* Configuration for RGB PWM LED*/
+#define RGB_PWM_RED_PIN 4   // dummy pin, not connected
+#define RGB_PWM_GREEN_PIN 5 // dummy pin, not connected
+#define RGB_PWM_BLUE_PIN 14 // dummy pin, not connected
 
 /* Configuration for Buttons */
 #define BTN_GREEN_PIN 9
