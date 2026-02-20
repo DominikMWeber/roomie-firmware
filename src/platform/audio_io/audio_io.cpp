@@ -18,8 +18,8 @@
 #if ROOMIE_MIC_TYPE == 1 // PCM1808
 #include "pcm1808_drv/pcm1808_drv.h"
 #include "../../lib/emb_dsp_lib/include/emb_dsp/core/fir.h" // TODO: Replace with decim filter in /chains
-#else                                                       // INMP441
-#include "inmp441_drv/inmp441_drv.h"
+#else                                                       // MIC_I2S
+#include "mic_i2s_drv/mic_i2s_drv.h"
 #endif
 
 /* ###### Private defines ###### */
@@ -43,7 +43,7 @@ static uint16_t mic_raw_48k_index = 256; // 0..256, 256 means "buffer empty"
 static uint8_t mic_decim_phase = 0;      // 0..(AUDIO_IO_DECIM_FACTOR-1)
 static uint16_t mic_out_index = 0;       // 0..AUDIO_IO_FRAME_SAMPLES
 #else
-static inmp441_drv_t mic_drv_dev; // Microphone driver instance (INMP MEMS I2S)
+static mic_i2s_drv_t mic_drv_dev; // Microphone driver instance (INMP MEMS I2S)
 #endif
 
 /* ###### Public function implementation ###### */
@@ -75,15 +75,15 @@ int audio_io_init()
         return AUDIO_IO_ERROR;
     }
 
-#else // INMP441
+#else // MIC_I2S
 
-    const inmp441_drv_config_t mic_drv_config = {
+    const mic_i2s_drv_config_t mic_drv_config = {
         .port = I2S_MIC_PORT,
         .bck_pin = MIC_SCK_PIN,
         .ws_pin = MIC_WS_PIN,
         .data_in_pin = MIC_SD_PIN,
         .sample_rate = AUDIO_FRAME_SAMPLE_RATE_HZ,
-        .gain_shift = INMP441_DRV_GAIN_16X,
+        .gain_shift = MIC_I2S_DRV_GAIN_16X,
         .log =
             {
                 .fn = app_base_log,
@@ -92,10 +92,10 @@ int audio_io_init()
             },
     };
 
-    APP_LOGD("Attempting to open INMP441 microphone driver.");
-    if (inmp441_drv_open(&mic_drv_dev, &mic_drv_config) != INMP441_DRV_OK)
+    APP_LOGD("Attempting to open MIC_I2S microphone driver.");
+    if (mic_i2s_drv_open(&mic_drv_dev, &mic_drv_config) != MIC_I2S_DRV_OK)
     {
-        APP_LOGE("Error opening INMP441 microphone driver.");
+        APP_LOGE("Error opening MIC_I2S microphone driver.");
         return AUDIO_IO_ERROR;
     }
 
@@ -186,9 +186,9 @@ int audio_io_read_frame(int16_t *buffer)
 
     return AUDIO_IO_OK;
 
-#else // INMP441
+#else // MIC_I2S
 
-    if (inmp441_drv_read_256(&mic_drv_dev, buffer) != INMP441_DRV_OK)
+    if (mic_i2s_drv_read_256(&mic_drv_dev, buffer) != MIC_I2S_DRV_OK)
     {
         return AUDIO_IO_ERROR;
     }
@@ -220,7 +220,7 @@ void audio_io_clear_buffers()
     mic_decim_phase = 0;
     mic_out_index = 0;
 #else
-    inmp441_drv_clear_dma_buffer(&mic_drv_dev);
+    mic_i2s_drv_clear_dma_buffer(&mic_drv_dev);
 #endif
 
     max98357a_drv_clear_dma_buffer(&spk_drv_dev);
