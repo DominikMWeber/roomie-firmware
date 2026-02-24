@@ -34,9 +34,9 @@
  */
 static const uint8_t RMT_CLK_DIV = 8;   // 80 MHz / 8 = 10 MHz => 0.1 us per tick
 static const uint16_t WS_T0H_TICKS = 4; // 0.4 us
-static const uint16_t WS_T0L_TICKS = 9; // 0.9 us (close to 0.85 us)
+static const uint16_t WS_T0L_TICKS = 9; // 0.9 us
 static const uint16_t WS_T1H_TICKS = 8; // 0.8 us
-static const uint16_t WS_T1L_TICKS = 5; // 0.5 us (close to 0.45 us)
+static const uint16_t WS_T1L_TICKS = 5; // 0.5 us
 static const uint16_t WS_RESET_US = 60; // > 50 us
 
 static const uint64_t TIMER_PERIOD_US = 50000; // Update animation every 50ms.
@@ -361,29 +361,34 @@ static int rgb_ws2812_send_grb(rgb_ws2812_drv_t *dev, uint8_t r, uint8_t g, uint
     /* WS2812 expects GRB order on the wire */
     uint8_t grb[3] = {g, r, b};
 
-    rmt_item32_t items[24];
+    rmt_item32_t items[24]; // keeps all 24 bits of the GRB values
     int item_idx = 0;
 
+    /* Convert bytes to bits. */
     for (int byte_idx = 0; byte_idx < 3; byte_idx++)
     {
         uint8_t val = grb[byte_idx];
+
+        /* Fill bit items from byte values. */
         for (int bit = 7; bit >= 0; bit--)
         {
             bool bit_is_one = (val >> bit) & 0x01;
-            if (bit_is_one)
+
+            if (bit_is_one == true) // bit is 1
             {
-                items[item_idx].level0 = 1;
+                items[item_idx].level0 = 1; // frame starts with 1
                 items[item_idx].duration0 = WS_T1H_TICKS;
-                items[item_idx].level1 = 0;
+                items[item_idx].level1 = 0; // second comes 0
                 items[item_idx].duration1 = WS_T1L_TICKS;
             }
-            else
+            else // bit is 0
             {
-                items[item_idx].level0 = 1;
+                items[item_idx].level0 = 1; // frame starts with 1
                 items[item_idx].duration0 = WS_T0H_TICKS;
-                items[item_idx].level1 = 0;
+                items[item_idx].level1 = 0; // second comes 0
                 items[item_idx].duration1 = WS_T0L_TICKS;
             }
+
             item_idx++;
         }
     }
@@ -414,7 +419,8 @@ static void rgb_ws2812_timer_callback(void *arg)
     if (dev->animation_enabled == true)
     {
         dev->pulse_brightness += dev->pulse_increment;
-        if (0 >= dev->pulse_brightness || PULSE_COUNT_LIMIT <= dev->pulse_brightness)
+
+        if (dev->pulse_brightness <= 0 || dev->pulse_brightness >= PULSE_COUNT_LIMIT)
         {
             dev->pulse_increment = -dev->pulse_increment;
             dev->pulse_brightness += dev->pulse_increment;

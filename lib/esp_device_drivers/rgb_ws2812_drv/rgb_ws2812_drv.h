@@ -67,7 +67,7 @@ extern "C"
         bool animation_enabled;
 
         volatile int16_t pulse_brightness;
-        volatile uint16_t pulse_increment;
+        volatile int16_t pulse_increment;
 
         /* Pulse color */
         volatile uint8_t pulse_color_r;
