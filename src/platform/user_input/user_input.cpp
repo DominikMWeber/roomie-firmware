@@ -6,7 +6,8 @@
  * COPYRIGHT NOTICE: (c) 2025 Dominik Weber. All rights reserved.
  */
 #include "user_input.h"
-#include <Arduino.h>
+#include <esp_timer.h>
+#include <stdint.h>
 
 #define APP_LOG_TAG "platform.user.input"
 #include "logging/app_log.h"
@@ -47,7 +48,7 @@ static const btn_drv_config_t red_cfg =
 };
 
 /* Variables for factory reset logic. */
-static unsigned long red_button_press_start = 0; // Button must be pressed for FACTORY_RESET_HOLD_TIME_MS milliseconds to trigger factory reset.
+static uint64_t red_button_press_start = 0; // Button must be pressed for FACTORY_RESET_HOLD_TIME_MS milliseconds to trigger factory reset.
 static bool factory_reset_triggered = false;
 
 /* Registered callbacks. */
@@ -110,7 +111,7 @@ void user_input_update()
     if (red_edges.pressed_edge)
     {
         /* Start tracking hold time for factory reset. */
-        red_button_press_start = millis();
+        red_button_press_start = esp_timer_get_time() / 1000ULL; // convert µs to ms
         factory_reset_triggered = false;
     }
 
@@ -130,7 +131,7 @@ void user_input_update()
     /* Check for long red button press (will be used for factory reset) */
     if (0 < red_button_press_start && false == factory_reset_triggered)
     {
-        unsigned long hold_duration = millis() - red_button_press_start;
+        uint64_t hold_duration = (esp_timer_get_time() / 1000ULL) - red_button_press_start;
 
         if (FACTORY_RESET_HOLD_TIME_MS <= hold_duration)
         {
