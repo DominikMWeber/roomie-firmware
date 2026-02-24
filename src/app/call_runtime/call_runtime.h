@@ -17,11 +17,8 @@ extern "C"
 {
 #endif
 
-    /* ###### Global defines and switches ###### */
+    /* ###### Init functions ###### */
 
-    /* ###### Global variables and structs ###### */
-
-    /* ###### Header functions ###### */
     /**
      * @brief   Initializes the hardware for a call.
      *
@@ -30,11 +27,13 @@ extern "C"
     void call_runtime_init_hardware();
 
     /**
-     * @brief   Initializes the stream functionality for a call.
+     * @brief   Initializes the network stream functionality for a call.
      *
      * @return  void
      */
     void call_runtime_init_stream();
+
+    /* ###### Loop functions ###### */
 
     /**
      * @brief   Call this function periodically in the main loop to stream audio data over the network.
@@ -57,6 +56,8 @@ extern "C"
      */
     void call_runtime_outgoing_loop();
 
+    /* ###### Helper functions ###### */
+
     /**
      * @brief   Sets and stores the remote IP address within this module.
      *
@@ -74,18 +75,11 @@ extern "C"
     void call_runtime_clear_audio_buffers();
 
     /**
-     * @brief   Flushes any pending packets from the UDP receive buffer.
-     *
-     * @return  void
-     */
-    void call_runtime_flush_network_buffers();
-
-    /**
      * @brief   Resets both audio file pointers to the start (for incoming/outgoing tones).
      *
      * @return  void
      */
-    void call_runtime_reset_audio_files();
+    void call_runtime_reset_audio_playback();
 
     /**
      * @brief   Sets the device role to sender (can transmit audio).

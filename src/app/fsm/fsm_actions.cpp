@@ -99,7 +99,7 @@ static void fsm_handle_incoming_exit()
     APP_LOGI("Exiting state: [Incoming]");
 
     user_feedback_set_state(USER_FEEDBACK_OFF);
-    call_runtime_reset_audio_files();
+    call_runtime_reset_audio_playback();
 }
 
 static void fsm_handle_incoming_to_ready(bool from_local)
@@ -107,7 +107,7 @@ static void fsm_handle_incoming_to_ready(bool from_local)
     APP_LOGI("Transition: [Incoming] -> [Ready]");
 
     /* Send MQTT notification for rejecting to server */
-    if (true == from_local)
+    if (from_local == true)
     {
         mqtt_publish_reject();
     }
@@ -136,7 +136,7 @@ static void fsm_handle_outgoing_exit()
     APP_LOGI("Exiting state: [Outgoing]");
 
     user_feedback_set_state(USER_FEEDBACK_OFF);
-    call_runtime_reset_audio_files();
+    call_runtime_reset_audio_playback();
 }
 
 static void fsm_handle_outgoing_to_ready(bool from_local)
@@ -144,7 +144,7 @@ static void fsm_handle_outgoing_to_ready(bool from_local)
     APP_LOGI("Transition: [Outgoing] -> [Ready]");
 
     /* Send MQTT notification for rejecting to server */
-    if (true == from_local)
+    if (from_local == true)
     {
         mqtt_publish_reject();
     }
@@ -193,7 +193,7 @@ static void fsm_handle_duringcall_to_ready(bool from_local)
     APP_LOGI("Transition: [During Call] -> [Ready]");
 
     /* Send MQTT notification for rejecting to server */
-    if (true == from_local)
+    if (from_local == true)
     {
         mqtt_publish_reject();
     }
@@ -263,7 +263,7 @@ static void fsm_handle_user_input_on_positive_pressed()
 
     fsm_state_id_t fsm_state = fsm_get_state();
 
-    if (FSM_STATE_DURING_CALL == fsm_state)
+    if (fsm_state == FSM_STATE_DURING_CALL)
     {
         mqtt_publish_request_sender_role();
         mqtt_dispatch();
@@ -281,7 +281,7 @@ static void fsm_handle_user_input_on_positive_released()
 
     fsm_state_id_t fsm_state = fsm_get_state();
 
-    if (FSM_STATE_DURING_CALL == fsm_state)
+    if (fsm_state == FSM_STATE_DURING_CALL)
     {
         mqtt_publish_release_sender_role();
         mqtt_dispatch();
@@ -314,7 +314,7 @@ static void fsm_handle_user_input_on_negative_long()
 
     fsm_state_id_t fsm_state = fsm_get_state();
 
-    if (FSM_STATE_READY == fsm_state || FSM_STATE_CONNECT == fsm_state)
+    if (fsm_state == FSM_STATE_READY || fsm_state == FSM_STATE_CONNECT)
     {
         system_factory_reset();
     }

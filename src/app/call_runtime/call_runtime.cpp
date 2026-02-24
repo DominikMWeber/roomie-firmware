@@ -30,7 +30,7 @@
 void call_runtime_init_hardware()
 {
     /* Audio Hardware Setup */
-    if (audio_io_init() != AUDIO_IO_OK) // TODO: Shouldnt this be done in audio_stream?
+    if (audio_io_init() != AUDIO_IO_OK)
     {
         // TODO: + Implement proper error handling and recovery
         APP_LOGE("Error initializing audio io platform.");
@@ -78,7 +78,7 @@ void call_runtime_clear_audio_buffers()
     audio_stream_flush_all();
 }
 
-void call_runtime_reset_audio_files()
+void call_runtime_reset_audio_playback()
 {
     audio_playback_reset_files();
 }
