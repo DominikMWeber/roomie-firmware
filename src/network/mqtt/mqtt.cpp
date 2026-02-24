@@ -8,7 +8,7 @@
 #include "logging/app_log.h"
 #include "credentials.h"
 #include "mqtt_topics.h"
-#include "app/call_session/call_session.h" // TODO: use callbacks instead -> dependency inversion
+#include "app/call_runtime/call_runtime.h" // TODO: use callbacks instead -> dependency inversion
 #include "app/fsm/fsm.h"                   // TODO: use callbacks instead -> dependency inversion
 #include "network/wifi_manager/wifi_manager.h"
 #include "platform/credential_storage/credential_storage.h"
@@ -141,12 +141,12 @@ void mqtt_poll_fsm_events()
         if (MQTT_ROLE_ACTION_SET_SENDER == mqtt_pending_role_action)
         {
             mqtt_pending_role_action = MQTT_ROLE_ACTION_NONE;
-            call_session_set_role_sender();
+            call_runtime_set_role_sender();
         }
         else if (MQTT_ROLE_ACTION_SET_RECEIVER == mqtt_pending_role_action)
         {
             mqtt_pending_role_action = MQTT_ROLE_ACTION_NONE;
-            call_session_set_role_receiver();
+            call_runtime_set_role_receiver();
         }
         else
         {

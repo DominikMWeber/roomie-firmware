@@ -5,9 +5,9 @@
 #include "logging/app_log.h"
 //
 #include "fsm.h"
-#include "app/call_session/call_session.h"
-#include "app/call_session/call_session_led_control.h"
+#include "app/call_runtime/call_runtime.h"
 #include "network/mqtt/mqtt.h"
+#include "app/user_feedback/user_feedback.h"
 #include "network/conn_manager/conn_manager.h"
 #include "platform/user_input/user_input.h"
 
@@ -91,15 +91,15 @@ static void fsm_handle_incoming_entry()
 {
     APP_LOGI("Entering state: [Incoming]");
 
-    call_session_led_set_incoming();
+    user_feedback_set_state(USER_FEEDBACK_INCOMING_CALL);
 }
 
 static void fsm_handle_incoming_exit()
 {
     APP_LOGI("Exiting state: [Incoming]");
 
-    call_session_led_set_off();
-    call_session_reset_audio_files();
+    user_feedback_set_state(USER_FEEDBACK_OFF);
+    call_runtime_reset_audio_files();
 }
 
 static void fsm_handle_incoming_to_ready(bool from_local)
@@ -128,15 +128,15 @@ static void fsm_handle_outgoing_entry()
     /* Send MQTT notification for outgoing call to server */
     mqtt_publish_calling();
 
-    call_session_led_set_outgoing();
+    user_feedback_set_state(USER_FEEDBACK_OUTGOING_CALL);
 }
 
 static void fsm_handle_outgoing_exit()
 {
     APP_LOGI("Exiting state: [Outgoing]");
 
-    call_session_led_set_off();
-    call_session_reset_audio_files();
+    user_feedback_set_state(USER_FEEDBACK_OFF);
+    call_runtime_reset_audio_files();
 }
 
 static void fsm_handle_outgoing_to_ready(bool from_local)
@@ -162,16 +162,16 @@ static void fsm_handle_duringcall_entry()
     APP_LOGI("Entering state: [During Call]");
 
     /* Clear residual audio data from input buffers. */
-    call_session_clear_audio_buffers();
+    call_runtime_clear_audio_buffers();
 
     /* Retreive remote ip address from MQTT module. */
-    call_session_set_remote_ip(mqtt_get_last_remote_ip());
+    call_runtime_set_remote_ip(mqtt_get_last_remote_ip());
 
     /* Set LED indication to 'During Call. */
-    call_session_led_set_during_call();
+    user_feedback_set_state(USER_FEEDBACK_DURING_CALL);
 
     /* Reset role to "Receiver". */
-    call_session_set_role_receiver();
+    call_runtime_set_role_receiver();
 }
 
 static void fsm_handle_duringcall_exit()
@@ -179,13 +179,13 @@ static void fsm_handle_duringcall_exit()
     APP_LOGI("Exiting state: [During Call]");
 
     /* Clear residual audio data from input buffers. */
-    call_session_clear_audio_buffers();
+    call_runtime_clear_audio_buffers();
 
     /* Reset LED indication. */
-    call_session_led_set_off();
+    user_feedback_set_state(USER_FEEDBACK_OFF);
 
     /* Reset role to "Receiver". */
-    call_session_set_role_receiver();
+    call_runtime_set_role_receiver();
 }
 
 static void fsm_handle_duringcall_to_ready(bool from_local)
@@ -204,7 +204,7 @@ static void fsm_handle_connect_entry()
     APP_LOGI("Entering state: [Connect]");
 
     /* Set LED indication to 'Connecting'. */
-    call_session_led_set_connecting();
+    user_feedback_set_state(USER_FEEDBACK_CONNECTING);
 
     /* Reset connection state machine to start from WiFi */
     conn_manager_reset();
@@ -215,7 +215,7 @@ static void fsm_handle_connect_exit()
     APP_LOGI("Exiting state: [Connect]");
 
     /* Reset LED indication. */
-    call_session_led_set_off();
+    user_feedback_set_state(USER_FEEDBACK_OFF);
 }
 
 /**

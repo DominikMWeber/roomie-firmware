@@ -14,7 +14,7 @@
 
 #define APP_LOG_TAG "app.conn.manager"
 #include "logging/app_log.h"
-#include "app/call_session/call_session.h" // TODO: dependency is wrong here!
+#include "app/call_runtime/call_runtime.h" // TODO: dependency is wrong here!
 #include "network/captive_portal/captive_portal.h"
 #include "network/wifi_manager/wifi_manager.h"
 #include "network/mqtt/mqtt.h"
@@ -189,7 +189,7 @@ static void conn_handle_wifi_step()
 static void conn_handle_module_init_step()
 {
     mqtt_init();
-    call_session_init_nw();
+    call_runtime_init_network();
     network_modules_initialized = true;
     conn_step = CONN_STEP_MQTT;
 }

@@ -7,7 +7,7 @@
 #include "logging/app_base_log.h"
 #include "app/fsm/fsm.h"
 #include "app/fsm/fsm_actions.h"
-#include "app/call_session/call_session.h"
+#include "app/call_runtime/call_runtime.h"
 #include "network/mqtt/mqtt.h"
 #include "network/conn_manager/conn_manager.h"
 #include "platform/user_input/user_input.h"
@@ -47,7 +47,7 @@ void system_init()
   user_input_init();
 
   /* Initialize audio hardware drivers. */
-  call_session_init_hw();
+  call_runtime_init_hardware();
 
   /* Initialize connection manager, which will handle connects and reconnects. */
   conn_manager_init();
@@ -92,7 +92,7 @@ void loop()
   case FSM_STATE_CONNECT:
   {
     /* Establish all network services (Credential Webportal, WiFi, MQTT). */
-    call_session_connect_loop(); // TODO: Should not be inside call session, is not part or needed for a call.
+    call_runtime_connect_loop(); // TODO: Should not be inside call, is not part or needed for a call.
     break;
   }
 
@@ -121,19 +121,19 @@ void loop()
     case FSM_STATE_INCOMING:
     {
       /* Incoming Call. */
-      call_session_incoming_loop();
+      call_runtime_incoming_loop();
       break;
     }
     case FSM_STATE_DURING_CALL:
     {
       /* Stream audio during call. */
-      call_session_loop();
+      call_runtime_loop();
       break;
     }
     case FSM_STATE_OUTGOING:
     {
       /* Outgoing Call .*/
-      call_session_outgoing_loop();
+      call_runtime_outgoing_loop();
       break;
     }
     }
