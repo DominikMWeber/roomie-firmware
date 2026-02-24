@@ -79,11 +79,14 @@ void system_factory_reset()
  */
 void loop()
 {
-  /* Execute actions according to current state. */
-  fsm_state = fsm_get_state();
-
-  /* Update user input (buttons, factory reset detection). */
+  /* Always update user input (buttons, factory reset detection) regardless of system state. */
   user_input_update();
+
+  /* Always update user feedback (RGB LED) regardless of system state. */
+  user_feedback_loop();
+
+  /* Execute actions according to current system state. */
+  fsm_state = fsm_get_state();
 
   switch (fsm_state)
   {
@@ -97,7 +100,6 @@ void loop()
   {
     /* Establish all network services (Credential Webportal, WiFi, MQTT). */
     conn_manager_loop();
-    user_feedback_loop();
     break;
   }
 
@@ -127,21 +129,18 @@ void loop()
     {
       /* Incoming Call. */
       call_runtime_incoming_loop();
-      user_feedback_loop();
       break;
     }
     case FSM_STATE_DURING_CALL:
     {
       /* Stream audio during call. */
       call_runtime_stream_loop();
-      user_feedback_loop();
       break;
     }
     case FSM_STATE_OUTGOING:
     {
       /* Outgoing Call .*/
       call_runtime_outgoing_loop();
-      user_feedback_loop();
       break;
     }
     }

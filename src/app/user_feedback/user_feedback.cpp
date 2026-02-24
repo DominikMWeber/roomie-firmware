@@ -40,7 +40,10 @@ void user_feedback_init()
 
 void user_feedback_loop()
 {
-    (void)rgb_ws2812_loop(&rgb_led_dev);
+    if (current_state != USER_FEEDBACK_OFF)
+    {
+        (void)rgb_ws2812_loop(&rgb_led_dev);
+    }
 }
 
 void user_feedback_set_state(user_feedback_state_t state)
