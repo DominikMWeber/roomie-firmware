@@ -46,13 +46,13 @@ int audio_playback_init()
     // Open both files separately on the same SD card
     if (sd_drv_open_file(&sd_card, "/in16.raw", &file_incoming) != SD_DRV_OK)
     {
-        APP_LOGE("Error opening audio file on SD card: incoming call.");
+        APP_LOGE("Error opening audio file on SD card for incoming call.");
         return AUDIO_PLAYBACK_ERROR;
     }
 
     if (sd_drv_open_file(&sd_card, "/out16.raw", &file_outgoing) != SD_DRV_OK)
     {
-        APP_LOGE("Error opening audio file on SD card: outgoing call.");
+        APP_LOGE("Error opening audio file on SD card for outgoing call.");
         return AUDIO_PLAYBACK_ERROR;
     }
 
@@ -72,11 +72,11 @@ int audio_playback_play(audio_playback_tone_t tone)
     int16_t pcm_buffer[AUDIO_FRAME_SAMPLES];
     int bytes_read = 0;
 
-    if (AUDIO_PLAYBACK_INCOMING == tone)
+    if (tone == AUDIO_PLAYBACK_INCOMING)
     {
         bytes_read = sd_drv_read(file_incoming, read_sd_buffer, sizeof(read_sd_buffer));
 
-        if (0 >= bytes_read)
+        if (bytes_read <= 0)
         {
             sd_drv_seek(file_incoming, 0);
             bytes_read = sd_drv_read(file_incoming, read_sd_buffer, sizeof(read_sd_buffer));
@@ -86,7 +86,7 @@ int audio_playback_play(audio_playback_tone_t tone)
     {
         bytes_read = sd_drv_read(file_outgoing, read_sd_buffer, sizeof(read_sd_buffer));
 
-        if (0 >= bytes_read)
+        if (bytes_read <= 0)
         {
             sd_drv_seek(file_outgoing, 0);
             bytes_read = sd_drv_read(file_outgoing, read_sd_buffer, sizeof(read_sd_buffer));
@@ -95,12 +95,13 @@ int audio_playback_play(audio_playback_tone_t tone)
 
     static int16_t last_valid_buffer[AUDIO_FRAME_SAMPLES] = {0};
 
-    if (0 < bytes_read)
+    if (bytes_read > 0)
     {
-        if ((int)sizeof(read_sd_buffer) == bytes_read)
+        if (bytes_read == (int)sizeof(read_sd_buffer))
         {
             memcpy(pcm_buffer, read_sd_buffer, sizeof(read_sd_buffer));
             memcpy(last_valid_buffer, pcm_buffer, sizeof(pcm_buffer));
+
             if (audio_io_write_frame(pcm_buffer) != AUDIO_IO_OK)
             {
                 return AUDIO_PLAYBACK_ERROR;
