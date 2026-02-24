@@ -8,6 +8,7 @@
 #include "app/fsm/fsm.h"
 #include "app/fsm/fsm_actions.h"
 #include "app/call_runtime/call_runtime.h"
+#include "app/user_feedback/user_feedback.h"
 #include "network/mqtt/mqtt.h"
 #include "network/conn_manager/conn_manager.h"
 #include "platform/user_input/user_input.h"
@@ -45,6 +46,9 @@ void system_init()
 
   /* Initialize user input module with buttons. */
   user_input_init();
+
+  /* Initialize user feedback with RGB LED. */
+  user_feedback_init();
 
   /* Initialize audio hardware drivers. */
   call_runtime_init_hardware();
@@ -92,7 +96,8 @@ void loop()
   case FSM_STATE_CONNECT:
   {
     /* Establish all network services (Credential Webportal, WiFi, MQTT). */
-    call_runtime_connect_loop(); // TODO: Should not be inside call, is not part or needed for a call.
+    conn_manager_loop();
+    user_feedback_loop();
     break;
   }
 
@@ -122,18 +127,21 @@ void loop()
     {
       /* Incoming Call. */
       call_runtime_incoming_loop();
+      user_feedback_loop();
       break;
     }
     case FSM_STATE_DURING_CALL:
     {
       /* Stream audio during call. */
-      call_runtime_loop();
+      call_runtime_stream_loop();
+      user_feedback_loop();
       break;
     }
     case FSM_STATE_OUTGOING:
     {
       /* Outgoing Call .*/
       call_runtime_outgoing_loop();
+      user_feedback_loop();
       break;
     }
     }

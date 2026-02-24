@@ -47,33 +47,24 @@ void call_runtime_init_hardware()
     APP_LOGI("Hardware for call runtime initialized.");
 }
 
-void call_runtime_init_network()
+void call_runtime_init_stream()
 {
     audio_stream_init();
 }
 
-void call_runtime_loop()
+void call_runtime_stream_loop()
 {
-    user_feedback_loop();
     audio_stream_loop();
 }
 
 void call_runtime_incoming_loop()
 {
-    user_feedback_loop();
     audio_playback_play(AUDIO_PLAYBACK_INCOMING);
 }
 
 void call_runtime_outgoing_loop()
 {
-    user_feedback_loop();
     audio_playback_play(AUDIO_PLAYBACK_OUTGOING);
-}
-
-void call_runtime_connect_loop()
-{
-    user_feedback_loop();
-    conn_manager_loop();
 }
 
 void call_runtime_set_remote_ip(IPAddress ip)

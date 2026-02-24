@@ -6,8 +6,8 @@
 //
 #include "fsm.h"
 #include "app/call_runtime/call_runtime.h"
-#include "network/mqtt/mqtt.h"
 #include "app/user_feedback/user_feedback.h"
+#include "network/mqtt/mqtt.h"
 #include "network/conn_manager/conn_manager.h"
 #include "platform/user_input/user_input.h"
 

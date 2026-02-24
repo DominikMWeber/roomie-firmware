@@ -23,46 +23,39 @@ extern "C"
 
     /* ###### Header functions ###### */
     /**
-     * @brief   Initializes the hardware for establishing a call.
+     * @brief   Initializes the hardware for a call.
      *
      * @return  void
      */
     void call_runtime_init_hardware();
 
     /**
-     * @brief   Initializes the network functionality for establishing a call.
+     * @brief   Initializes the stream functionality for a call.
      *
      * @return  void
      */
-    void call_runtime_init_network();
+    void call_runtime_init_stream();
 
     /**
-     * @brief   Call this function periodically in the main loop to stream audio data over UDP.
+     * @brief   Call this function periodically in the main loop to stream audio data over the network.
      *
      * @return  void
      */
-    void call_runtime_loop();
+    void call_runtime_stream_loop();
 
     /**
-     * @brief   Call this function periodically in the main loop to indicate an incoming call.
+     * @brief   Call this function periodically in the main loop to expose an incoming call.
      *
      * @return  void
      */
     void call_runtime_incoming_loop();
 
     /**
-     * @brief   Call this function periodically in the main loop to indicate an outgoing call.
+     * @brief   Call this function periodically in the main loop to expose an outgoing call.
      *
      * @return  void
      */
     void call_runtime_outgoing_loop();
-
-    /**
-     * @brief   Call this function periodically in the main loop to connect to the network services.
-     *
-     * @return  void
-     */
-    void call_runtime_connect_loop();
 
     /**
      * @brief   Sets and stores the remote IP address within this module.
