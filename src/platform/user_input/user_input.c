@@ -89,36 +89,36 @@ void user_input_update()
     btn_drv_edge_t red_edges = btn_drv_get_edges(&red_button);
 
     /* Green Button Logic. */
-    if (green_edges.pressed_edge)
+    if (green_edges.pressed_edge == true)
     {
         /* FSM fires relevant events for green button press. See FSM code. */
-        if (NULL != callbacks && NULL != callbacks->on_positive_pressed)
+        if (callbacks != NULL && callbacks->on_positive_pressed != NULL)
         {
             callbacks->on_positive_pressed();
         }
     }
 
-    if (green_edges.released_edge)
+    if (green_edges.released_edge == true)
     {
         /* FSM fires relevant events for green button press. See FSM code. */
-        if (NULL != callbacks && NULL != callbacks->on_positive_released)
+        if (callbacks != NULL && callbacks->on_positive_released != NULL)
         {
             callbacks->on_positive_released();
         }
     }
 
     /* Red Button Logic. */
-    if (red_edges.pressed_edge)
+    if (red_edges.pressed_edge == true)
     {
         /* Start tracking hold time for factory reset. */
         red_button_press_start = esp_timer_get_time() / 1000ULL; // convert µs to ms
         factory_reset_triggered = false;
     }
 
-    if (red_edges.released_edge)
+    if (red_edges.released_edge == true)
     {
         /* FSM fires relevant events for red button press. See FSM code. */
-        if (NULL != callbacks && NULL != callbacks->on_negative)
+        if (callbacks != NULL && callbacks->on_negative != NULL)
         {
             callbacks->on_negative();
         }
@@ -129,15 +129,15 @@ void user_input_update()
     }
 
     /* Check for long red button press (will be used for factory reset) */
-    if (0 < red_button_press_start && false == factory_reset_triggered)
+    if (red_button_press_start > 0 && factory_reset_triggered == false)
     {
         uint64_t hold_duration = (esp_timer_get_time() / 1000ULL) - red_button_press_start;
 
-        if (FACTORY_RESET_HOLD_TIME_MS <= hold_duration)
+        if (hold_duration >= FACTORY_RESET_HOLD_TIME_MS)
         {
             factory_reset_triggered = true;
 
-            if (NULL != callbacks && NULL != callbacks->on_negative_long)
+            if (callbacks != NULL && callbacks->on_negative_long != NULL)
             {
                 callbacks->on_negative_long();
             }

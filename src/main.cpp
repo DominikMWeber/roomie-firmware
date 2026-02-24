@@ -92,7 +92,7 @@ void loop()
   case FSM_STATE_CONNECT:
   {
     /* Establish all network services (Credential Webportal, WiFi, MQTT). */
-    call_session_connect_loop();
+    call_session_connect_loop(); // TODO: Should not be inside call session, is not part or needed for a call.
     break;
   }
 
