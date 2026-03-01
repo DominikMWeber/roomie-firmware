@@ -9,7 +9,7 @@
 #include "app/fsm/fsm_actions.h"
 #include "app/call_runtime/call_runtime.h"
 #include "app/user_feedback/user_feedback.h"
-#include "network/mqtt/mqtt.h"
+#include "network/broker_comm/broker_comm.h"
 #include "network/conn_manager/conn_manager.h"
 #include "platform/user_input/user_input.h"
 #include "platform/credential_storage/credential_storage.h"
@@ -115,8 +115,7 @@ void loop()
     // (state is not updated here after connection loss and preceeding function calls in this loop might fail!!!)
 
     /* Publish pending MQTT messages to broker and poll for remote MQTT events. */
-    mqtt_dispatch();
-    mqtt_poll_fsm_events();
+    broker_comm_loop_update();
 
     switch (fsm_state)
     {

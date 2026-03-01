@@ -7,7 +7,7 @@
 #include "fsm.h"
 #include "app/call_runtime/call_runtime.h"
 #include "app/user_feedback/user_feedback.h"
-#include "network/mqtt/mqtt.h"
+#include "network/broker_comm/broker_comm.h"
 #include "network/conn_manager/conn_manager.h"
 #include "platform/user_input/user_input.h"
 
@@ -37,9 +37,16 @@ static void fsm_handle_user_input_on_positive_pressed();
 static void fsm_handle_user_input_on_positive_released();
 static void fsm_handle_user_input_on_negative();
 static void fsm_handle_user_input_on_negative_long();
+static void fsm_handle_broker_on_event(const broker_comm_event_t *event);
+static void fsm_handle_broker_on_event_dropped(broker_comm_event_type_t dropped_type);
+static void fsm_reset_broker_peer_ip_lock();
 
 /* ###### Private variables ###### */
 extern void system_init(); // in main.cpp
+
+/* Source of truth for current call peer identity within app/FSM context. */
+static bool broker_peer_ip_locked = false;
+static IPAddress broker_peer_ip;
 
 static fsm_callbacks_t fsm_callbacks =
     {
@@ -73,6 +80,12 @@ static conn_manager_callbacks_t conn_manager_callbacks =
         .on_disconnected = fsm_handle_conn_manager_on_disconnected,
 };
 
+static broker_comm_callbacks_t broker_comm_callbacks =
+    {
+        .on_event = fsm_handle_broker_on_event,
+        .on_event_dropped = fsm_handle_broker_on_event_dropped,
+};
+
 /* ###### Public function implementation ###### */
 void fsm_actions_register_actions()
 {
@@ -84,6 +97,9 @@ void fsm_actions_register_actions()
 
     /* Register user input callbacks. */
     user_input_register_callbacks(&user_input_callbacks);
+
+    /* Register broker communication callbacks. */
+    broker_comm_register_callbacks(&broker_comm_callbacks);
 }
 
 /* ###### Private functions implementation ###### */
@@ -109,8 +125,11 @@ static void fsm_handle_incoming_to_ready(bool from_local)
     /* Send MQTT notification for rejecting to server */
     if (from_local == true)
     {
-        mqtt_publish_reject();
+        broker_comm_publish(BROKER_COMM_TX_REJECT);
     }
+
+    /* Reset locked peer IP when call request is dismissed. */
+    fsm_reset_broker_peer_ip_lock();
 }
 static void fsm_handle_incoming_to_duringcall()
 {
@@ -118,7 +137,7 @@ static void fsm_handle_incoming_to_duringcall()
 
     // TODO: (Optional) Play start of call sound here
 
-    mqtt_publish_accept();
+    broker_comm_publish(BROKER_COMM_TX_ACCEPT);
 }
 
 static void fsm_handle_outgoing_entry()
@@ -126,7 +145,7 @@ static void fsm_handle_outgoing_entry()
     APP_LOGI("Entering state: [Outgoing]");
 
     /* Send MQTT notification for outgoing call to server */
-    mqtt_publish_calling();
+    broker_comm_publish(BROKER_COMM_TX_CALLING);
 
     user_feedback_set_state(USER_FEEDBACK_OUTGOING_CALL);
 }
@@ -146,8 +165,11 @@ static void fsm_handle_outgoing_to_ready(bool from_local)
     /* Send MQTT notification for rejecting to server */
     if (from_local == true)
     {
-        mqtt_publish_reject();
+        broker_comm_publish(BROKER_COMM_TX_REJECT);
     }
+
+    /* Reset locked peer IP when outgoing attempt is cancelled/rejected. */
+    fsm_reset_broker_peer_ip_lock();
 }
 
 static void fsm_handle_outgoing_to_duringcall()
@@ -164,8 +186,11 @@ static void fsm_handle_duringcall_entry()
     /* Clear residual audio data from input buffers. */
     call_runtime_clear_audio_buffers();
 
-    /* Retreive remote ip address from MQTT module. */
-    call_runtime_set_remote_ip(mqtt_get_last_remote_ip());
+    /* Keep call runtime bound to the locked peer IP for this call. */
+    if (broker_peer_ip_locked == true)
+    {
+        call_runtime_set_remote_ip(broker_peer_ip);
+    }
 
     /* Set LED indication to 'During Call. */
     user_feedback_set_state(USER_FEEDBACK_DURING_CALL);
@@ -195,8 +220,11 @@ static void fsm_handle_duringcall_to_ready(bool from_local)
     /* Send MQTT notification for rejecting to server */
     if (from_local == true)
     {
-        mqtt_publish_reject();
+        broker_comm_publish(BROKER_COMM_TX_REJECT);
     }
+
+    /* Reset locked peer IP when leaving active call state. */
+    fsm_reset_broker_peer_ip_lock();
 }
 
 static void fsm_handle_connect_entry()
@@ -208,6 +236,9 @@ static void fsm_handle_connect_entry()
 
     /* Reset connection state machine to start from WiFi */
     conn_manager_reset();
+
+    /* Reset locked peer IP when entering reconnect flow. */
+    fsm_reset_broker_peer_ip_lock();
 }
 
 static void fsm_handle_connect_exit()
@@ -265,8 +296,7 @@ static void fsm_handle_user_input_on_positive_pressed()
 
     if (fsm_state == FSM_STATE_DURING_CALL)
     {
-        mqtt_publish_request_sender_role();
-        mqtt_dispatch();
+        broker_comm_publish(BROKER_COMM_TX_REQUEST_SENDER_ROLE);
     }
 }
 
@@ -283,8 +313,7 @@ static void fsm_handle_user_input_on_positive_released()
 
     if (fsm_state == FSM_STATE_DURING_CALL)
     {
-        mqtt_publish_release_sender_role();
-        mqtt_dispatch();
+        broker_comm_publish(BROKER_COMM_TX_RELEASE_SENDER_ROLE);
     }
 }
 
@@ -322,4 +351,102 @@ static void fsm_handle_user_input_on_negative_long()
     {
         // Nothing to do.
     }
+}
+
+/**
+ * @brief   Broker communication callback: incoming broker event.
+ *
+ * Applies peer IP locking to keep call context bound to a single remote peer,
+ * maps broker events to FSM signals, and forwards role assignment events to
+ * call runtime.
+ *
+ * @param[in]   event   Pointer to broker event payload.
+ */
+static void fsm_handle_broker_on_event(const broker_comm_event_t *event)
+{
+    if (event == NULL)
+    {
+        return;
+    }
+
+    if (event->has_remote_ip == true)
+    {
+        if (broker_peer_ip_locked == false)
+        {
+            broker_peer_ip = event->remote_ip;
+            broker_peer_ip_locked = true;
+            call_runtime_set_remote_ip(event->remote_ip);
+        }
+        else if (event->remote_ip != broker_peer_ip)
+        {
+            APP_LOGW("Ignoring broker event from foreign peer IP during call context");
+            return;
+        }
+    }
+
+    fsm_event_t evt = {.sig = INIT_SIG, .from_local = false};
+    bool should_dispatch_fsm_event = false;
+
+    switch (event->type)
+    {
+    case BROKER_COMM_EVT_PEER_REQUEST:
+    {
+        evt.sig = PEER_REQUEST_SIG;
+        should_dispatch_fsm_event = true;
+        break;
+    }
+    case BROKER_COMM_EVT_PEER_ACCEPT:
+    {
+        evt.sig = PEER_ACCEPT_SIG;
+        should_dispatch_fsm_event = true;
+        break;
+    }
+
+    case BROKER_COMM_EVT_PEER_REJECT:
+    {
+        evt.sig = PEER_REJECT_SIG;
+        should_dispatch_fsm_event = true;
+        break;
+    }
+
+    case BROKER_COMM_EVT_SERVER_TIMEOUT:
+    {
+        evt.sig = SERVER_TIMEOUT;
+        should_dispatch_fsm_event = true;
+        break;
+    }
+
+    case BROKER_COMM_EVT_ROLE_SET_SENDER:
+    {
+        call_runtime_set_role_sender();
+        break;
+    }
+
+    case BROKER_COMM_EVT_ROLE_SET_RECEIVER:
+    {
+        call_runtime_set_role_receiver();
+        break;
+    }
+
+    default:
+    {
+        return;
+    }
+    }
+
+    if (should_dispatch_fsm_event == true)
+    {
+        fsm_dispatch(&evt);
+    }
+}
+
+static void fsm_handle_broker_on_event_dropped(broker_comm_event_type_t dropped_type)
+{
+    APP_LOGW("Broker event dropped (type=%d)", static_cast<int>(dropped_type));
+}
+
+static void fsm_reset_broker_peer_ip_lock()
+{
+    broker_peer_ip_locked = false;
+    broker_peer_ip = IPAddress();
 }

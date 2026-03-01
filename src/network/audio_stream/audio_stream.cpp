@@ -35,7 +35,8 @@
 /* WiFI UDP */
 static WiFiUDP udp;
 static const int UDP_PORT = AUDIO_STREAM_UDP_PORT;
-static IPAddress remote_ip;
+/* Active call peer IP used for outgoing UDP packets. */
+static IPAddress active_call_remote_ip;
 
 /* Half-duplex sender / receiver role management */
 static volatile bool role_sender = false;
@@ -203,9 +204,9 @@ int audio_stream_init()
 
 void audio_stream_set_remote_ip(IPAddress ip)
 {
-    remote_ip = ip;
+    active_call_remote_ip = ip;
 
-    const String remote_ip_str = remote_ip.toString();
+    const String remote_ip_str = active_call_remote_ip.toString();
     APP_LOGI("Remote IP Address set to: %s", remote_ip_str.c_str());
 }
 
@@ -281,7 +282,7 @@ void audio_stream_loop()
         /* Send all audio frames in the TX FIFO per WiFi/UDP. */
         while (due > 0)
         {
-            if (remote_ip != IPAddress()) // if remote IP is set
+            if (active_call_remote_ip != IPAddress()) // if active call peer IP is set
             {
                 audio_frame_t frame_out_fifo_tx;
 
@@ -303,7 +304,7 @@ void audio_stream_loop()
                 header.seq = frame_out_fifo_tx.seq;
 
                 /* Blocking (at least briefly) WiFi/UDP sending. */
-                udp.beginPacket(remote_ip, UDP_PORT);
+                udp.beginPacket(active_call_remote_ip, UDP_PORT);
                 udp.write((const uint8_t *)&header, sizeof(header));
                 udp.write((uint8_t *)frame_out_fifo_tx.samples, sizeof(frame_out_fifo_tx.samples));
                 udp.endPacket();

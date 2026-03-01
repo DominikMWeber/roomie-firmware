@@ -1,15 +1,14 @@
 /* ###### Includes ###### */
-#include "mqtt.h"
+#include "broker_comm.h"
 #include <Arduino.h>
 #include <PubSubClient.h>
+#include <WiFi.h>
 #include <stdbool.h>
 
-#define APP_LOG_TAG "app.mqtt"
+#define APP_LOG_TAG "network.brokercomm"
 #include "logging/app_log.h"
 #include "credentials.h"
 #include "mqtt_topics.h"
-#include "app/call_runtime/call_runtime.h" // TODO: use callbacks instead -> dependency inversion
-#include "app/fsm/fsm.h"                   // TODO: use callbacks instead -> dependency inversion
 #include "network/wifi_manager/wifi_manager.h"
 #include "platform/credential_storage/credential_storage.h"
 
@@ -17,27 +16,19 @@
 
 /* ###### Private functions ###### */
 static void mqtt_callback(char *topic, byte *message, unsigned int length);
+static void mqtt_poll_events();
+static void mqtt_enqueue_event(broker_comm_event_type_t type, IPAddress remote_ip_value, bool has_remote_ip);
 
 /* ###### Private variables ###### */
-static WiFiClient wifi_client; // TODO: Put this to wifi manager
+static const broker_comm_callbacks_t *callbacks = NULL;
+
+static WiFiClient wifi_client;
 static PubSubClient mqtt_client(wifi_client);
 
 static volatile bool mqtt_event_pending = false;
-static fsm_event_t mqtt_pending_event;
-
-typedef enum
-{
-    MQTT_ROLE_ACTION_NONE = 0,
-    MQTT_ROLE_ACTION_SET_SENDER,
-    MQTT_ROLE_ACTION_SET_RECEIVER,
-
-} mqtt_role_action_t;
-
-static volatile bool mqtt_role_action_pending = false;
-static mqtt_role_action_t mqtt_pending_role_action = MQTT_ROLE_ACTION_NONE;
+static broker_comm_event_t mqtt_pending_event;
 
 static IPAddress local_ip;
-static IPAddress remote_ip;
 static char local_ip_char[16];
 
 static String local_id; // Unique identifier string of this device using MAC address.
@@ -45,7 +36,7 @@ static String local_id; // Unique identifier string of this device using MAC add
 static char mqtt_server[64]; // MQTT broker server address (loaded from Home Assistant IP)
 
 /* ###### Public function implementation ###### */
-void mqtt_init()
+void broker_comm_init()
 {
     /* Load MQTT server IP from Home Assistant IP credential storage. */
     if (credential_storage_load_ha_ip(mqtt_server, sizeof(mqtt_server)) != CRED_STORAGE_OK)
@@ -65,16 +56,16 @@ void mqtt_init()
     local_id = wifi_get_device_id();
 }
 
-bool mqtt_connect()
+bool broker_comm_connect()
 {
     APP_LOGI("Attempting MQTT connection...");
 
-    if (mqtt_client.connected())
+    if (mqtt_client.connected() == true)
     {
         return true;
     }
 
-    if (mqtt_client.connect(local_id.c_str(), MQTT_USER, MQTT_PASSWORD))
+    if (mqtt_client.connect(local_id.c_str(), MQTT_USER, MQTT_PASSWORD) == true)
     {
         APP_LOGI("MQTT connected");
         mqtt_client.subscribe(MQTT_SUBSCRIBE); // TODO: Check error codes
@@ -87,114 +78,138 @@ bool mqtt_connect()
     }
 }
 
-void mqtt_publish_calling()
+bool broker_comm_publish(broker_comm_tx_type_t type)
 {
-    mqtt_client.publish(MQTT_TOPIC_CALLING, local_ip_char);
+    const char *topic = NULL;
+
+    switch (type)
+    {
+    case BROKER_COMM_TX_CALLING:
+    {
+        topic = MQTT_TOPIC_CALLING;
+        break;
+    }
+
+    case BROKER_COMM_TX_REJECT:
+    {
+        topic = MQTT_TOPIC_REJECT;
+        break;
+    }
+
+    case BROKER_COMM_TX_ACCEPT:
+    {
+        topic = MQTT_TOPIC_ACCEPT;
+        break;
+    }
+
+    case BROKER_COMM_TX_REQUEST_SENDER_ROLE:
+    {
+        topic = MQTT_TOPIC_VOICE_START;
+        break;
+    }
+
+    case BROKER_COMM_TX_RELEASE_SENDER_ROLE:
+    {
+        topic = MQTT_TOPIC_VOICE_STOP;
+        break;
+    }
+
+    default:
+    {
+        APP_LOGW("Invalid broker publish type");
+        return false;
+    }
+    }
+
+    return mqtt_client.publish(topic, local_ip_char);
 }
 
-void mqtt_publish_reject()
+void broker_comm_loop_update()
 {
-    mqtt_client.publish(MQTT_TOPIC_REJECT, local_ip_char);
+    mqtt_client.loop(); // Publish pending events
+    mqtt_poll_events(); // Poll for events from broker
 }
 
-void mqtt_publish_accept()
-{
-    mqtt_client.publish(MQTT_TOPIC_ACCEPT, local_ip_char);
-}
-
-void mqtt_publish_request_sender_role()
-{
-    mqtt_client.publish(MQTT_TOPIC_VOICE_START, local_ip_char);
-}
-
-void mqtt_publish_release_sender_role()
-{
-    mqtt_client.publish(MQTT_TOPIC_VOICE_STOP, local_ip_char);
-}
-
-void mqtt_dispatch()
-{
-    mqtt_client.loop();
-}
-
-bool mqtt_is_connected()
+bool broker_comm_is_connected()
 {
     return mqtt_client.connected();
 }
 
-void mqtt_poll_fsm_events()
+void broker_comm_register_callbacks(const broker_comm_callbacks_t *cb)
 {
-    if (true == mqtt_event_pending)
-    {
-        mqtt_event_pending = false;
-        fsm_dispatch(&mqtt_pending_event);
-    }
-
-    /*
-     * Role assignment messages are received in the MQTT callback, but applying them
-     * may touch audio/I2S/UDP and should not happen inside the network callback.
-     */
-    if (true == mqtt_role_action_pending)
-    {
-        mqtt_role_action_pending = false;
-
-        if (MQTT_ROLE_ACTION_SET_SENDER == mqtt_pending_role_action)
-        {
-            mqtt_pending_role_action = MQTT_ROLE_ACTION_NONE;
-            call_runtime_set_role_sender();
-        }
-        else if (MQTT_ROLE_ACTION_SET_RECEIVER == mqtt_pending_role_action)
-        {
-            mqtt_pending_role_action = MQTT_ROLE_ACTION_NONE;
-            call_runtime_set_role_receiver();
-        }
-        else
-        {
-            mqtt_pending_role_action = MQTT_ROLE_ACTION_NONE;
-        }
-    }
-}
-
-IPAddress mqtt_get_last_remote_ip()
-{
-    return remote_ip;
+    callbacks = cb;
 }
 
 /* ###### Private functions implementation ###### */
-static void mqtt_callback(char *topic, byte *message, unsigned int length)
+/**
+ * @brief Dispatch one pending broker event to registered callbacks.
+ */
+static void mqtt_poll_events()
 {
-    /* If there's a previous event pending, skip the current one. */
-    if (true == mqtt_event_pending)
+    if (mqtt_event_pending == true)
     {
+        mqtt_event_pending = false;
+
+        if (callbacks != NULL && callbacks->on_event != NULL)
+        {
+            callbacks->on_event(&mqtt_pending_event);
+        }
+    }
+}
+
+/**
+ * @brief Enqueue one broker event in the pending single-slot buffer.
+ *
+ * @param[in]   type             Broker event type.
+ * @param[in]   remote_ip_value  Remote peer IP associated with the event.
+ * @param[in]   has_remote_ip    True if remote_ip_value is valid for this event.
+ */
+static void mqtt_enqueue_event(broker_comm_event_type_t type, IPAddress remote_ip_value, bool has_remote_ip)
+{
+    if (mqtt_event_pending == true)
+    {
+        if (callbacks != NULL && callbacks->on_event_dropped != NULL)
+        {
+            callbacks->on_event_dropped(type);
+        }
         return;
     }
 
-    fsm_event_t event;
+    mqtt_pending_event.type = type;
+    mqtt_pending_event.remote_ip = remote_ip_value;
+    mqtt_pending_event.has_remote_ip = has_remote_ip;
+    mqtt_event_pending = true;
+}
+
+/**
+ * @brief MQTT callback for incoming broker messages.
+ *
+ * @param[in]   topic    MQTT topic string.
+ * @param[in]   message  MQTT payload buffer.
+ * @param[in]   length   MQTT payload length in bytes.
+ */
+static void mqtt_callback(char *topic, byte *message, unsigned int length)
+{
+    (void)message;
+    (void)length;
+
     IPAddress parsed_ip;
 
     /* Timeout by broker. */
     if (strcmp(topic, MQTT_BROKER_TIMEOUT) == 0)
     {
-        event.sig = SERVER_TIMEOUT;
-        event.from_local = false;
-        remote_ip = IPAddress();
-        mqtt_pending_event = event;
-        mqtt_event_pending = true;
+        mqtt_enqueue_event(BROKER_COMM_EVT_SERVER_TIMEOUT, IPAddress(), false);
         return;
     }
 
-    /* Role assignment by broker (non-FSM messages). */
+    /* Role assignment by broker. */
     if (strncmp(topic, MQTT_BROKER_ROLE_SENDER, strlen(MQTT_BROKER_ROLE_SENDER)) == 0 &&
         topic[strlen(MQTT_BROKER_ROLE_SENDER)] == '/')
     {
         const char *ip_part = topic + strlen(MQTT_BROKER_ROLE_SENDER) + 1;
         if (strcmp(ip_part, local_ip_char) == 0)
         {
-            if (false == mqtt_role_action_pending)
-            {
-                mqtt_pending_role_action = MQTT_ROLE_ACTION_SET_SENDER;
-                mqtt_role_action_pending = true;
-            }
+            mqtt_enqueue_event(BROKER_COMM_EVT_ROLE_SET_SENDER, IPAddress(), false);
         }
         return;
     }
@@ -205,39 +220,35 @@ static void mqtt_callback(char *topic, byte *message, unsigned int length)
         const char *ip_part = topic + strlen(MQTT_BROKER_ROLE_RECEIVER) + 1;
         if (strcmp(ip_part, local_ip_char) == 0)
         {
-            if (false == mqtt_role_action_pending)
-            {
-                mqtt_pending_role_action = MQTT_ROLE_ACTION_SET_RECEIVER;
-                mqtt_role_action_pending = true;
-            }
+            mqtt_enqueue_event(BROKER_COMM_EVT_ROLE_SET_RECEIVER, IPAddress(), false);
         }
         return;
     }
 
-    /* Parse FSM event messages. */
+    /* Parse peer signaling event messages. */
     const char *matched_prefix = nullptr;
-    fsm_signal_t matched_signal;
+    broker_comm_event_type_t matched_event_type;
 
     /* Peer requesting a call. */
     if (strncmp(topic, MQTT_BROKER_CALLING, strlen(MQTT_BROKER_CALLING)) == 0 &&
         topic[strlen(MQTT_BROKER_CALLING)] == '/')
     {
         matched_prefix = MQTT_BROKER_CALLING;
-        matched_signal = PEER_REQUEST_SIG;
+        matched_event_type = BROKER_COMM_EVT_PEER_REQUEST;
     }
     /* Peer accepting. */
     else if (strncmp(topic, MQTT_BROKER_ACCEPT, strlen(MQTT_BROKER_ACCEPT)) == 0 &&
              topic[strlen(MQTT_BROKER_ACCEPT)] == '/')
     {
         matched_prefix = MQTT_BROKER_ACCEPT;
-        matched_signal = PEER_ACCEPT_SIG;
+        matched_event_type = BROKER_COMM_EVT_PEER_ACCEPT;
     }
     /* Peer rejecting. */
     else if (strncmp(topic, MQTT_BROKER_REJECT, strlen(MQTT_BROKER_REJECT)) == 0 &&
              topic[strlen(MQTT_BROKER_REJECT)] == '/')
     {
         matched_prefix = MQTT_BROKER_REJECT;
-        matched_signal = PEER_REJECT_SIG;
+        matched_event_type = BROKER_COMM_EVT_PEER_REJECT;
     }
     else
     {
@@ -247,9 +258,9 @@ static void mqtt_callback(char *topic, byte *message, unsigned int length)
 
     const char *ip_part = topic + strlen(matched_prefix) + 1;
 
-    if (false == parsed_ip.fromString(ip_part))
+    if (parsed_ip.fromString(ip_part) == false)
     {
-        APP_LOGW("Invalid IP in MQTT topic");
+        APP_LOGW("Invalid IP format in MQTT topic");
         return;
     }
 
@@ -259,12 +270,5 @@ static void mqtt_callback(char *topic, byte *message, unsigned int length)
         return;
     }
 
-    /* Save remote ip address. */
-    remote_ip = parsed_ip;
-
-    event.sig = matched_signal;
-    event.from_local = false;
-
-    mqtt_pending_event = event;
-    mqtt_event_pending = true;
+    mqtt_enqueue_event(matched_event_type, parsed_ip, true);
 }

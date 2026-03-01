@@ -17,7 +17,7 @@
 #include "app/call_runtime/call_runtime.h" // TODO: dependency is wrong here!
 #include "network/captive_portal/captive_portal.h"
 #include "network/wifi_manager/wifi_manager.h"
-#include "network/mqtt/mqtt.h"
+#include "network/broker_comm/broker_comm.h"
 #include "platform/credential_storage/credential_storage.h"
 
 /* ###### Private defines ###### */
@@ -188,7 +188,7 @@ static void conn_handle_wifi_step()
  */
 static void conn_handle_module_init_step()
 {
-    mqtt_init();
+    broker_comm_init();
     call_runtime_init_stream();
     network_modules_initialized = true;
     conn_step = CONN_STEP_MQTT;
@@ -205,7 +205,7 @@ static void conn_handle_module_init_step()
  */
 static void conn_handle_mqtt_step()
 {
-    if (true == mqtt_connect())
+    if (true == broker_comm_connect())
     {
         conn_step = CONN_STEP_DONE;
         APP_LOGI("WiFi and MQTT connected");
@@ -269,7 +269,7 @@ void conn_manager_watchdog()
 
     wl_status_t wifi_status = WiFi.status();
     bool wifi_ok = (wifi_status == WL_CONNECTED);
-    bool mqtt_ok = mqtt_is_connected();
+    bool mqtt_ok = broker_comm_is_connected();
 
     /* If only MQTT dropped but WiFi is still associated, try to reconnect MQTT in-place.
      * This avoids a full FSM reconnect cycle for transient broker/TCP hiccups.
@@ -282,8 +282,8 @@ void conn_manager_watchdog()
         if (now_ms - last_mqtt_reconnect_attempt_ms >= MQTT_RECONNECT_BACKOFF_MS)
         {
             last_mqtt_reconnect_attempt_ms = now_ms;
-            (void)mqtt_connect();
-            mqtt_ok = mqtt_is_connected();
+            (void)broker_comm_connect();
+            mqtt_ok = broker_comm_is_connected();
 
             if (true == mqtt_ok)
             {
