@@ -107,6 +107,7 @@ extern "C"
         void (*on_duringcall_to_ready)(bool);
         void (*on_connect_entry)(void);
         void (*on_connect_exit)(void);
+        void (*on_connect_to_ready)(bool);
     } fsm_callbacks_t;
 
     /* ###### Header functions ###### */

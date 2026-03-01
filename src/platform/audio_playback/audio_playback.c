@@ -19,6 +19,8 @@
 static sd_drv_t sd_card;           // SD card mount (shared)
 static FILE *file_incoming = NULL; // File handler for incoming call audio
 static FILE *file_outgoing = NULL; // File handler for outgoing call audio
+static FILE *file_startup = NULL;  // File handler for startup audio
+static FILE *file_reject = NULL;   // File handler for reject/end-call audio
 
 int audio_playback_init()
 {
@@ -44,15 +46,27 @@ int audio_playback_init()
     }
 
     // Open both files separately on the same SD card
-    if (sd_drv_open_file(&sd_card, "/in16.raw", &file_incoming) != SD_DRV_OK)
+    if (sd_drv_open_file(&sd_card, AUDIO_PLAYBACK_FILE_INCOMING, &file_incoming) != SD_DRV_OK)
     {
         APP_LOGE("Error opening audio file on SD card for incoming call.");
         return AUDIO_PLAYBACK_ERROR;
     }
 
-    if (sd_drv_open_file(&sd_card, "/out16.raw", &file_outgoing) != SD_DRV_OK)
+    if (sd_drv_open_file(&sd_card, AUDIO_PLAYBACK_FILE_OUTGOING, &file_outgoing) != SD_DRV_OK)
     {
         APP_LOGE("Error opening audio file on SD card for outgoing call.");
+        return AUDIO_PLAYBACK_ERROR;
+    }
+
+    if (sd_drv_open_file(&sd_card, AUDIO_PLAYBACK_FILE_STARTUP, &file_startup) != SD_DRV_OK)
+    {
+        APP_LOGE("Error opening audio file on SD card for startup tone.");
+        return AUDIO_PLAYBACK_ERROR;
+    }
+
+    if (sd_drv_open_file(&sd_card, AUDIO_PLAYBACK_FILE_REJECT, &file_reject) != SD_DRV_OK)
+    {
+        APP_LOGE("Error opening audio file on SD card for reject tone.");
         return AUDIO_PLAYBACK_ERROR;
     }
 
@@ -64,43 +78,115 @@ void audio_playback_reset_files()
 {
     sd_drv_seek(file_incoming, 0);
     sd_drv_seek(file_outgoing, 0);
+    sd_drv_seek(file_startup, 0);
+    sd_drv_seek(file_reject, 0);
+}
+
+void audio_playback_reset_file(audio_playback_tone_t tone)
+{
+    FILE *target_file = NULL;
+
+    switch (tone)
+    {
+    case AUDIO_PLAYBACK_INCOMING:
+    {
+        target_file = file_incoming;
+        break;
+    }
+    case AUDIO_PLAYBACK_OUTGOING:
+    {
+        target_file = file_outgoing;
+        break;
+    }
+    case AUDIO_PLAYBACK_STARTUP:
+    {
+        target_file = file_startup;
+        break;
+    }
+    case AUDIO_PLAYBACK_REJECT:
+    {
+        target_file = file_reject;
+        break;
+    }
+    default:
+    {
+        return;
+    }
+    }
+
+    sd_drv_seek(target_file, 0);
 }
 
 int audio_playback_play(audio_playback_tone_t tone)
 {
     uint8_t read_sd_buffer[2 * AUDIO_FRAME_SAMPLES];
     int16_t pcm_buffer[AUDIO_FRAME_SAMPLES];
+    static int16_t last_valid_incoming[AUDIO_FRAME_SAMPLES] = {0};
+    static int16_t last_valid_outgoing[AUDIO_FRAME_SAMPLES] = {0};
+
+    FILE *target_file = NULL;
+    int16_t *last_valid_buffer = NULL;
+    bool loop_on_eof = false;
     int bytes_read = 0;
 
-    if (tone == AUDIO_PLAYBACK_INCOMING)
+    switch (tone)
     {
-        bytes_read = sd_drv_read(file_incoming, read_sd_buffer, sizeof(read_sd_buffer));
+    case AUDIO_PLAYBACK_INCOMING:
+    {
+        target_file = file_incoming;
+        last_valid_buffer = last_valid_incoming;
+        loop_on_eof = true;
+        break;
+    }
+    case AUDIO_PLAYBACK_OUTGOING:
+    {
+        target_file = file_outgoing;
+        last_valid_buffer = last_valid_outgoing;
+        loop_on_eof = true;
+        break;
+    }
+    case AUDIO_PLAYBACK_STARTUP:
+    {
+        target_file = file_startup;
+        loop_on_eof = false;
+        break;
+    }
+    case AUDIO_PLAYBACK_REJECT:
+    {
+        target_file = file_reject;
+        loop_on_eof = false;
+        break;
+    }
+    default:
+    {
+        return AUDIO_PLAYBACK_ERROR;
+    }
+    }
 
-        if (bytes_read <= 0)
+    bytes_read = sd_drv_read(target_file, read_sd_buffer, sizeof(read_sd_buffer));
+
+    if (bytes_read <= 0)
+    {
+        if (loop_on_eof == true)
         {
-            sd_drv_seek(file_incoming, 0);
-            bytes_read = sd_drv_read(file_incoming, read_sd_buffer, sizeof(read_sd_buffer));
+            sd_drv_seek(target_file, 0);
+            bytes_read = sd_drv_read(target_file, read_sd_buffer, sizeof(read_sd_buffer));
+        }
+        else
+        {
+            return AUDIO_PLAYBACK_EOF;
         }
     }
-    else
-    {
-        bytes_read = sd_drv_read(file_outgoing, read_sd_buffer, sizeof(read_sd_buffer));
-
-        if (bytes_read <= 0)
-        {
-            sd_drv_seek(file_outgoing, 0);
-            bytes_read = sd_drv_read(file_outgoing, read_sd_buffer, sizeof(read_sd_buffer));
-        }
-    }
-
-    static int16_t last_valid_buffer[AUDIO_FRAME_SAMPLES] = {0};
 
     if (bytes_read > 0)
     {
         if (bytes_read == (int)sizeof(read_sd_buffer))
         {
             memcpy(pcm_buffer, read_sd_buffer, sizeof(read_sd_buffer));
-            memcpy(last_valid_buffer, pcm_buffer, sizeof(pcm_buffer));
+            if (last_valid_buffer != NULL)
+            {
+                memcpy(last_valid_buffer, pcm_buffer, sizeof(pcm_buffer));
+            }
 
             if (audio_io_write_frame(pcm_buffer) != AUDIO_IO_OK)
             {
@@ -109,6 +195,19 @@ int audio_playback_play(audio_playback_tone_t tone)
         }
         else
         {
+            if (last_valid_buffer == NULL)
+            {
+                memset(pcm_buffer, 0, sizeof(pcm_buffer));
+                memcpy(pcm_buffer, read_sd_buffer, (size_t)bytes_read);
+
+                if (audio_io_write_frame(pcm_buffer) != AUDIO_IO_OK)
+                {
+                    return AUDIO_PLAYBACK_ERROR;
+                }
+
+                return AUDIO_PLAYBACK_EOF;
+            }
+
             if (audio_io_write_frame(last_valid_buffer) != AUDIO_IO_OK)
             {
                 return AUDIO_PLAYBACK_ERROR;

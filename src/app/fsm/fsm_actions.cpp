@@ -29,6 +29,7 @@ static void fsm_handle_duringcall_exit();
 static void fsm_handle_duringcall_to_ready(bool);
 static void fsm_handle_connect_entry();
 static void fsm_handle_connect_exit();
+static void fsm_handle_connect_to_ready(bool);
 
 /* Callback functions linked to external modules. */
 static void fsm_handle_conn_manager_on_connected();
@@ -47,6 +48,7 @@ extern void system_init(); // in main.cpp
 /* Source of truth for current call peer identity within app/FSM context. */
 static bool broker_peer_ip_locked = false;
 static IPAddress broker_peer_ip;
+static bool startup_tone_requested = false;
 
 static fsm_callbacks_t fsm_callbacks =
     {
@@ -64,6 +66,7 @@ static fsm_callbacks_t fsm_callbacks =
         .on_duringcall_to_ready = fsm_handle_duringcall_to_ready,
         .on_connect_entry = fsm_handle_connect_entry,
         .on_connect_exit = fsm_handle_connect_exit,
+        .on_connect_to_ready = fsm_handle_connect_to_ready,
 };
 
 static user_input_callbacks_t user_input_callbacks =
@@ -115,12 +118,14 @@ static void fsm_handle_incoming_exit()
     APP_LOGI("Exiting state: [Incoming]");
 
     user_feedback_set_state(USER_FEEDBACK_OFF);
-    call_runtime_reset_audio_playback();
+    call_runtime_reset_loop_tones();
 }
 
 static void fsm_handle_incoming_to_ready(bool from_local)
 {
     APP_LOGI("Transition: [Incoming] -> [Ready]");
+
+    call_runtime_request_one_shot_tone(AUDIO_PLAYBACK_REJECT);
 
     /* Send MQTT notification for rejecting to server */
     if (from_local == true)
@@ -155,12 +160,14 @@ static void fsm_handle_outgoing_exit()
     APP_LOGI("Exiting state: [Outgoing]");
 
     user_feedback_set_state(USER_FEEDBACK_OFF);
-    call_runtime_reset_audio_playback();
+    call_runtime_reset_loop_tones();
 }
 
 static void fsm_handle_outgoing_to_ready(bool from_local)
 {
     APP_LOGI("Transition: [Outgoing] -> [Ready]");
+
+    call_runtime_request_one_shot_tone(AUDIO_PLAYBACK_REJECT);
 
     /* Send MQTT notification for rejecting to server */
     if (from_local == true)
@@ -217,6 +224,8 @@ static void fsm_handle_duringcall_to_ready(bool from_local)
 {
     APP_LOGI("Transition: [During Call] -> [Ready]");
 
+    call_runtime_request_one_shot_tone(AUDIO_PLAYBACK_REJECT);
+
     /* Send MQTT notification for rejecting to server */
     if (from_local == true)
     {
@@ -247,6 +256,17 @@ static void fsm_handle_connect_exit()
 
     /* Reset LED indication. */
     user_feedback_set_state(USER_FEEDBACK_OFF);
+}
+
+static void fsm_handle_connect_to_ready(bool from_local)
+{
+    (void)from_local;
+
+    if (startup_tone_requested == false)
+    {
+        startup_tone_requested = true;
+        call_runtime_request_one_shot_tone(AUDIO_PLAYBACK_STARTUP);
+    }
 }
 
 /**

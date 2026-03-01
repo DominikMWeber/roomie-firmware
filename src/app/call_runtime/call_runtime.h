@@ -11,6 +11,7 @@
 
 #include <WiFi.h>
 #include <stdbool.h>
+#include "platform/audio_playback/audio_playback.h"
 
 #ifdef __cplusplus
 extern "C"
@@ -56,6 +57,13 @@ extern "C"
      */
     void call_runtime_outgoing_loop_update();
 
+    /**
+     * @brief   Call this function periodically in ready state to play queued one-shot tones.
+     *
+     * @return  void
+     */
+    void call_runtime_ready_loop_update();
+
     /* ###### Helper functions ###### */
 
     /**
@@ -79,7 +87,30 @@ extern "C"
      *
      * @return  void
      */
+    void call_runtime_reset_loop_tones();
+
+    /**
+     * @brief   Clears queued/active one-shot tones.
+     *
+     * @return  void
+     */
+    void call_runtime_cancel_one_shot_tones();
+
+    /**
+     * @brief   Resets all playback state (loop tones + one-shot tones).
+     *
+     * @return  void
+     */
     void call_runtime_reset_audio_playback();
+
+    /**
+     * @brief   Request one-shot playback of a tone in ready state.
+     *
+     * @param[in] tone Tone to play once.
+     *
+     * @return  void
+     */
+    void call_runtime_request_one_shot_tone(audio_playback_tone_t tone);
 
     /**
      * @brief   Sets the device role to sender (can transmit audio).

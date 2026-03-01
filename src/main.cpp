@@ -121,7 +121,8 @@ void loop()
     {
     case FSM_STATE_READY:
     {
-      /* Wait for a call. */
+      /* Wait for a call and play queued one-shot tones. */
+      call_runtime_ready_loop_update();
       break;
     }
     case FSM_STATE_INCOMING:

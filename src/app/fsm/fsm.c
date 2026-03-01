@@ -325,7 +325,10 @@ static fsm_state_t fsm_state_connect(fsm_event_t const *const e)
     }
     case CONN_ESTABLISHED_SIG: // Connection established, go to ready state.
     {
-        // TODO: Maybe do someting here, I have to think about what to do...
+        if (fsm_cb && fsm_cb->on_connect_to_ready)
+        {
+            fsm_cb->on_connect_to_ready(e->from_local);
+        }
 
         status = TRAN(fsm_state_ready, FSM_STATE_READY);
         break;
