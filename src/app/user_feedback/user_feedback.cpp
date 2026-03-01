@@ -38,7 +38,7 @@ void user_feedback_init()
     rgb_ws2812_force_off(&rgb_led_dev);
 }
 
-void user_feedback_loop()
+void user_feedback_loop_update()
 {
     if (current_state != USER_FEEDBACK_OFF)
     {

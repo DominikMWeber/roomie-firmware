@@ -231,7 +231,7 @@ int conn_manager_init()
     return CONN_MANAGER_OK;
 }
 
-void conn_manager_loop()
+void conn_manager_loop_update()
 {
     switch (conn_step)
     {
@@ -257,7 +257,7 @@ void conn_manager_loop()
     }
 }
 
-void conn_manager_watchdog()
+void conn_manager_watchdog_loop_update()
 {
     static bool was_connected = true;
     static bool last_wifi_ok = true;

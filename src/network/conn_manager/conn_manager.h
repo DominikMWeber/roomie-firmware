@@ -55,7 +55,7 @@ extern "C"
      *
      * @return  void
      */
-    void conn_manager_loop();
+    void conn_manager_loop_update();
 
     /**
      * @brief   Connection watchdog to detect and report connection losses.
@@ -66,7 +66,7 @@ extern "C"
      *
      * @return  void
      */
-    void conn_manager_watchdog();
+    void conn_manager_watchdog_loop_update();
 
     /**
      * @brief   Reset connection state machine to initial provisioning state.

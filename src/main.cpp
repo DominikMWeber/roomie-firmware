@@ -80,10 +80,10 @@ void system_factory_reset()
 void loop()
 {
   /* Always update user input (buttons, factory reset detection) regardless of system state. */
-  user_input_update();
+  user_input_loop_update();
 
   /* Always update user feedback (RGB LED) regardless of system state. */
-  user_feedback_loop();
+  user_feedback_loop_update();
 
   /* Execute actions according to current system state. */
   fsm_state = fsm_get_state();
@@ -99,7 +99,7 @@ void loop()
   case FSM_STATE_CONNECT:
   {
     /* Establish all network services (Credential Webportal, WiFi, MQTT). */
-    conn_manager_loop();
+    conn_manager_loop_update();
     break;
   }
 
@@ -109,7 +109,7 @@ void loop()
   case FSM_STATE_OUTGOING:
   {
     /* Check if WiFi and MQTT are still up, if not notify FSM and change to FSM_STATE_CONNECT. */
-    conn_manager_watchdog();
+    conn_manager_watchdog_loop_update();
 
     // TODO: +++ Check if system is failsafe after connection loss in this loop
     // (state is not updated here after connection loss and preceeding function calls in this loop might fail!!!)
@@ -127,19 +127,19 @@ void loop()
     case FSM_STATE_INCOMING:
     {
       /* Incoming Call. */
-      call_runtime_incoming_loop();
+      call_runtime_incoming_loop_update();
       break;
     }
     case FSM_STATE_DURING_CALL:
     {
       /* Stream audio during call. */
-      call_runtime_stream_loop();
+      call_runtime_stream_loop_update();
       break;
     }
     case FSM_STATE_OUTGOING:
     {
       /* Outgoing Call .*/
-      call_runtime_outgoing_loop();
+      call_runtime_outgoing_loop_update();
       break;
     }
     }

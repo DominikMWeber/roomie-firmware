@@ -62,7 +62,7 @@ extern "C"
      *
      * @return  void
      */
-    void user_input_update();
+    void user_input_loop_update();
 
     /**
      * @brief Register callback functions for user input events. Call this once during system initialization.

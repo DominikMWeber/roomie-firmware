@@ -43,7 +43,7 @@ extern "C"
      *
      * @return  void
      */
-    void user_feedback_loop();
+    void user_feedback_loop_update();
 
     /**
      * @brief   Set the current feedback state (e.g. for call, connect, error, etc.).

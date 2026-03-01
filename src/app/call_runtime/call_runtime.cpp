@@ -52,17 +52,17 @@ void call_runtime_init_stream()
     audio_stream_init();
 }
 
-void call_runtime_stream_loop()
+void call_runtime_stream_loop_update()
 {
     audio_stream_loop();
 }
 
-void call_runtime_incoming_loop()
+void call_runtime_incoming_loop_update()
 {
     audio_playback_play(AUDIO_PLAYBACK_INCOMING);
 }
 
-void call_runtime_outgoing_loop()
+void call_runtime_outgoing_loop_update()
 {
     audio_playback_play(AUDIO_PLAYBACK_OUTGOING);
 }

@@ -40,21 +40,21 @@ extern "C"
      *
      * @return  void
      */
-    void call_runtime_stream_loop();
+    void call_runtime_stream_loop_update();
 
     /**
      * @brief   Call this function periodically in the main loop to expose an incoming call.
      *
      * @return  void
      */
-    void call_runtime_incoming_loop();
+    void call_runtime_incoming_loop_update();
 
     /**
      * @brief   Call this function periodically in the main loop to expose an outgoing call.
      *
      * @return  void
      */
-    void call_runtime_outgoing_loop();
+    void call_runtime_outgoing_loop_update();
 
     /* ###### Helper functions ###### */
 

@@ -79,7 +79,7 @@ int user_input_init()
     return USER_INPUT_OK;
 }
 
-void user_input_update()
+void user_input_loop_update()
 {
     /* Update button debouncing. */
     btn_drv_update_debounce();
