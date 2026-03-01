@@ -120,13 +120,10 @@ void loop()
   /* Execute actions according to current system state. */
   fsm_state = fsm_get_state();
 
-  /* Update user input in all states except non-recoverable. */
-  if (fsm_state != FSM_STATE_NON_RECOVERABLE)
-  {
-    user_input_loop_update();
-  }
+  /* Update user input in all states. */
+  user_input_loop_update();
 
-  /* Always update user feedback (RGB LED) regardless of system state. */
+  /* Udate user feedback (RGB LED) in all states. */
   user_feedback_loop_update();
 
   switch (fsm_state)

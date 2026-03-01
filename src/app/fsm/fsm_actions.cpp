@@ -461,7 +461,7 @@ static void fsm_handle_user_input_on_negative_long()
 
     fsm_state_id_t fsm_state = fsm_get_state();
 
-    if (fsm_state == FSM_STATE_READY || fsm_state == FSM_STATE_CONNECT)
+    if (fsm_state == FSM_STATE_READY || fsm_state == FSM_STATE_CONNECT || fsm_state == FSM_STATE_NON_RECOVERABLE)
     {
         system_factory_reset();
     }

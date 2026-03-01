@@ -20,13 +20,6 @@ static user_feedback_state_t current_state = USER_FEEDBACK_OFF;
 static rgb_ws2812_drv_t rgb_led_dev;
 
 /* ###### Private functions ###### */
-/**
- * @brief   Convert user feedback state enum to human-readable string.
- *
- * @param[in]   state   User feedback state identifier.
- *
- * @return  Constant string representation of the state.
- */
 static const char *user_feedback_state_to_str(user_feedback_state_t state);
 
 /* ###### Public function implementation ###### */
