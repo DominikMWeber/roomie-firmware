@@ -18,14 +18,17 @@ extern "C"
 {
 #endif
 
+#define CALL_RUNTIME_OK 0
+#define CALL_RUNTIME_ERROR -1
+
     /* ###### Init functions ###### */
 
     /**
      * @brief   Initializes the hardware for a call.
      *
-     * @return  void
+     * @return  CALL_RUNTIME_OK on success, CALL_RUNTIME_ERROR on failure
      */
-    void call_runtime_init_hardware();
+    int call_runtime_init_hardware();
 
     /**
      * @brief   Initializes the network stream functionality for a call.

@@ -108,6 +108,11 @@ void fsm_actions_register_actions()
 }
 
 /* ###### Private functions implementation ###### */
+/**
+ * @brief   Entry handler for incoming-call FSM state.
+ *
+ * Updates user feedback to indicate an incoming call.
+ */
 static void fsm_handle_incoming_entry()
 {
     APP_LOGI("Entering state: [Incoming]");
@@ -115,6 +120,11 @@ static void fsm_handle_incoming_entry()
     user_feedback_set_state(USER_FEEDBACK_INCOMING_CALL);
 }
 
+/**
+ * @brief   Exit handler for incoming-call FSM state.
+ *
+ * Resets visual feedback and looped tone playback state.
+ */
 static void fsm_handle_incoming_exit()
 {
     APP_LOGI("Exiting state: [Incoming]");
@@ -123,6 +133,14 @@ static void fsm_handle_incoming_exit()
     call_runtime_reset_loop_tones();
 }
 
+/**
+ * @brief   Transition action from incoming-call state to ready state.
+ *
+ * Plays reject tone, optionally notifies broker when action is local,
+ * and clears locked peer IP context.
+ *
+ * @param[in]   from_local  True when transition was triggered locally.
+ */
 static void fsm_handle_incoming_to_ready(bool from_local)
 {
     APP_LOGI("Transition: [Incoming] -> [Ready]");
@@ -138,6 +156,12 @@ static void fsm_handle_incoming_to_ready(bool from_local)
     /* Reset locked peer IP when call request is dismissed. */
     fsm_reset_broker_peer_ip_lock();
 }
+
+/**
+ * @brief   Transition action from incoming-call state to during-call state.
+ *
+ * Notifies broker that the incoming call was accepted.
+ */
 static void fsm_handle_incoming_to_duringcall()
 {
     APP_LOGI("Transition: [Incoming] -> [During Call]");
@@ -147,6 +171,11 @@ static void fsm_handle_incoming_to_duringcall()
     broker_comm_publish(BROKER_COMM_TX_ACCEPT);
 }
 
+/**
+ * @brief   Entry handler for outgoing-call FSM state.
+ *
+ * Publishes outgoing-call request and updates visual feedback.
+ */
 static void fsm_handle_outgoing_entry()
 {
     APP_LOGI("Entering state: [Outgoing]");
@@ -157,6 +186,11 @@ static void fsm_handle_outgoing_entry()
     user_feedback_set_state(USER_FEEDBACK_OUTGOING_CALL);
 }
 
+/**
+ * @brief   Exit handler for outgoing-call FSM state.
+ *
+ * Resets visual feedback and looped tone playback state.
+ */
 static void fsm_handle_outgoing_exit()
 {
     APP_LOGI("Exiting state: [Outgoing]");
@@ -165,6 +199,14 @@ static void fsm_handle_outgoing_exit()
     call_runtime_reset_loop_tones();
 }
 
+/**
+ * @brief   Transition action from outgoing-call state to ready state.
+ *
+ * Plays reject tone, optionally notifies broker when action is local,
+ * and clears locked peer IP context.
+ *
+ * @param[in]   from_local  True when transition was triggered locally.
+ */
 static void fsm_handle_outgoing_to_ready(bool from_local)
 {
     APP_LOGI("Transition: [Outgoing] -> [Ready]");
@@ -181,6 +223,9 @@ static void fsm_handle_outgoing_to_ready(bool from_local)
     fsm_reset_broker_peer_ip_lock();
 }
 
+/**
+ * @brief   Transition action from outgoing-call state to during-call state.
+ */
 static void fsm_handle_outgoing_to_duringcall()
 {
     APP_LOGI("Transition: [Outgoing] -> [During Call]");
@@ -188,6 +233,12 @@ static void fsm_handle_outgoing_to_duringcall()
     /* No MQTT notification needed here. */
 }
 
+/**
+ * @brief   Entry handler for during-call FSM state.
+ *
+ * Prepares audio buffers, applies locked peer context, updates user feedback,
+ * and resets call role to receiver.
+ */
 static void fsm_handle_duringcall_entry()
 {
     APP_LOGI("Entering state: [During Call]");
@@ -208,6 +259,11 @@ static void fsm_handle_duringcall_entry()
     call_runtime_set_role_receiver();
 }
 
+/**
+ * @brief   Exit handler for during-call FSM state.
+ *
+ * Clears audio buffers, resets visual feedback, and restores receiver role.
+ */
 static void fsm_handle_duringcall_exit()
 {
     APP_LOGI("Exiting state: [During Call]");
@@ -222,6 +278,14 @@ static void fsm_handle_duringcall_exit()
     call_runtime_set_role_receiver();
 }
 
+/**
+ * @brief   Transition action from during-call state to ready state.
+ *
+ * Plays reject tone, optionally notifies broker when action is local,
+ * and clears locked peer IP context.
+ *
+ * @param[in]   from_local  True when transition was triggered locally.
+ */
 static void fsm_handle_duringcall_to_ready(bool from_local)
 {
     APP_LOGI("Transition: [During Call] -> [Ready]");
@@ -238,6 +302,11 @@ static void fsm_handle_duringcall_to_ready(bool from_local)
     fsm_reset_broker_peer_ip_lock();
 }
 
+/**
+ * @brief   Entry handler for connect FSM state.
+ *
+ * Sets connecting feedback, resets connection manager, and clears peer lock.
+ */
 static void fsm_handle_connect_entry()
 {
     APP_LOGI("Entering state: [Connect]");
@@ -252,6 +321,11 @@ static void fsm_handle_connect_entry()
     fsm_reset_broker_peer_ip_lock();
 }
 
+/**
+ * @brief   Exit handler for connect FSM state.
+ *
+ * Resets visual feedback state.
+ */
 static void fsm_handle_connect_exit()
 {
     APP_LOGI("Exiting state: [Connect]");
@@ -260,6 +334,13 @@ static void fsm_handle_connect_exit()
     user_feedback_set_state(USER_FEEDBACK_OFF);
 }
 
+/**
+ * @brief   Transition action from connect state to ready state.
+ *
+ * Triggers one-time startup tone on the first successful transition.
+ *
+ * @param[in]   from_local  Transition source flag (unused).
+ */
 static void fsm_handle_connect_to_ready(bool from_local)
 {
     (void)from_local;
@@ -271,6 +352,11 @@ static void fsm_handle_connect_to_ready(bool from_local)
     }
 }
 
+/**
+ * @brief   Entry handler for non-recoverable FSM state.
+ *
+ * Applies non-recoverable visual feedback.
+ */
 static void fsm_handle_non_recoverable_entry()
 {
     APP_LOGI("Entering state: [Non-Recoverable]");
@@ -472,11 +558,21 @@ static void fsm_handle_broker_on_event(const broker_comm_event_t *event)
     }
 }
 
+/**
+ * @brief   Broker communication callback: dropped broker event.
+ *
+ * Logs dropped event type for diagnostics.
+ *
+ * @param[in]   dropped_type  Type of broker event that was dropped.
+ */
 static void fsm_handle_broker_on_event_dropped(broker_comm_event_type_t dropped_type)
 {
     APP_LOGW("Broker event dropped (type=%d)", static_cast<int>(dropped_type));
 }
 
+/**
+ * @brief   Clears locked broker peer IP context.
+ */
 static void fsm_reset_broker_peer_ip_lock()
 {
     broker_peer_ip_locked = false;

@@ -68,17 +68,41 @@ fsm_state_id_t fsm_get_state()
 /* ###### Private functions implementation ###### */
 static fsm_state_t fsm_state_init(fsm_event_t const *const e)
 {
-    if (e != (fsm_event_t const *const)0 && e->sig == NON_RECOVERABLE_SIG)
+    if (e == (fsm_event_t const *const)0)
+    {
+        if (fsm_cb && fsm_cb->on_init)
+        {
+            fsm_cb->on_init();
+        }
+
+        /*
+         * on_init() may dispatch events (e.g. NON_RECOVERABLE_SIG) and change
+         * the current state. If so, do not overwrite that state here.
+         */
+        if (state != &fsm_state_init)
+        {
+            return HANDLED_STATE;
+        }
+
+        return TRAN(fsm_state_connect, FSM_STATE_CONNECT); // Automatic transition to connect state
+    }
+
+    switch (e->sig)
+    {
+    case NON_RECOVERABLE_SIG:
     {
         return TRAN(fsm_state_non_recoverable, FSM_STATE_NON_RECOVERABLE);
     }
-
-    if (fsm_cb && fsm_cb->on_init)
+    case ENTRY_SIG:
+    case EXIT_SIG:
     {
-        fsm_cb->on_init();
+        return HANDLED_STATE;
     }
-
-    return TRAN(fsm_state_connect, FSM_STATE_CONNECT); // Automatic transition to connect state
+    default:
+    {
+        return IGNORED_STATE;
+    }
+    }
 }
 
 static fsm_state_t fsm_state_ready(fsm_event_t const *const e)

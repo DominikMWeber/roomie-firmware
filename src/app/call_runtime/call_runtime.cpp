@@ -31,24 +31,24 @@ static audio_playback_tone_t pending_tone = AUDIO_PLAYBACK_REJECT;
 static audio_playback_tone_t active_tone = AUDIO_PLAYBACK_REJECT;
 
 /* ###### Public function implementation ###### */
-void call_runtime_init_hardware()
+int call_runtime_init_hardware()
 {
     /* Audio Hardware Setup */
     if (audio_io_init() != AUDIO_IO_OK)
     {
-        // TODO: + Implement proper error handling and recovery
         APP_LOGE("Error initializing audio io platform.");
-        return;
+        return CALL_RUNTIME_ERROR;
     }
 
     if (audio_playback_init() != AUDIO_PLAYBACK_OK)
     {
-        // TODO: + Implement proper error handling and recovery
         APP_LOGE("Error initializing audio playback platform.");
-        return;
+        return CALL_RUNTIME_ERROR;
     }
 
     APP_LOGI("Hardware for call runtime initialized.");
+
+    return CALL_RUNTIME_OK;
 }
 
 void call_runtime_init_stream()

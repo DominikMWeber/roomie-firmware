@@ -9,18 +9,17 @@
 #include "app/fsm/fsm_actions.h"
 #include "app/call_runtime/call_runtime.h"
 #include "app/user_feedback/user_feedback.h"
+#include "error_handling/error_handling.h"
 #include "network/broker_comm/broker_comm.h"
 #include "network/conn_manager/conn_manager.h"
 #include "platform/user_input/user_input.h"
 #include "platform/credential_storage/credential_storage.h"
 
-// TODO: ++ Check if nested includes are neccessary, check for best practice
 // TODO: ++ Check driver lib modules for interoperability, refactor them if neccessary
 // TODO: ++ Check drivers for thread safety
 // TODO: + Rebranding from 'Intercom' to 'roomie' (MQTT messages, HA, ...)
 // TODO: + Add ressource dependencies to driver modules
 // TODO: ++ Streamline code: Check for unneccessary includes, check coding guidelines according to BARR2018 etc., check size_t and datatypes.
-// TODO: ++ Split firmware into Driver/Platform/Application code
 
 /* FSM */
 static fsm_state_id_t fsm_state;
@@ -34,27 +33,66 @@ void setup() // Called by Arduino framework
 
 void system_init()
 {
+  app_error_t init_error = APP_ERROR_NONE;
+
   Serial.begin(115200);
   delay(100);
 
   /* Initialize application and base (libs/driver) logging modules. */
-  app_log_init();      // Application logging
-  app_base_log_init(); // Driver / Library logging
-
-  /* Initialize NV Flash memory storage for user credentials. */
-  credential_storage_init();
-
-  /* Initialize user input module with buttons. */
-  user_input_init();
+  app_log_init();
+  app_base_log_init();
 
   /* Initialize user feedback with RGB LED. */
-  user_feedback_init();
+  if (user_feedback_init() != USER_FEEDBACK_OK)
+  {
+    init_error = APP_ERROR_USER_FEEDBACK_INIT;
+  }
+
+  /* Initialize user input module with buttons. */
+  if (init_error == APP_ERROR_NONE)
+  {
+    if (user_input_init() != USER_INPUT_OK)
+    {
+      init_error = APP_ERROR_USER_INPUT_INIT;
+    }
+  }
+
+  /* Initialize NV Flash memory storage for user credentials. */
+  if (init_error == APP_ERROR_NONE)
+  {
+    if (credential_storage_init() != CRED_STORAGE_OK)
+    {
+      init_error = APP_ERROR_CREDENTIAL_STORAGE_INIT;
+    }
+  }
 
   /* Initialize audio hardware drivers. */
-  call_runtime_init_hardware();
+  if (init_error == APP_ERROR_NONE)
+  {
+    if (call_runtime_init_hardware() != CALL_RUNTIME_OK)
+    {
+      init_error = APP_ERROR_CALL_RUNTIME_INIT;
+    }
+  }
 
   /* Initialize connection manager, which will handle connects and reconnects. */
-  conn_manager_init();
+  if (init_error == APP_ERROR_NONE)
+  {
+    if (conn_manager_init() != CONN_MANAGER_OK)
+    {
+      init_error = APP_ERROR_CONN_MANAGER_INIT;
+    }
+  }
+
+  if (init_error != APP_ERROR_NONE)
+  {
+    APP_LOGE("System init failed (%s / code=%d)", app_error_to_str(init_error), init_error);
+
+    fsm_event_t evt = {.sig = NON_RECOVERABLE_SIG, .from_local = true};
+    fsm_dispatch(&evt);
+
+    return;
+  }
 
   /* NOTE: The network itself will be ramped-up in FSM_STATE_CONNECT state, not here. */
   APP_LOGI("System initialized");
@@ -79,14 +117,17 @@ void system_factory_reset()
  */
 void loop()
 {
-  /* Always update user input (buttons, factory reset detection) regardless of system state. */
-  user_input_loop_update();
+  /* Execute actions according to current system state. */
+  fsm_state = fsm_get_state();
+
+  /* Update user input in all states except non-recoverable. */
+  if (fsm_state != FSM_STATE_NON_RECOVERABLE)
+  {
+    user_input_loop_update();
+  }
 
   /* Always update user feedback (RGB LED) regardless of system state. */
   user_feedback_loop_update();
-
-  /* Execute actions according to current system state. */
-  fsm_state = fsm_get_state();
 
   switch (fsm_state)
   {
