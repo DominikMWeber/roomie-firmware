@@ -28,7 +28,8 @@ extern "C"
         USER_FEEDBACK_INCOMING_CALL,
         USER_FEEDBACK_OUTGOING_CALL,
         USER_FEEDBACK_DURING_CALL,
-        // Add more as needed (e.g., ERROR, ...)
+        USER_FEEDBACK_NON_RECOVERABLE,
+
     } user_feedback_state_t;
 
     /**

@@ -86,6 +86,12 @@ void user_feedback_set_state(user_feedback_state_t state)
         rgb_ws2812_set_color(&rgb_led_dev, RGB_WS2812_COLOR_GREEN);
         break;
     }
+    case USER_FEEDBACK_DURING_CALL:
+    {
+        rgb_ws2812_set_pulse_interval(&rgb_led_dev, RGB_WS2812_PULSE_INTERVAL_ALWAYS_ON);
+        rgb_ws2812_set_color(&rgb_led_dev, RGB_WS2812_COLOR_GREEN);
+        break;
+    }
     default:
         break;
     }

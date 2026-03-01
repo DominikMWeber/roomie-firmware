@@ -30,6 +30,7 @@ static void fsm_handle_duringcall_to_ready(bool);
 static void fsm_handle_connect_entry();
 static void fsm_handle_connect_exit();
 static void fsm_handle_connect_to_ready(bool);
+static void fsm_handle_non_recoverable_entry();
 
 /* Callback functions linked to external modules. */
 static void fsm_handle_conn_manager_on_connected();
@@ -67,6 +68,7 @@ static fsm_callbacks_t fsm_callbacks =
         .on_connect_entry = fsm_handle_connect_entry,
         .on_connect_exit = fsm_handle_connect_exit,
         .on_connect_to_ready = fsm_handle_connect_to_ready,
+        .on_non_recoverable_entry = fsm_handle_non_recoverable_entry,
 };
 
 static user_input_callbacks_t user_input_callbacks =
@@ -267,6 +269,16 @@ static void fsm_handle_connect_to_ready(bool from_local)
         startup_tone_requested = true;
         call_runtime_request_one_shot_tone(AUDIO_PLAYBACK_STARTUP);
     }
+}
+
+static void fsm_handle_non_recoverable_entry()
+{
+    APP_LOGI("Entering state: [Non-Recoverable]");
+
+    /* Set LED indication to 'Non-Recoverable Error State'. */
+    user_feedback_set_state(USER_FEEDBACK_NON_RECOVERABLE);
+
+    // TODO: Set all output pins to defined state
 }
 
 /**
