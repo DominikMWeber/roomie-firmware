@@ -16,28 +16,7 @@ extern "C"
 {
 #endif
 
-/* ###### Public defines ###### */
-#define CHECK_ERROR(expr, ret_code)                      \
-    do                                                   \
-    {                                                    \
-        int _err = (expr);                               \
-        if (_err != 0)                                   \
-        {                                                \
-            /* Optionally log _err here, or handle it */ \
-            return (ret_code);                           \
-        }                                                \
-    } while (0)
-
-#define CHECK_NULL(ptr)                                          \
-    do                                                           \
-    {                                                            \
-        if ((ptr) == NULL)                                       \
-        {                                                        \
-            /* TODO: Do something with the error information! */ \
-            return -1;                                           \
-        }                                                        \
-    } while (0)
-
+    /* ###### Public defines ###### */
     /* ###### Public variables and structs ###### */
     typedef enum
     {

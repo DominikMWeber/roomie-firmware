@@ -98,6 +98,11 @@ void system_init()
   APP_LOGI("System initialized");
 }
 
+void system_post()
+{
+  // TODO: system_post() function including fw version logging
+}
+
 /**
  * @brief Reset the system. Called by the FSM after manual user reset.
  */
@@ -106,7 +111,7 @@ void system_factory_reset()
   credential_storage_clear_wifi();
 
   delay(1000);
-  APP_LOGI("Restarting device");
+  APP_LOGI("Factory Reset triggered: Restarting device...");
   delay(500);
 
   ESP.restart();

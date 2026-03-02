@@ -18,6 +18,8 @@ extern "C"
 #endif
 
     /* ###### Global defines and switches ###### */
+#define BROKER_COMM_OK 0
+#define BROKER_COMM_ERROR -1
 
     /* ###### Global variables and structs ###### */
 
@@ -110,7 +112,7 @@ extern "C"
      * @param[in]   type    Outgoing message type.
      * @return  bool: True if published successfully, else false.
      */
-    bool broker_comm_publish(broker_comm_tx_type_t type);
+    int broker_comm_publish(broker_comm_tx_type_t type);
 
     /**
      * @brief   Returns whether this device is connected to a MQTT server or not.

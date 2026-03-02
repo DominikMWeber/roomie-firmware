@@ -5,6 +5,7 @@
 #include "logging/app_log.h"
 //
 #include "fsm.h"
+#include "error_handling/error_handling.h"
 #include "app/call_runtime/call_runtime.h"
 #include "app/user_feedback/user_feedback.h"
 #include "network/broker_comm/broker_comm.h"
@@ -414,7 +415,13 @@ static void fsm_handle_user_input_on_positive_pressed()
 
     if (fsm_state == FSM_STATE_DURING_CALL)
     {
-        broker_comm_publish(BROKER_COMM_TX_REQUEST_SENDER_ROLE);
+        if (broker_comm_publish(BROKER_COMM_TX_REQUEST_SENDER_ROLE) != BROKER_COMM_OK)
+        {
+            /* Publishing failed. */
+            APP_LOGE("Publishing broker message \"Request Sender Role\" failed.");
+
+            // TODO_ERROR: push *soft* error to error handling queue
+        }
     }
 }
 
@@ -431,7 +438,13 @@ static void fsm_handle_user_input_on_positive_released()
 
     if (fsm_state == FSM_STATE_DURING_CALL)
     {
-        broker_comm_publish(BROKER_COMM_TX_RELEASE_SENDER_ROLE);
+        if (broker_comm_publish(BROKER_COMM_TX_RELEASE_SENDER_ROLE) != BROKER_COMM_OK)
+        {
+            /* Publishing failed. */
+            APP_LOGE("Publishing broker message \"Release Sender Role\" failed.");
+
+            // TODO_ERROR: *soft* error to error handling module queue
+        }
     }
 }
 
@@ -465,10 +478,7 @@ static void fsm_handle_user_input_on_negative_long()
     {
         system_factory_reset();
     }
-    else
-    {
-        // Nothing to do.
-    }
+    // else: nothing to do.
 }
 
 /**
