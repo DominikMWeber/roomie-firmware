@@ -74,15 +74,32 @@ int audio_playback_init()
     return AUDIO_PLAYBACK_OK;
 }
 
-void audio_playback_reset_files()
+int audio_playback_reset_files()
 {
-    sd_drv_seek(file_incoming, 0);
-    sd_drv_seek(file_outgoing, 0);
-    sd_drv_seek(file_startup, 0);
-    sd_drv_seek(file_reject, 0);
+    if (audio_playback_reset_file(AUDIO_PLAYBACK_INCOMING) != AUDIO_PLAYBACK_OK)
+    {
+        return AUDIO_PLAYBACK_ERROR;
+    }
+
+    if (audio_playback_reset_file(AUDIO_PLAYBACK_OUTGOING) != AUDIO_PLAYBACK_OK)
+    {
+        return AUDIO_PLAYBACK_ERROR;
+    }
+
+    if (audio_playback_reset_file(AUDIO_PLAYBACK_STARTUP) != AUDIO_PLAYBACK_OK)
+    {
+        return AUDIO_PLAYBACK_ERROR;
+    }
+
+    if (audio_playback_reset_file(AUDIO_PLAYBACK_REJECT) != AUDIO_PLAYBACK_OK)
+    {
+        return AUDIO_PLAYBACK_ERROR;
+    }
+
+    return AUDIO_PLAYBACK_OK;
 }
 
-void audio_playback_reset_file(audio_playback_tone_t tone)
+int audio_playback_reset_file(audio_playback_tone_t tone)
 {
     FILE *target_file = NULL;
 
@@ -110,11 +127,22 @@ void audio_playback_reset_file(audio_playback_tone_t tone)
     }
     default:
     {
-        return;
+        APP_LOGE("Invalid tone selection in audio_playback_play: %d", (int)tone);
+        return AUDIO_PLAYBACK_ERROR;
     }
     }
 
-    sd_drv_seek(target_file, 0);
+    if (target_file == NULL)
+    {
+        return AUDIO_PLAYBACK_ERROR;
+    }
+
+    if (sd_drv_seek(target_file, 0) != SD_DRV_OK)
+    {
+        return AUDIO_PLAYBACK_ERROR;
+    }
+
+    return AUDIO_PLAYBACK_OK;
 }
 
 int audio_playback_play(audio_playback_tone_t tone)
@@ -216,5 +244,6 @@ int audio_playback_play(audio_playback_tone_t tone)
         return AUDIO_PLAYBACK_OK;
     }
 
+    APP_LOGE("Failed reading audio data from SD playback file.");
     return AUDIO_PLAYBACK_ERROR;
 }

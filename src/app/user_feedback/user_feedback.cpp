@@ -18,7 +18,6 @@
 /* ###### Private variables ###### */
 static user_feedback_state_t current_state = USER_FEEDBACK_OFF;
 static rgb_ws2812_drv_t rgb_led_dev;
-static bool rgb_loop_error_latched = false;
 
 /* ###### Private functions ###### */
 static const char *user_feedback_state_to_str(user_feedback_state_t state);
@@ -43,7 +42,6 @@ int user_feedback_init()
     }
 
     current_state = USER_FEEDBACK_OFF;
-    rgb_loop_error_latched = false;
 
     if (rgb_ws2812_force_off(&rgb_led_dev) != RGB_WS2812_DRV_OK)
     {
@@ -58,6 +56,8 @@ int user_feedback_init()
 
 void user_feedback_loop_update()
 {
+    static bool rgb_loop_error_latched = false;
+
     if (current_state != USER_FEEDBACK_OFF)
     {
         if (rgb_ws2812_update(&rgb_led_dev) != RGB_WS2812_DRV_OK)

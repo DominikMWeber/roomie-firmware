@@ -177,7 +177,7 @@ void loop()
     case FSM_STATE_DURING_CALL:
     {
       /* Stream audio during call. */
-      call_runtime_stream_loop_update();
+      call_runtime_stream_loop_update(); // TODO: Implement app error handling
       break;
     }
     case FSM_STATE_OUTGOING:
