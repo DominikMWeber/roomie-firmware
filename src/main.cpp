@@ -142,7 +142,7 @@ void loop()
   case FSM_STATE_CONNECT:
   {
     /* Establish all network services (Credential Webportal, WiFi, MQTT). */
-    conn_manager_loop_update();
+    conn_manager_loop_update(); // TODO: Implement app error handling
     break;
   }
 
@@ -152,13 +152,13 @@ void loop()
   case FSM_STATE_OUTGOING:
   {
     /* Check if WiFi and MQTT are still up, if not notify FSM and change to FSM_STATE_CONNECT. */
-    conn_manager_watchdog_loop_update();
+    conn_manager_watchdog_loop_update(); // TODO: Implement app error handling
 
     // TODO: +++ Check if system is failsafe after connection loss in this loop
     // (state is not updated here after connection loss and preceeding function calls in this loop might fail!!!)
 
     /* Publish pending MQTT messages to broker and poll for remote MQTT events. */
-    broker_comm_loop_update();
+    broker_comm_loop_update(); // TODO: Implement app error handling
 
     switch (fsm_state)
     {

@@ -116,7 +116,7 @@ extern "C"
      * The WS2812 output is only updated when the internal state has changed (output_dirty).
      * Animation state is advanced by an esp_timer callback, similar to rgb_pwm_drv.
      */
-    int rgb_ws2812_loop(rgb_ws2812_drv_t *dev);
+    int rgb_ws2812_update(rgb_ws2812_drv_t *dev);
 
     /**
      * @brief   Sets the pulse interval in milliseconds.
@@ -133,7 +133,7 @@ extern "C"
      *
      * @details
      * If pulse animation is enabled, the actual output color is scaled by the current pulse brightness.
-     * The new value is applied in rgb_ws2812_loop() (or immediately by rgb_ws2812_force_off()).
+     * The new value is applied in rgb_ws2812_update() (or immediately by rgb_ws2812_force_off()).
      *
      * @param[in]  dev Driver instance struct
      * @param[in]  r   Red value (0-255)

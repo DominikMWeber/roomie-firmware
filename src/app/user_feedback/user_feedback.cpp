@@ -18,6 +18,7 @@
 /* ###### Private variables ###### */
 static user_feedback_state_t current_state = USER_FEEDBACK_OFF;
 static rgb_ws2812_drv_t rgb_led_dev;
+static bool rgb_loop_error_latched = false;
 
 /* ###### Private functions ###### */
 static const char *user_feedback_state_to_str(user_feedback_state_t state);
@@ -42,6 +43,7 @@ int user_feedback_init()
     }
 
     current_state = USER_FEEDBACK_OFF;
+    rgb_loop_error_latched = false;
 
     if (rgb_ws2812_force_off(&rgb_led_dev) != RGB_WS2812_DRV_OK)
     {
@@ -58,7 +60,22 @@ void user_feedback_loop_update()
 {
     if (current_state != USER_FEEDBACK_OFF)
     {
-        (void)rgb_ws2812_loop(&rgb_led_dev);
+        if (rgb_ws2812_update(&rgb_led_dev) != RGB_WS2812_DRV_OK)
+        {
+            if (rgb_loop_error_latched == false)
+            {
+                rgb_loop_error_latched = true;
+
+                APP_LOGE("Updating RGB LED failed.");
+
+                // TODO_ERROR: *soft* error to error handling module queue once
+            }
+        }
+        else if (rgb_loop_error_latched == true)
+        {
+            rgb_loop_error_latched = false;
+            APP_LOGI("RGB LED update recovered.");
+        }
     }
 }
 

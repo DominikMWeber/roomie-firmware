@@ -219,7 +219,7 @@ int rgb_pwm_close(rgb_pwm_drv_t *dev)
     return RGB_PWM_DRV_OK;
 }
 
-int rgb_pwm_loop(rgb_pwm_drv_t *dev)
+int rgb_pwm_update(rgb_pwm_drv_t *dev)
 {
     if (NULL == dev)
     {
