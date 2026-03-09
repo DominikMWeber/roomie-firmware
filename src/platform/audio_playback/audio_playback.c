@@ -244,6 +244,5 @@ int audio_playback_play(audio_playback_tone_t tone)
         return AUDIO_PLAYBACK_OK;
     }
 
-    APP_LOGE("Failed reading audio data from SD playback file.");
     return AUDIO_PLAYBACK_ERROR;
 }
