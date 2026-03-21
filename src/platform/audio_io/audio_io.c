@@ -8,12 +8,14 @@
 
 /* ###### Includes ###### */
 #include "audio_io.h"
+#include <math.h>
 
 #define APP_LOG_TAG "platform.audio.io"
 #include "logging/app_log.h"
 #include "logging/app_base_log.h"
 #include "peripheral_config.h"
 #include "max98357a_drv/max98357a_drv.h"
+#include "vol_ctrl_adc_drv/vol_ctrl_adc_drv.h"
 
 #if ROOMIE_MIC_TYPE == 1 // PCM1808
 #include "pcm1808_drv/pcm1808_drv.h"
@@ -23,9 +25,18 @@
 #endif
 
 /* ###### Private defines ###### */
+#define AUDIO_IO_OUT_GAIN_DB_MIN -30.0f
+#define AUDIO_IO_OUT_GAIN_DB_MAX 0.0f
+#define AUDIO_IO_OUT_GAIN_MUTE_THRESHOLD 0.03f
 
 /* ###### Private variables ###### */
 static max98357a_drv_t spk_drv_dev; // Speaker driver instance
+static vol_ctrl_adc_drv_t vol_ctrl_drv_dev;
+static float volume_multiplier = 1.0f;
+static int16_t scaled_spk_buffer[AUDIO_FRAME_SAMPLES] = {0};
+
+/* ###### Private functions ###### */
+static float audio_io_pot_to_gain(float pot_level);
 
 #if ROOMIE_MIC_TYPE == 1 // PCM1808
 
@@ -125,6 +136,24 @@ int audio_io_init()
         return AUDIO_IO_ERROR;
     }
 
+    const vol_ctrl_adc_drv_config_t vol_cfg = {
+        .gpio_pin = POT_ANALOG_V_PIN,
+        .log =
+            {
+                .fn = app_base_log,
+                .tag = "drv.vol",
+                .level = BASE_LOG_INFO,
+            },
+    };
+
+    if (vol_ctrl_adc_drv_open(&vol_ctrl_drv_dev, &vol_cfg) != VOL_CTRL_ADC_DRV_OK)
+    {
+        APP_LOGE("Error opening volume control ADC driver.");
+        return AUDIO_IO_ERROR;
+    }
+
+    volume_multiplier = audio_io_pot_to_gain(vol_ctrl_adc_drv_read_level(&vol_ctrl_drv_dev));
+
     APP_LOGI("Audio io platform initialized.");
     return AUDIO_IO_OK;
 }
@@ -205,7 +234,27 @@ int audio_io_write_frame(const int16_t *buffer)
         return AUDIO_IO_ERROR;
     }
 
-    max98357a_drv_write_256(&spk_drv_dev, buffer); // TODO: Check non-existent error code
+    /* Read user volume control value (0.0...1.0), apply a logarithmic scale and multiply all audio samples with that value. */
+    volume_multiplier = audio_io_pot_to_gain(vol_ctrl_adc_drv_read_level(&vol_ctrl_drv_dev));
+
+    for (int i = 0; i < AUDIO_FRAME_SAMPLES; i++)
+    {
+        int32_t scaled = (int32_t)((float)buffer[i] * volume_multiplier);
+
+        if (scaled > 32767)
+        {
+            scaled = 32767;
+        }
+        else if (scaled < -32768)
+        {
+            scaled = -32768;
+        }
+
+        scaled_spk_buffer[i] = (int16_t)scaled;
+    }
+
+    /* Write scaled audio samples to speaker. */
+    max98357a_drv_write_256(&spk_drv_dev, scaled_spk_buffer); // TODO: Check non-existent error code
 
     return AUDIO_IO_OK;
 }
@@ -224,4 +273,38 @@ void audio_io_clear_buffers()
 #endif
 
     max98357a_drv_clear_dma_buffer(&spk_drv_dev);
+}
+
+/* ###### Private functions ###### */
+static float audio_io_pot_to_gain(float pot_level)
+{
+    float normalized_level = 0.0f;
+
+    if (pot_level < 0.0f)
+    {
+        pot_level = 0.0f;
+    }
+    else if (pot_level > 1.0f)
+    {
+        pot_level = 1.0f;
+    }
+
+    if (pot_level <= AUDIO_IO_OUT_GAIN_MUTE_THRESHOLD)
+    {
+        return 0.0f;
+    }
+
+    /* Re-scale after mute threshold so audible range starts earlier. */
+    normalized_level = (pot_level - AUDIO_IO_OUT_GAIN_MUTE_THRESHOLD) /
+                       (1.0f - AUDIO_IO_OUT_GAIN_MUTE_THRESHOLD);
+
+    if (normalized_level > 1.0f)
+    {
+        normalized_level = 1.0f;
+    }
+
+    float gain_db = AUDIO_IO_OUT_GAIN_DB_MIN +
+                    (normalized_level * (AUDIO_IO_OUT_GAIN_DB_MAX - AUDIO_IO_OUT_GAIN_DB_MIN));
+
+    return powf(10.0f, gain_db / 20.0f);
 }
