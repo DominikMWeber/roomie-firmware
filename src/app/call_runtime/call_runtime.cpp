@@ -31,24 +31,24 @@ static audio_playback_tone_t pending_tone = AUDIO_PLAYBACK_REJECT;
 static audio_playback_tone_t active_tone = AUDIO_PLAYBACK_REJECT;
 
 /* ###### Public function implementation ###### */
-void call_runtime_init_hardware()
+int call_runtime_init_hardware()
 {
     /* Audio Hardware Setup */
     if (audio_io_init() != AUDIO_IO_OK)
     {
-        // TODO: + Implement proper error handling and recovery
         APP_LOGE("Error initializing audio io platform.");
-        return;
+        return CALL_RUNTIME_ERROR;
     }
 
     if (audio_playback_init() != AUDIO_PLAYBACK_OK)
     {
-        // TODO: + Implement proper error handling and recovery
         APP_LOGE("Error initializing audio playback platform.");
-        return;
+        return CALL_RUNTIME_ERROR;
     }
 
     APP_LOGI("Hardware for call runtime initialized.");
+
+    return CALL_RUNTIME_OK;
 }
 
 void call_runtime_init_stream()
@@ -59,34 +59,87 @@ void call_runtime_init_stream()
 void call_runtime_stream_loop_update()
 {
     audio_stream_loop();
+
+    // TODO_ERROR: Only log once + put error
 }
 
 void call_runtime_incoming_loop_update()
 {
-    audio_playback_play(AUDIO_PLAYBACK_INCOMING);
+    static bool incoming_loop_tone_error_latched = false;
+
+    if (audio_playback_play(AUDIO_PLAYBACK_INCOMING) == AUDIO_PLAYBACK_ERROR)
+    {
+        if (incoming_loop_tone_error_latched == false)
+        {
+            APP_LOGE("Incoming loop tone playback failed.");
+            incoming_loop_tone_error_latched = true;
+
+            // TODO_ERROR: put error once
+        }
+    }
+    else
+    {
+        incoming_loop_tone_error_latched = false;
+    }
 }
 
 void call_runtime_outgoing_loop_update()
 {
-    audio_playback_play(AUDIO_PLAYBACK_OUTGOING);
+    static bool outgoing_loop_tone_error_latched = false;
+
+    if (audio_playback_play(AUDIO_PLAYBACK_OUTGOING) == AUDIO_PLAYBACK_ERROR)
+    {
+        if (outgoing_loop_tone_error_latched == false)
+        {
+            APP_LOGE("Outgoing loop tone playback failed.");
+            outgoing_loop_tone_error_latched = true;
+
+            // TODO_ERROR: put error once
+        }
+    }
+    else
+    {
+        outgoing_loop_tone_error_latched = false;
+    }
 }
 
 void call_runtime_ready_loop_update()
 {
+    static bool one_shot_tone_error_latched = false;
+
     if (one_shot_tone_active == false && one_shot_tone_pending == true)
     {
         active_tone = pending_tone;
         one_shot_tone_pending = false;
         one_shot_tone_active = true;
-        audio_playback_reset_file(active_tone);
+        one_shot_tone_error_latched = false;
+
+        if (audio_playback_reset_file(active_tone) != AUDIO_PLAYBACK_OK)
+        {
+            APP_LOGE("Failed to reset one-shot tone file before playback.");
+            one_shot_tone_active = false;
+        }
     }
 
     if (one_shot_tone_active == true)
     {
         int playback_status = audio_playback_play(active_tone);
 
-        if (playback_status == AUDIO_PLAYBACK_EOF || playback_status == AUDIO_PLAYBACK_ERROR)
+        if (playback_status == AUDIO_PLAYBACK_ERROR)
         {
+            if (one_shot_tone_error_latched == false)
+            {
+                APP_LOGE("One-shot tone playback failed.");
+                one_shot_tone_error_latched = true;
+
+                // TODO_ERROR: put error once
+            }
+
+            one_shot_tone_active = false;
+        }
+        else if (playback_status == AUDIO_PLAYBACK_EOF)
+        {
+            one_shot_tone_error_latched = false;
             one_shot_tone_active = false;
         }
     }
@@ -105,8 +158,15 @@ void call_runtime_clear_audio_buffers()
 
 void call_runtime_reset_loop_tones()
 {
-    audio_playback_reset_file(AUDIO_PLAYBACK_INCOMING);
-    audio_playback_reset_file(AUDIO_PLAYBACK_OUTGOING);
+    if (audio_playback_reset_file(AUDIO_PLAYBACK_INCOMING) != AUDIO_PLAYBACK_OK)
+    {
+        APP_LOGE("Failed to reset incoming loop tone file.");
+    }
+
+    if (audio_playback_reset_file(AUDIO_PLAYBACK_OUTGOING) != AUDIO_PLAYBACK_OK)
+    {
+        APP_LOGE("Failed to reset outgoing loop tone file.");
+    }
 }
 
 void call_runtime_cancel_one_shot_tones()

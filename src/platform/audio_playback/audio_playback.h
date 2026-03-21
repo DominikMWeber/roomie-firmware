@@ -55,15 +55,18 @@ extern "C"
 
     /**
      * @brief Reset both tone file positions to the beginning.
+     *
+     * @return AUDIO_PLAYBACK_OK on success, AUDIO_PLAYBACK_ERROR on failure.
      */
-    void audio_playback_reset_files();
+    int audio_playback_reset_files();
 
     /**
      * @brief Reset the selected tone file position to the beginning.
      *
      * @param tone Selected tone source.
+     * @return AUDIO_PLAYBACK_OK on success, AUDIO_PLAYBACK_ERROR on failure.
      */
-    void audio_playback_reset_file(audio_playback_tone_t tone);
+    int audio_playback_reset_file(audio_playback_tone_t tone);
 
     /**
      * @brief Play one audio frame for the selected tone to the speaker.

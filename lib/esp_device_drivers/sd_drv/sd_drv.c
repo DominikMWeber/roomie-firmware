@@ -136,7 +136,7 @@ int sd_drv_seek(FILE *file, size_t pos)
         return SD_DRV_ERROR;
     }
 
-    if (0 != fseek(file, pos, SEEK_SET))
+    if (fseek(file, pos, SEEK_SET) != 0)
     {
         return SD_DRV_ERROR;
     }

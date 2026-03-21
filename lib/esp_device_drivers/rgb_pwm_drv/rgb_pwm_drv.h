@@ -120,7 +120,7 @@ extern "C"
      *
      * @return  RGB_PWM_DRV_OK on success, RGB_PWM_DRV_ERROR otherwise
      */
-    int rgb_pwm_loop(rgb_pwm_drv_t *dev);
+    int rgb_pwm_update(rgb_pwm_drv_t *dev);
 
     /**
      * @brief   Sets the pulse interval in milliseconds.

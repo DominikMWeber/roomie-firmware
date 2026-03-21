@@ -9,7 +9,7 @@
  *
  * Animation concept mirrors rgb_pwm_drv:
  * - An esp_timer callback advances animation state every 50 ms.
- * - rgb_ws2812_loop() applies the current state to the LED.
+ * - rgb_ws2812_update() applies the current state to the LED.
  * - Output is only transmitted when state changed (output_dirty / value changed).
  *
  * @par COPYRIGHT NOTICE: (c) 2026 Dominik Weber. All rights reserved.
@@ -206,7 +206,7 @@ int rgb_ws2812_close(rgb_ws2812_drv_t *dev)
     return RGB_WS2812_DRV_OK;
 }
 
-int rgb_ws2812_loop(rgb_ws2812_drv_t *dev)
+int rgb_ws2812_update(rgb_ws2812_drv_t *dev)
 {
     if (dev == NULL)
     {
@@ -259,6 +259,7 @@ int rgb_ws2812_loop(rgb_ws2812_drv_t *dev)
     }
 
     int ret = rgb_ws2812_send_grb(dev, r, g, b);
+
     if (ret == RGB_WS2812_DRV_OK)
     {
         dev->last_r = r;

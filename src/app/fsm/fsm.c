@@ -11,6 +11,7 @@ static fsm_state_t fsm_state_incoming(fsm_event_t const *const e);
 static fsm_state_t fsm_state_during_call(fsm_event_t const *const e);
 static fsm_state_t fsm_state_outgoing(fsm_event_t const *const e);
 static fsm_state_t fsm_state_connect(fsm_event_t const *const e);
+static fsm_state_t fsm_state_non_recoverable(fsm_event_t const *const e);
 
 /* ###### Private variables ###### */
 static state_handler state = &fsm_state_init;                // States are represented as functions, default state is init state
@@ -67,12 +68,41 @@ fsm_state_id_t fsm_get_state()
 /* ###### Private functions implementation ###### */
 static fsm_state_t fsm_state_init(fsm_event_t const *const e)
 {
-    if (fsm_cb && fsm_cb->on_init)
+    if (e == (fsm_event_t const *const)0)
     {
-        fsm_cb->on_init();
+        if (fsm_cb && fsm_cb->on_init)
+        {
+            fsm_cb->on_init();
+        }
+
+        /*
+         * on_init() may dispatch events (e.g. NON_RECOVERABLE_SIG) and change
+         * the current state. If so, do not overwrite that state here.
+         */
+        if (state != &fsm_state_init)
+        {
+            return HANDLED_STATE;
+        }
+
+        return TRAN(fsm_state_connect, FSM_STATE_CONNECT); // Automatic transition to connect state
     }
 
-    return TRAN(fsm_state_connect, FSM_STATE_CONNECT); // Automatic transition to connect state
+    switch (e->sig)
+    {
+    case NON_RECOVERABLE_SIG:
+    {
+        return TRAN(fsm_state_non_recoverable, FSM_STATE_NON_RECOVERABLE);
+    }
+    case ENTRY_SIG:
+    case EXIT_SIG:
+    {
+        return HANDLED_STATE;
+    }
+    default:
+    {
+        return IGNORED_STATE;
+    }
+    }
 }
 
 static fsm_state_t fsm_state_ready(fsm_event_t const *const e)
@@ -107,6 +137,11 @@ static fsm_state_t fsm_state_ready(fsm_event_t const *const e)
     case CONN_NO_CONN_SIG:
     {
         status = TRAN(fsm_state_connect, FSM_STATE_CONNECT);
+        break;
+    }
+    case NON_RECOVERABLE_SIG:
+    {
+        status = TRAN(fsm_state_non_recoverable, FSM_STATE_NON_RECOVERABLE);
         break;
     }
     default:
@@ -172,6 +207,11 @@ static fsm_state_t fsm_state_incoming(fsm_event_t const *const e)
         status = TRAN(fsm_state_connect, FSM_STATE_CONNECT);
         break;
     }
+    case NON_RECOVERABLE_SIG:
+    {
+        status = TRAN(fsm_state_non_recoverable, FSM_STATE_NON_RECOVERABLE);
+        break;
+    }
     default:
     {
         status = IGNORED_STATE;
@@ -222,6 +262,11 @@ static fsm_state_t fsm_state_during_call(fsm_event_t const *const e)
     case CONN_NO_CONN_SIG:
     {
         status = TRAN(fsm_state_connect, FSM_STATE_CONNECT);
+        break;
+    }
+    case NON_RECOVERABLE_SIG:
+    {
+        status = TRAN(fsm_state_non_recoverable, FSM_STATE_NON_RECOVERABLE);
         break;
     }
     default:
@@ -287,6 +332,11 @@ static fsm_state_t fsm_state_outgoing(fsm_event_t const *const e)
         status = TRAN(fsm_state_connect, FSM_STATE_CONNECT);
         break;
     }
+    case NON_RECOVERABLE_SIG:
+    {
+        status = TRAN(fsm_state_non_recoverable, FSM_STATE_NON_RECOVERABLE);
+        break;
+    }
     default:
     {
         status = IGNORED_STATE;
@@ -331,6 +381,37 @@ static fsm_state_t fsm_state_connect(fsm_event_t const *const e)
         }
 
         status = TRAN(fsm_state_ready, FSM_STATE_READY);
+        break;
+    }
+    case NON_RECOVERABLE_SIG:
+    {
+        status = TRAN(fsm_state_non_recoverable, FSM_STATE_NON_RECOVERABLE);
+        break;
+    }
+    default:
+    {
+        status = IGNORED_STATE;
+        break;
+    }
+    }
+
+    return status;
+}
+
+static fsm_state_t fsm_state_non_recoverable(fsm_event_t const *const e)
+{
+    fsm_state_t status;
+
+    switch (e->sig)
+    {
+    case ENTRY_SIG:
+    {
+        if (fsm_cb && fsm_cb->on_non_recoverable_entry)
+        {
+            fsm_cb->on_non_recoverable_entry();
+        }
+
+        status = HANDLED_STATE;
         break;
     }
     default:

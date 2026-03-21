@@ -41,7 +41,8 @@ extern "C"
         CONN_NO_CONN_SIG,     ///<    Signal for connection loss / no connection to WiFi or MQTT broker
         CONN_ESTABLISHED_SIG, ///<    Signal for connection established to WiFi or MQTT broker
         // Timeout from Server
-        SERVER_TIMEOUT ///<    Signal for timeout from Server (TODO: Think of dropping this, use PEER_REJECT_SIG instead?)
+        SERVER_TIMEOUT,        ///<    Signal for timeout from Server (TODO: Think of dropping this, use PEER_REJECT_SIG instead?)
+        NON_RECOVERABLE_SIG,  ///<    Signal for transitioning to non-recoverable error state
 
     } fsm_signal_t;
 
@@ -63,12 +64,13 @@ extern "C"
      */
     typedef enum
     {
-        FSM_STATE_INIT,        ///<    Init state, not relevant for user operation
-        FSM_STATE_CONNECT,     ///<    Connecting to network services (both after init or connection loss)
-        FSM_STATE_READY,       ///<    Ready for operation, waiting for user interaction
-        FSM_STATE_INCOMING,    ///<    Incoming call
-        FSM_STATE_DURING_CALL, ///<    In a call
-        FSM_STATE_OUTGOING     ///<    Requesting a call
+        FSM_STATE_INIT,            ///<    Init state, not relevant for user operation
+        FSM_STATE_CONNECT,         ///<    Connecting to network services (both after init or connection loss)
+        FSM_STATE_READY,           ///<    Ready for operation, waiting for user interaction
+        FSM_STATE_INCOMING,        ///<    Incoming call
+        FSM_STATE_DURING_CALL,     ///<    In a call
+        FSM_STATE_OUTGOING,        ///<    Requesting a call
+        FSM_STATE_NON_RECOVERABLE, ///<    Non-recoverable error state, system must reboot
 
     } fsm_state_id_t;
 
@@ -108,6 +110,7 @@ extern "C"
         void (*on_connect_entry)(void);
         void (*on_connect_exit)(void);
         void (*on_connect_to_ready)(bool);
+        void (*on_non_recoverable_entry)(void);
     } fsm_callbacks_t;
 
     /* ###### Header functions ###### */

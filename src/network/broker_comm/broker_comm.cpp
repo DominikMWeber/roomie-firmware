@@ -78,7 +78,7 @@ bool broker_comm_connect()
     }
 }
 
-bool broker_comm_publish(broker_comm_tx_type_t type)
+int broker_comm_publish(broker_comm_tx_type_t type)
 {
     const char *topic = NULL;
 
@@ -117,11 +117,16 @@ bool broker_comm_publish(broker_comm_tx_type_t type)
     default:
     {
         APP_LOGW("Invalid broker publish type");
-        return false;
+        return BROKER_COMM_ERROR;
     }
     }
 
-    return mqtt_client.publish(topic, local_ip_char);
+    if (mqtt_client.publish(topic, local_ip_char) == false)
+    {
+        return BROKER_COMM_ERROR;
+    }
+
+    return BROKER_COMM_OK;
 }
 
 void broker_comm_loop_update()
