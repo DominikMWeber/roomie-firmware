@@ -118,8 +118,8 @@ int audio_io_init()
         .bck_pin = SPK_SCK_PIN,
         .ws_pin = SPK_WS_PIN,
         .data_out_pin = SPK_SD_PIN,
-        .gain_pin = SPK_GAIN_PIN,
-        .high_gain = false, // Start with LOW gain to reduce noise
+        .sd_mode_pin = SPK_SD_MODE_PIN,
+        .start_enabled = true,
         .sample_rate = AUDIO_FRAME_SAMPLE_RATE_HZ,
         .log =
             {

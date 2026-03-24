@@ -29,15 +29,15 @@ extern "C"
 #define SPK_WS_PIN 17
 #define SPK_SD_PIN 7
 #define SPK_SCK_PIN 6
-#define SPK_GAIN_PIN 18
+#define SPK_SD_MODE_PIN 18
 
 /* ADC Volume Control via Potentiometer */
 #define POT_ANALOG_V_PIN 4
 
 /* Configuration for RGB PWM LED (legacy) */
-#define RGB_PWM_RED_PIN 4   // dummy pin, not connected on ESP32S3 board
-#define RGB_PWM_GREEN_PIN 5 // dummy pin, not connected on ESP32S3 board
-#define RGB_PWM_BLUE_PIN 14 // dummy pin, not connected on ESP32S3 board
+// #define RGB_PWM_RED_PIN 4   // dummy pin, not connected on ESP32S3 board
+// #define RGB_PWM_GREEN_PIN 5 // dummy pin, not connected on ESP32S3 board
+// #define RGB_PWM_BLUE_PIN 14 // dummy pin, not connected on ESP32S3 board
 
 /* Configuration for digitally controlled RGB LED */
 #define RGB_LED_PIN 48

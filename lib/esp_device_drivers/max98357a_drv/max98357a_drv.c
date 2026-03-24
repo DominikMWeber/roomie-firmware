@@ -59,7 +59,7 @@ int max98357a_drv_open(max98357a_drv_t *dev, const max98357a_drv_config_t *cfg)
 
     /* Copy fields from config to driver handle. */
     dev->port = cfg->port;
-    dev->gain_pin = cfg->gain_pin;
+    dev->sd_mode_pin = cfg->sd_mode_pin;
     dev->log = cfg->log;
 
     /* Configure speaker and I2S settings. */
@@ -115,35 +115,43 @@ int max98357a_drv_open(max98357a_drv_t *dev, const max98357a_drv_config_t *cfg)
         return MAX98357A_DRV_ERROR;
     }
 
-    /* Configure gain control pin for MAX98357A */
-    if (cfg->gain_pin >= 0)
+    /* Configure SD_MODE pin for MAX98357A */
+    if (cfg->sd_mode_pin >= 0)
     {
-        gpio_config_t gain_pin_config = {
-            .pin_bit_mask = (1ULL << cfg->gain_pin),
+        gpio_config_t sd_mode_pin_config = {
+            .pin_bit_mask = (1ULL << cfg->sd_mode_pin),
             .mode = GPIO_MODE_OUTPUT,
             .pull_up_en = GPIO_PULLUP_DISABLE,
             .pull_down_en = GPIO_PULLDOWN_DISABLE,
             .intr_type = GPIO_INTR_DISABLE};
 
-        if (gpio_config(&gain_pin_config) != ESP_OK)
+        if (gpio_config(&sd_mode_pin_config) != ESP_OK)
         {
             i2s_driver_uninstall(cfg->port);
 
             BASE_LOG(cfg->log, BASE_LOG_ERROR,
-                     "Failed configuring GPIO %d for gain control", cfg->gain_pin);
+                     "Failed configuring GPIO %d for SD_MODE control", cfg->sd_mode_pin);
 
             return MAX98357A_DRV_ERROR;
         }
 
-        /* Set initial gain from configuration */
-        max98357a_drv_set_gain(dev, cfg->high_gain);
+        /* Set initial SD_MODE state from configuration. */
+        if (max98357a_drv_set_enabled(dev, cfg->start_enabled) != MAX98357A_DRV_OK)
+        {
+            i2s_driver_uninstall(cfg->port);
+
+            BASE_LOG(cfg->log, BASE_LOG_ERROR,
+                     "Failed setting initial SD_MODE state on GPIO %d", cfg->sd_mode_pin);
+
+            return MAX98357A_DRV_ERROR;
+        }
     }
 
     dev->initialized = true;
 
     BASE_LOG(cfg->log, BASE_LOG_INFO,
-             "open: sr=%d highgain=%d",
-             cfg->sample_rate, cfg->high_gain);
+             "open: sr=%d enabled=%d",
+             cfg->sample_rate, cfg->start_enabled);
 
     return MAX98357A_DRV_OK;
 }
@@ -225,6 +233,14 @@ int max98357a_drv_close(max98357a_drv_t *dev)
         return MAX98357A_DRV_ERROR;
     }
 
+    if (max98357a_drv_set_enabled(dev, false) != MAX98357A_DRV_OK)
+    {
+        BASE_LOG(dev->log, BASE_LOG_ERROR,
+                 "Failed setting SD_MODE to shutdown");
+
+        return MAX98357A_DRV_ERROR;
+    }
+
     if (i2s_zero_dma_buffer(dev->port) != ESP_OK)
     {
         BASE_LOG(dev->log, BASE_LOG_ERROR,
@@ -239,8 +255,9 @@ int max98357a_drv_close(max98357a_drv_t *dev)
                  "Failed uninstalling I2S");
 
         return MAX98357A_DRV_ERROR;
-        dev->initialized = false;
     }
+
+    dev->initialized = false;
 
     BASE_LOG(dev->log, BASE_LOG_INFO,
              "closed");
@@ -248,35 +265,23 @@ int max98357a_drv_close(max98357a_drv_t *dev)
     return MAX98357A_DRV_OK;
 }
 
-int max98357a_drv_set_gain(max98357a_drv_t *dev, bool high_gain)
+int max98357a_drv_set_enabled(max98357a_drv_t *dev, bool enabled)
 {
-    if (dev == NULL || dev->gain_pin < 0)
+    if (dev == NULL || dev->sd_mode_pin < 0)
     {
         return MAX98357A_DRV_ERROR;
     }
 
-    /* Set gain pin voltage based on desired gain level
-     * MAX98357A gain mapping:
-     *
-     * HIGH GAIN (high_gain = true):
-     *   - GAIN pin = GND (0V) -> 12dB gain (or 15dB if 100kΩ to GND)
-     *
-     * LOW GAIN (high_gain = false):
-     *   - GAIN pin = VDD (3.3V) -> 6dB gain (or 3dB if 100kΩ to VDD)
-     */
-    if (high_gain == true)
+    if (gpio_set_level(dev->sd_mode_pin, enabled ? 1 : 0) != ESP_OK)
     {
-        /* Set pin to GND for HIGH gain */
-        gpio_set_level(dev->gain_pin, 0);
-    }
-    else
-    {
-        /* Set pin to VDD for LOW gain */
-        gpio_set_level(dev->gain_pin, 1);
+        BASE_LOG(dev->log, BASE_LOG_ERROR,
+                 "Failed setting SD_MODE=%d on GPIO %d", enabled, dev->sd_mode_pin);
+
+        return MAX98357A_DRV_ERROR;
     }
 
     BASE_LOG(dev->log, BASE_LOG_INFO,
-             "set gain level: highgain=%d", high_gain);
+             "set SD_MODE: enabled=%d", enabled);
 
     return MAX98357A_DRV_OK;
 }

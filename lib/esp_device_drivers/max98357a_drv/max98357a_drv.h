@@ -1,7 +1,7 @@
 /** @file max98357a_drv.h
  *
  * @brief HAL driver for MAX98357A I2S Class-D amplifier.
- * Provides I2S audio output with configurable gain control via GAIN pin.
+ * Provides I2S audio output with optional SD_MODE pin control.
  *
  * @par
  * COPYRIGHT NOTICE: (c) 2025 Dominik Weber. All rights reserved.
@@ -25,15 +25,10 @@ extern "C"
 #define MAX98357A_DRV_ERROR -1 ///< Simple HAL level error: ERROR!
 
     /**
-     * MAX98357A Gain Control Settings:
+     * MAX98357A SD_MODE pin logic:
      *
-     * GAIN Pin Connection         | Gain Level | high_gain value
-     * --------------------------- | ---------- | ---------------
-     * 100kΩ resistor to GND       | 15dB       | true
-     * Direct to GND               | 12dB       | true
-     * Unconnected (floating)      | 9dB        | N/A
-     * Direct to VDD               | 6dB        | false
-     * 100kΩ resistor to VDD       | 3dB        | false
+     * SD_MODE = HIGH -> normal operation
+     * SD_MODE = LOW  -> amplifier shutdown
      */
 
     /* ###### Public variables and structs ###### */
@@ -43,14 +38,14 @@ extern "C"
      */
     typedef struct
     {
-        i2s_port_t port;  ///< I2S port (0 or 1 on ESP32).
-        int bck_pin;      ///< GPIO pin for bus clock for speaker.
-        int ws_pin;       ///< GPIO pin for word select for speaker.
-        int data_out_pin; ///< GPIO pin for output data for speaker.
-        int gain_pin;     ///< GPIO pin for MAX98357A gain control.
-        bool high_gain;   ///< Initial gain setting: true = HIGH gain, false = LOW gain.
-        int sample_rate;  ///< Sample rate for speaker in 1/s.
-        base_log_t log;   ///< Logging interface, provided by application code
+        i2s_port_t port;    ///< I2S port (0 or 1 on ESP32).
+        int bck_pin;        ///< GPIO pin for bus clock for speaker.
+        int ws_pin;         ///< GPIO pin for word select for speaker.
+        int data_out_pin;   ///< GPIO pin for output data for speaker.
+        int sd_mode_pin;    ///< GPIO pin for MAX98357A SD_MODE control.
+        bool start_enabled; ///< Initial speaker state: true = normal operation, false = shutdown.
+        int sample_rate;    ///< Sample rate for speaker in 1/s.
+        base_log_t log;     ///< Logging interface, provided by application code
 
     } max98357a_drv_config_t;
 
@@ -60,7 +55,7 @@ extern "C"
     typedef struct
     {
         i2s_port_t port;  ///< I2S port (0 or 1 on ESP32).
-        int gain_pin;     ///< GPIO pin for gain control.
+        int sd_mode_pin;  ///< GPIO pin for SD_MODE control.
         base_log_t log;   ///< Logging interface, provided by application code
         bool initialized; ///< Initialization state flag
 
@@ -108,17 +103,17 @@ extern "C"
     int max98357a_drv_clear_dma_buffer(const max98357a_drv_t *dev);
 
     /**
-     * @brief   Sets the MAX98357A gain to LOW or HIGH via GAIN pin control.
+     * @brief   Controls the MAX98357A SD_MODE pin.
      *
-     *          LOW gain: GAIN pin = VDD (6dB, or 3dB if 100kΩ resistor to VDD is used)
-     *          HIGH gain: GAIN pin = GND (12dB, or 15dB if 100kΩ resistor to GND is used)
+     *          enabled = true  -> SD_MODE HIGH  -> normal operation
+     *          enabled = false -> SD_MODE LOW   -> amplifier shutdown
      *
      * @param[in] dev Driver instance struct
-     * @param[in] high_gain true = HIGH gain (GND), false = LOW gain (VDD)
+     * @param[in] enabled Speaker enable state
      *
      * @return  Error code (0 or -1)
      */
-    int max98357a_drv_set_gain(max98357a_drv_t *dev, bool high_gain);
+    int max98357a_drv_set_enabled(max98357a_drv_t *dev, bool enabled);
 
     /**
      * @brief   Closes the speaker driver.
