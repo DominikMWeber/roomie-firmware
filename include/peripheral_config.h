@@ -51,6 +51,7 @@ extern "C"
 #define SD_SPI_MISO_PIN 13
 #define SD_SPI_SCK_PIN 11
 #define SD_SPI_CS_PIN 10
+#define SD_CARD_DETECT_PIN 14
 
 /* Configuration for UDP audio stream */
 #define AUDIO_STREAM_UDP_PORT 4210

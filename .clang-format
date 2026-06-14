@@ -1,0 +1,22 @@
+BasedOnStyle: LLVM
+ColumnLimit: 80
+IndentWidth: 4
+UseTab: Never
+BreakBeforeBraces: Allman
+InsertBraces: true
+AlignConsecutiveDeclarations: true
+AlignConsecutiveMacros: true
+AlignConsecutiveAssignments: true
+InsertNewlineAtEOF: true
+
+# Whitespace rules (BARR-C 3.1)
+SpaceAfterControlStatementKeyword: true  # if, while, for, switch, return
+SpaceBeforeAssignmentOperators: true
+SpaceAroundPointerQualifiers: Both       # pointer * and & in declarations
+PointerAlignment: Left
+SpacesInParentheses: false               # no spaces inside parentheses
+SpaceBeforeParens: ControlStatements     # space before ( in if/for/while/switch
+SpaceInEmptyParentheses: false
+SpacesInSquareBrackets: false            # no spaces in array subscripts
+SpaceAfterCStyleCast: false
+SpaceBeforeRangeBasedForLoopColon: true
