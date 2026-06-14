@@ -28,7 +28,8 @@ static bool is_running = false;
 static bool credentials_provided = false;
 static bool connection_verified = false;
 static bool connection_failed = false;
-static char ap_ssid[32] = {0};
+static char ap_ssid[32]      = {0};
+static char saved_mode[16]   = {0};
 
 /* ###### Forward declarations ###### */
 static esp_err_t handle_root_request(httpd_req_t *req);
@@ -72,85 +73,58 @@ static esp_err_t handle_configure_request(httpd_req_t *req)
     }
     buffer[total_len] = '\0';
 
-    // Parse JSON (simple parser for SSID, password, and HA IP)
-    // Expected format: {"ssid":"network","password":"pass","ha_ip":"192.168.1.100"}
+    // Parse JSON fields: ssid, password, device_mode, broker_ip
+    // Expected format: {"ssid":"...","password":"...","device_mode":"broker|client","broker_ip":"x.x.x.x"}
     char ssid[32] = {0};
     char password[64] = {0};
-    char ha_ip[40] = {0};
+    char device_mode[16] = {0};
+    char broker_ip[16] = {0};
 
-    // Extract SSID
-    const char *ssid_key = "\"ssid\":\"";
-    const char *ssid_start = strstr(buffer, ssid_key);
-    if (ssid_start)
+    auto extract_str = [](const char *buf, const char *key, char *out, size_t out_len)
     {
-        ssid_start += strlen(ssid_key);
-        const char *ssid_end = strchr(ssid_start, '"');
-        if (ssid_end)
+        const char *start = strstr(buf, key);
+        if (start == nullptr) { return; }
+        start += strlen(key);
+        const char *end = strchr(start, '"');
+        if (end == nullptr) { return; }
+        size_t len = (size_t)(end - start);
+        if (len < out_len)
         {
-            size_t ssid_len = ssid_end - ssid_start;
-            if (ssid_len < sizeof(ssid))
-            {
-                strncpy(ssid, ssid_start, ssid_len);
-                ssid[ssid_len] = '\0';
-            }
+            strncpy(out, start, len);
+            out[len] = '\0';
         }
-    }
+    };
 
-    // Extract password
-    const char *pwd_key = "\"password\":\"";
-    const char *pwd_start = strstr(buffer, pwd_key);
-    if (pwd_start)
-    {
-        pwd_start += strlen(pwd_key);
-        const char *pwd_end = strchr(pwd_start, '"');
-        if (pwd_end)
-        {
-            size_t pwd_len = pwd_end - pwd_start;
-            if (pwd_len < sizeof(password))
-            {
-                strncpy(password, pwd_start, pwd_len);
-                password[pwd_len] = '\0';
-            }
-        }
-    }
+    extract_str(buffer, "\"ssid\":\"",        ssid,        sizeof(ssid));
+    extract_str(buffer, "\"password\":\"",    password,    sizeof(password));
+    extract_str(buffer, "\"device_mode\":\"", device_mode, sizeof(device_mode));
+    extract_str(buffer, "\"broker_ip\":\"",   broker_ip,   sizeof(broker_ip));
 
-    // Extract Home Assistant IP
-    const char *ha_key = "\"ha_ip\":\"";
-    const char *ha_start = strstr(buffer, ha_key);
-    if (ha_start)
-    {
-        ha_start += strlen(ha_key);
-        const char *ha_end = strchr(ha_start, '"');
-        if (ha_end)
-        {
-            size_t ha_len = ha_end - ha_start;
-            if (ha_len < sizeof(ha_ip))
-            {
-                strncpy(ha_ip, ha_start, ha_len);
-                ha_ip[ha_len] = '\0';
-            }
-        }
-    }
+    bool is_broker = (strncmp(device_mode, "broker", sizeof(device_mode)) == 0);
 
-    // Validate inputs
-    if (strlen(ssid) == 0 || strlen(password) == 0 || strlen(ha_ip) == 0)
+    // Validate: ssid + password always required; broker_ip required for client mode.
+    if (strlen(ssid) == 0 || strlen(password) == 0 || strlen(device_mode) == 0 ||
+        (!is_broker && strlen(broker_ip) == 0))
     {
         httpd_resp_set_status(req, "400 Bad Request");
-        httpd_resp_send(req, "Invalid SSID, password, or Home Assistant IP", HTTPD_RESP_USE_STRLEN);
+        httpd_resp_send(req, "Invalid or missing fields", HTTPD_RESP_USE_STRLEN);
         return ESP_FAIL;
     }
 
-    // Save to NVS (using credential_storage module)
-    int result = credential_storage_save_wifi(ssid, password);
-    int ha_result = credential_storage_save_ha_ip(ha_ip);
+    // Save to NVS
+    int result      = credential_storage_save_wifi(ssid, password);
+    int mode_result = credential_storage_save_device_mode(device_mode);
+    int ip_result   = is_broker ? CRED_STORAGE_OK
+                                : credential_storage_save_broker_ip(broker_ip);
 
-    if (result == 0 && ha_result == 0) // CRED_STORAGE_OK
+    if (result == 0 && mode_result == 0 && ip_result == 0) // CRED_STORAGE_OK
     {
+        strncpy(saved_mode, device_mode, sizeof(saved_mode) - 1);
         credentials_provided = true;
         // Do NOT set connection_verified here - wait for conn_manager to confirm
         httpd_resp_set_type(req, "application/json");
         httpd_resp_send(req, "{\"status\":\"success\",\"message\":\"Connecting...\"}", HTTPD_RESP_USE_STRLEN);
-        Serial.println("[CAPTIVE_PORTAL] WiFi credentials and HA IP saved, waiting for connection verification...");
+        Serial.println("[CAPTIVE_PORTAL] Credentials saved, waiting for connection verification...");
         return ESP_OK;
     }
     else
@@ -167,27 +141,30 @@ static esp_err_t handle_configure_request(httpd_req_t *req)
  */
 static esp_err_t handle_status_request(httpd_req_t *req)
 {
-    const char *response;
+    httpd_resp_set_type(req, "application/json");
 
     if (connection_verified)
     {
-        response = "{\"status\":\"connected\"}";
+        char buf[96];
+        String ip = WiFi.localIP().toString();
+        snprintf(buf, sizeof(buf),
+                 "{\"status\":\"connected\",\"device_mode\":\"%s\",\"ip\":\"%s\"}",
+                 saved_mode, ip.c_str());
+        httpd_resp_send(req, buf, HTTPD_RESP_USE_STRLEN);
     }
     else if (connection_failed)
     {
-        response = "{\"status\":\"failed\"}";
+        httpd_resp_send(req, "{\"status\":\"failed\"}", HTTPD_RESP_USE_STRLEN);
     }
     else if (credentials_provided)
     {
-        response = "{\"status\":\"connecting\"}";
+        httpd_resp_send(req, "{\"status\":\"connecting\"}", HTTPD_RESP_USE_STRLEN);
     }
     else
     {
-        response = "{\"status\":\"waiting\"}";
+        httpd_resp_send(req, "{\"status\":\"waiting\"}", HTTPD_RESP_USE_STRLEN);
     }
 
-    httpd_resp_set_type(req, "application/json");
-    httpd_resp_send(req, response, HTTPD_RESP_USE_STRLEN);
     return ESP_OK;
 }
 

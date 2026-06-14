@@ -1,6 +1,6 @@
 /** @file mqtt_topics.h
  *
- * @brief MQTT topic and broker configuration constants for roomie firmware.
+ * @brief MQTT topic and broker configuration constants for intercom firmware.
  *
  * @par
  * COPYRIGHT NOTICE: (c) 2025 Dominik Weber. All rights reserved.

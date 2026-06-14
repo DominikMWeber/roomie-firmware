@@ -125,6 +125,44 @@ extern "C"
      */
     int credential_storage_clear_mqtt();
 
+    /**
+     * @brief   Save device mode ("broker" or "client").
+     *
+     * @param[in] mode  Device mode string
+     *
+     * @return  CRED_STORAGE_OK on success, CRED_STORAGE_ERROR on error
+     */
+    int credential_storage_save_device_mode(const char *mode);
+
+    /**
+     * @brief   Load device mode from storage.
+     *
+     * @param[out] mode     Buffer for mode string
+     * @param[in]  mode_len Length of mode buffer
+     *
+     * @return  CRED_STORAGE_OK if mode exists, CRED_STORAGE_ERROR if not
+     */
+    int credential_storage_load_device_mode(char *mode, size_t mode_len);
+
+    /**
+     * @brief   Save broker device IP address (used by client devices).
+     *
+     * @param[in] ip  Broker device IP address string
+     *
+     * @return  CRED_STORAGE_OK on success, CRED_STORAGE_ERROR on error
+     */
+    int credential_storage_save_broker_ip(const char *ip);
+
+    /**
+     * @brief   Load broker device IP address from storage.
+     *
+     * @param[out] ip     Buffer for IP address
+     * @param[in]  ip_len Length of ip buffer
+     *
+     * @return  CRED_STORAGE_OK if IP exists, CRED_STORAGE_ERROR if not
+     */
+    int credential_storage_load_broker_ip(char *ip, size_t ip_len);
+
 #ifdef __cplusplus
 }
 #endif

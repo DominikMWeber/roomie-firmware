@@ -276,10 +276,28 @@ const char PORTAL_HTML[] = R"rawliteral(
             </div>
 
             <div class="form-group">
-                <label for="ha_ip">Home Assistant IP Address</label>
-                <input type="text" id="ha_ip" name="ha_ip" placeholder="e.g., 192.168.1.100" 
-                       pattern="^((25[0-5]|(2[0-4]|1\d|[1-9]|)\d)\.?\b){4}$" 
-                       title="Please enter a valid IP address" required>
+                <label>Device Mode</label>
+                <div style="display:flex;gap:12px;margin-top:4px;">
+                    <label style="display:flex;align-items:center;gap:6px;font-weight:normal;cursor:pointer;">
+                        <input type="radio" name="device_mode" value="client" id="mode_client" checked onchange="onModeChange()">
+                        Client
+                    </label>
+                    <label style="display:flex;align-items:center;gap:6px;font-weight:normal;cursor:pointer;">
+                        <input type="radio" name="device_mode" value="broker" id="mode_broker" onchange="onModeChange()">
+                        Broker
+                    </label>
+                </div>
+                <ul style="font-size:12px;color:#888;margin-top:6px;padding-left:18px;line-height:1.6;">
+                    <li><strong>Client</strong> — connects to a broker device via its IP address</li>
+                    <li><strong>Broker</strong> — this device hosts the call coordinator; other devices connect to it</li>
+                </ul>
+            </div>
+
+            <div class="form-group" id="broker_ip_group">
+                <label for="broker_ip">Broker Device IP Address</label>
+                <input type="text" id="broker_ip" name="broker_ip" placeholder="e.g., 192.168.1.100"
+                    pattern="^((25[0-5]|(2[0-4]|1\d|[1-9]|)\d)\.?\b){4}$" title="Please enter a valid IP address"
+                    required>
             </div>
 
             <button type="submit">Connect to WiFi</button>
@@ -312,15 +330,25 @@ const char PORTAL_HTML[] = R"rawliteral(
             }
         });
 
+        function onModeChange() {
+            const isBroker = document.getElementById('mode_broker').checked;
+            const brokerIpGroup = document.getElementById('broker_ip_group');
+            const brokerIpInput = document.getElementById('broker_ip');
+            brokerIpGroup.style.display = isBroker ? 'none' : 'block';
+            brokerIpInput.required = !isBroker;
+        }
+
         document.getElementById('wifiForm').addEventListener('submit', async function (e) {
             e.preventDefault();
 
             const ssid = document.getElementById('ssid').value.trim();
             const password = document.getElementById('password').value;
-            const ha_ip = document.getElementById('ha_ip').value.trim();
+            const isBroker = document.getElementById('mode_broker').checked;
+            const device_mode = isBroker ? 'broker' : 'client';
+            const broker_ip = isBroker ? '' : document.getElementById('broker_ip').value.trim();
             const messageEl = document.getElementById('message');
 
-            if (!ssid || !password || !ha_ip) {
+            if (!ssid || !password || (!isBroker && !broker_ip)) {
                 messageEl.textContent = 'Please fill in all fields';
                 messageEl.className = 'message error';
                 return;
@@ -335,7 +363,8 @@ const char PORTAL_HTML[] = R"rawliteral(
                     body: JSON.stringify({
                         ssid: ssid,
                         password: password,
-                        ha_ip: ha_ip
+                        device_mode: device_mode,
+                        broker_ip: broker_ip
                     })
                 });
 
@@ -364,7 +393,7 @@ const char PORTAL_HTML[] = R"rawliteral(
         // Popup functions
         let statusPollInterval = null;
 
-        function showPopup(status) {
+        function showPopup(status, data) {
             const popup = document.getElementById('popup');
             const overlay = document.getElementById('popupOverlay');
             const content = document.getElementById('popupContent');
@@ -378,12 +407,22 @@ const char PORTAL_HTML[] = R"rawliteral(
                     <p>Please wait while roomie connects to your network.</p>
                 `;
             } else if (status === 'connected') {
-                html = `
-                    <div class="popup-icon">✅</div>
-                    <h2>Connected!</h2>
-                    <p>roomie is now connected to your WiFi network.</p>
-                    <button class="popup-button" onclick="closePopup()">Close</button>
-                `;
+                if (data && data.device_mode === 'broker') {
+                    html = `
+                        <div class="popup-icon">✅</div>
+                        <h2>Connected!</h2>
+                        <p>roomie is now connected to your WiFi network.</p>
+                        <p><strong>Broker IP: ${data.ip}</strong><br>Enter this address on your client devices.</p>
+                        <button class="popup-button" onclick="closePopup()">Close</button>
+                    `;
+                } else {
+                    html = `
+                        <div class="popup-icon">✅</div>
+                        <h2>Connected!</h2>
+                        <p>roomie is now connected to your WiFi network.</p>
+                        <button class="popup-button" onclick="closePopup()">Close</button>
+                    `;
+                }
             } else if (status === 'failed') {
                 html = `
                     <div class="popup-icon">❌</div>
@@ -432,12 +471,15 @@ const char PORTAL_HTML[] = R"rawliteral(
                     if (data.status === 'connected') {
                         clearInterval(statusPollInterval);
                         statusPollInterval = null;
-                        showPopup('connected');
+                        showPopup('connected', data);
 
-                        // Close portal after 3 seconds
-                        setTimeout(() => {
-                            closePopup();
-                        }, 3000);
+                        // Auto-close after 3 s only for client devices;
+                        // broker devices need to read their IP first.
+                        if (data.device_mode !== 'broker') {
+                            setTimeout(() => {
+                                closePopup();
+                            }, 3000);
+                        }
                     } else if (data.status === 'failed') {
                         clearInterval(statusPollInterval);
                         statusPollInterval = null;

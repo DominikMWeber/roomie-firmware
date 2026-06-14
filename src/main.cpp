@@ -149,7 +149,11 @@ void loop()
     case FSM_STATE_CONNECT:
     {
         /* Establish all network services (Credential Webportal, WiFi, MQTT). */
-        conn_manager_loop_update(); // TODO: Implement app error handling
+        conn_manager_loop_update();
+        // TODO: Implement app error handling
+        // TODO: Connect functions are blocking, this potentially causes the
+        // system to be unresponsive for a while during connection attempts.
+        // Consider refactoring connection manager to be non-blocking.
         break;
     }
 

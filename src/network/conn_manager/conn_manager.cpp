@@ -18,6 +18,7 @@
 #include "network/captive_portal/captive_portal.h"
 #include "network/wifi_manager/wifi_manager.h"
 #include "network/broker_comm/broker_comm.h"
+#include "network/embedded_broker/embedded_broker.h"
 #include "platform/credential_storage/credential_storage.h"
 
 /* ###### Private defines ###### */
@@ -188,6 +189,11 @@ static void conn_handle_wifi_step()
  */
 static void conn_handle_module_init_step()
 {
+    if (embedded_broker_is_active())
+    {
+        embedded_broker_init();
+    }
+
     broker_comm_init();
     call_runtime_init_stream();
     network_modules_initialized = true;

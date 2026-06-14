@@ -215,3 +215,79 @@ int credential_storage_clear_mqtt()
 
     return CRED_STORAGE_OK;
 }
+
+int credential_storage_save_device_mode(const char *mode)
+{
+    if (mode == NULL)
+    {
+        APP_LOGE("Failed to save device mode: invalid input pointer.");
+        return CRED_STORAGE_ERROR;
+    }
+
+    size_t written = prefs.putString("dev_mode", mode);
+
+    if (written == 0U)
+    {
+        APP_LOGE("Failed to save device mode to NVS.");
+        return CRED_STORAGE_ERROR;
+    }
+
+    return CRED_STORAGE_OK;
+}
+
+int credential_storage_load_device_mode(char *mode, size_t mode_len)
+{
+    if (mode == NULL || mode_len == 0U)
+    {
+        APP_LOGE("Failed to load device mode: invalid output buffer.");
+        return CRED_STORAGE_ERROR;
+    }
+
+    size_t read = prefs.getString("dev_mode", mode, mode_len);
+
+    if (read == 0U)
+    {
+        APP_LOGE("Failed to load device mode from NVS.");
+        return CRED_STORAGE_ERROR;
+    }
+
+    return CRED_STORAGE_OK;
+}
+
+int credential_storage_save_broker_ip(const char *ip)
+{
+    if (ip == NULL)
+    {
+        APP_LOGE("Failed to save broker IP: invalid input pointer.");
+        return CRED_STORAGE_ERROR;
+    }
+
+    size_t written = prefs.putString("broker_ip", ip);
+
+    if (written == 0U)
+    {
+        APP_LOGE("Failed to save broker IP to NVS.");
+        return CRED_STORAGE_ERROR;
+    }
+
+    return CRED_STORAGE_OK;
+}
+
+int credential_storage_load_broker_ip(char *ip, size_t ip_len)
+{
+    if (ip == NULL || ip_len == 0U)
+    {
+        APP_LOGE("Failed to load broker IP: invalid output buffer.");
+        return CRED_STORAGE_ERROR;
+    }
+
+    size_t read = prefs.getString("broker_ip", ip, ip_len);
+
+    if (read == 0U)
+    {
+        APP_LOGE("Failed to load broker IP from NVS.");
+        return CRED_STORAGE_ERROR;
+    }
+
+    return CRED_STORAGE_OK;
+}

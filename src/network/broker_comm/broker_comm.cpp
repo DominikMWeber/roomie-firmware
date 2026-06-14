@@ -10,6 +10,7 @@
 #include "credentials.h"
 #include "mqtt_topics.h"
 #include "network/wifi_manager/wifi_manager.h"
+#include "network/embedded_broker/embedded_broker.h"
 #include "platform/credential_storage/credential_storage.h"
 
 /* ###### Private defines ###### */
@@ -38,11 +39,21 @@ static char mqtt_server[64]; // MQTT broker server address (loaded from Home Ass
 /* ###### Public function implementation ###### */
 void broker_comm_init()
 {
-    /* Load MQTT server IP from Home Assistant IP credential storage. */
-    if (credential_storage_load_ha_ip(mqtt_server, sizeof(mqtt_server)) != CRED_STORAGE_OK)
+    /* Load MQTT broker server IP: own WiFi IP when this device is the broker
+     * (lwIP loopback 127.0.0.1 is not reachable on ESP32), stored IP otherwise. */
+    if (embedded_broker_is_active())
     {
-        APP_LOGW("Failed to load Home Assistant IP from storage");
+        wifi_get_local_ip().toString().toCharArray(mqtt_server, sizeof(mqtt_server));
+        APP_LOGI("Broker mode: connecting MQTT client to own IP %s:%d", mqtt_server, MQTT_PORT);
+    }
+    else if (credential_storage_load_broker_ip(mqtt_server, sizeof(mqtt_server)) != CRED_STORAGE_OK)
+    {
+        APP_LOGW("Failed to load broker IP from storage");
         return;
+    }
+    else
+    {
+        APP_LOGI("Client mode: connecting MQTT client to %s:%d", mqtt_server, MQTT_PORT);
     }
 
     /* Setup MQTT communication. */
@@ -73,7 +84,7 @@ bool broker_comm_connect()
     }
     else
     {
-        APP_LOGE("MQTT connection failed, try again...");
+        APP_LOGE("MQTT connection failed (state=%d), try again...", mqtt_client.state());
         return false;
     }
 }
