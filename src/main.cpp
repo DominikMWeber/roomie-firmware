@@ -100,8 +100,7 @@ void system_init()
         return;
     }
 
-    /* NOTE: The network itself will be ramped-up in FSM_STATE_CONNECT state,
-     * not here. */
+    /* NOTE: The network will be ramped-up in FSM_STATE_CONNECT state. */
     APP_LOGI("System initialized");
 }
 
@@ -173,7 +172,7 @@ void loop()
 
         /* Publish pending MQTT messages to broker and poll for remote MQTT
          * events. */
-        broker_comm_loop_update(); // TODO: Implement app error handling
+        broker_comm_loop_update();
 
         switch (fsm_state)
         {

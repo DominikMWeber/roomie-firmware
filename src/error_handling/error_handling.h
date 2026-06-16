@@ -29,7 +29,15 @@ extern "C"
 
     } app_error_t;
 
-    static inline const char *app_error_to_str(app_error_t error)
+    typedef struct
+    {
+        app_error_t code;
+        const char* detail; ///< Optional static string (e.g. esp_err_to_name
+                            ///< output), may be NULL
+
+    } app_last_error_t;
+
+    static inline const char* app_error_to_str(app_error_t error)
     {
         switch (error)
         {
@@ -65,6 +73,23 @@ extern "C"
     }
 
     /* ###### Public functions ###### */
+
+    /**
+     * @brief Store the last application error.
+     *
+     * @param code   Error code from app_error_t.
+     * @param detail Optional detail string (must be a string literal or
+     *               have static lifetime). Pass NULL if not needed.
+     */
+    void app_set_last_error(app_error_t code, const char* detail);
+
+    /**
+     * @brief Retrieve the last stored application error.
+     *
+     * @return app_last_error_t with code APP_ERROR_NONE if no error has been
+     * set.
+     */
+    app_last_error_t app_get_last_error(void);
 
 #ifdef __cplusplus
 }

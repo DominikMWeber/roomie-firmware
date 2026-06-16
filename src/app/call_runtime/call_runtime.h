@@ -9,8 +9,8 @@
 #ifndef __CALL_RUNTIME_H__
 #define __CALL_RUNTIME_H__
 
-#include <WiFi.h>
 #include <stdbool.h>
+#include <stdint.h>
 #include "platform/audio_playback/audio_playback.h"
 
 #ifdef __cplusplus
@@ -76,7 +76,7 @@ extern "C"
      *
      * @return  void
      */
-    void call_runtime_set_remote_ip(IPAddress ip);
+    void call_runtime_set_remote_ip(uint32_t ip);
 
     /**
      * @brief   Clears any residual data in the speaker DMA buffer (e.g. after ringing).

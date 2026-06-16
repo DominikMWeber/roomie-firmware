@@ -20,6 +20,7 @@
 #include "audio_stream.h"
 #include "audio_stream_protocol.h"
 #include <Arduino.h>
+#include <WiFi.h>
 #include <WiFiUdp.h>
 #include <string.h>
 // Logging includes
@@ -202,9 +203,9 @@ int audio_stream_init()
     return AUDIO_STREAM_OK;
 }
 
-void audio_stream_set_remote_ip(IPAddress ip)
+void audio_stream_set_remote_ip(uint32_t ip)
 {
-    active_call_remote_ip = ip;
+    active_call_remote_ip = IPAddress(ip);
 
     const String remote_ip_str = active_call_remote_ip.toString();
     APP_LOGI("Remote IP Address set to: %s", remote_ip_str.c_str());

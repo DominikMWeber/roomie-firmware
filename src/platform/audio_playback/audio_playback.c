@@ -9,30 +9,30 @@
 #include <string.h>
 
 #define APP_LOG_TAG "platform.audio.playback"
-#include "logging/app_log.h"
 #include "logging/app_base_log.h"
-#include "platform/audio_pipeline/audio_frame.h"
-#include "platform/audio_io/audio_io.h"
+#include "logging/app_log.h"
 #include "peripheral_config.h"
+#include "platform/audio_io/audio_io.h"
+#include "platform/audio_pipeline/audio_frame.h"
 #include "sd_drv/sd_drv.h"
 
-static sd_drv_t sd_card;           // SD card mount (shared)
-static FILE *file_incoming = NULL; // File handler for incoming call audio
-static FILE *file_outgoing = NULL; // File handler for outgoing call audio
-static FILE *file_startup = NULL;  // File handler for startup audio
-static FILE *file_reject = NULL;   // File handler for reject/end-call audio
+static sd_drv_t sd_card;              // SD card mount (shared)
+static FILE*    file_incoming = NULL; // File handler for incoming call audio
+static FILE*    file_outgoing = NULL; // File handler for outgoing call audio
+static FILE*    file_startup  = NULL; // File handler for startup audio
+static FILE*    file_reject   = NULL; // File handler for reject/end-call audio
 
 int audio_playback_init()
 {
     const sd_drv_config_t sd_cfg = {
         .miso_pin = SD_SPI_MISO_PIN,
         .mosi_pin = SD_SPI_MOSI_PIN,
-        .clk_pin = SD_SPI_SCK_PIN,
-        .cs_pin = SD_SPI_CS_PIN,
+        .clk_pin  = SD_SPI_SCK_PIN,
+        .cs_pin   = SD_SPI_CS_PIN,
         .log =
             {
-                .fn = app_base_log,
-                .tag = "drv.sd.spi",
+                .fn    = app_base_log,
+                .tag   = "drv.sd.spi",
                 .level = BASE_LOG_INFO,
             },
     };
@@ -46,25 +46,29 @@ int audio_playback_init()
     }
 
     // Open both files separately on the same SD card
-    if (sd_drv_open_file(&sd_card, AUDIO_PLAYBACK_FILE_INCOMING, &file_incoming) != SD_DRV_OK)
+    if (sd_drv_open_file(&sd_card, AUDIO_PLAYBACK_FILE_INCOMING,
+                         &file_incoming) != SD_DRV_OK)
     {
         APP_LOGE("Error opening audio file on SD card for incoming call.");
         return AUDIO_PLAYBACK_ERROR;
     }
 
-    if (sd_drv_open_file(&sd_card, AUDIO_PLAYBACK_FILE_OUTGOING, &file_outgoing) != SD_DRV_OK)
+    if (sd_drv_open_file(&sd_card, AUDIO_PLAYBACK_FILE_OUTGOING,
+                         &file_outgoing) != SD_DRV_OK)
     {
         APP_LOGE("Error opening audio file on SD card for outgoing call.");
         return AUDIO_PLAYBACK_ERROR;
     }
 
-    if (sd_drv_open_file(&sd_card, AUDIO_PLAYBACK_FILE_STARTUP, &file_startup) != SD_DRV_OK)
+    if (sd_drv_open_file(&sd_card, AUDIO_PLAYBACK_FILE_STARTUP,
+                         &file_startup) != SD_DRV_OK)
     {
         APP_LOGE("Error opening audio file on SD card for startup tone.");
         return AUDIO_PLAYBACK_ERROR;
     }
 
-    if (sd_drv_open_file(&sd_card, AUDIO_PLAYBACK_FILE_REJECT, &file_reject) != SD_DRV_OK)
+    if (sd_drv_open_file(&sd_card, AUDIO_PLAYBACK_FILE_REJECT, &file_reject) !=
+        SD_DRV_OK)
     {
         APP_LOGE("Error opening audio file on SD card for reject tone.");
         return AUDIO_PLAYBACK_ERROR;
@@ -101,7 +105,7 @@ int audio_playback_reset_files()
 
 int audio_playback_reset_file(audio_playback_tone_t tone)
 {
-    FILE *target_file = NULL;
+    FILE* target_file = NULL;
 
     switch (tone)
     {
@@ -127,7 +131,8 @@ int audio_playback_reset_file(audio_playback_tone_t tone)
     }
     default:
     {
-        APP_LOGE("Invalid tone selection in audio_playback_play: %d", (int)tone);
+        APP_LOGE("Invalid tone selection in audio_playback_play: %d",
+                 (int)tone);
         return AUDIO_PLAYBACK_ERROR;
     }
     }
@@ -147,30 +152,30 @@ int audio_playback_reset_file(audio_playback_tone_t tone)
 
 int audio_playback_play(audio_playback_tone_t tone)
 {
-    uint8_t read_sd_buffer[2 * AUDIO_FRAME_SAMPLES];
-    int16_t pcm_buffer[AUDIO_FRAME_SAMPLES];
+    uint8_t        read_sd_buffer[2 * AUDIO_FRAME_SAMPLES];
+    int16_t        pcm_buffer[AUDIO_FRAME_SAMPLES];
     static int16_t last_valid_incoming[AUDIO_FRAME_SAMPLES] = {0};
     static int16_t last_valid_outgoing[AUDIO_FRAME_SAMPLES] = {0};
 
-    FILE *target_file = NULL;
-    int16_t *last_valid_buffer = NULL;
-    bool loop_on_eof = false;
-    int bytes_read = 0;
+    FILE*    target_file       = NULL;
+    int16_t* last_valid_buffer = NULL;
+    bool     loop_on_eof       = false;
+    int      bytes_read        = 0;
 
     switch (tone)
     {
     case AUDIO_PLAYBACK_INCOMING:
     {
-        target_file = file_incoming;
+        target_file       = file_incoming;
         last_valid_buffer = last_valid_incoming;
-        loop_on_eof = true;
+        loop_on_eof       = true;
         break;
     }
     case AUDIO_PLAYBACK_OUTGOING:
     {
-        target_file = file_outgoing;
+        target_file       = file_outgoing;
         last_valid_buffer = last_valid_outgoing;
-        loop_on_eof = true;
+        loop_on_eof       = true;
         break;
     }
     case AUDIO_PLAYBACK_STARTUP:
@@ -191,14 +196,16 @@ int audio_playback_play(audio_playback_tone_t tone)
     }
     }
 
-    bytes_read = sd_drv_read(target_file, read_sd_buffer, sizeof(read_sd_buffer));
+    bytes_read =
+        sd_drv_read(target_file, read_sd_buffer, sizeof(read_sd_buffer));
 
     if (bytes_read <= 0)
     {
         if (loop_on_eof == true)
         {
             sd_drv_seek(target_file, 0);
-            bytes_read = sd_drv_read(target_file, read_sd_buffer, sizeof(read_sd_buffer));
+            bytes_read = sd_drv_read(target_file, read_sd_buffer,
+                                     sizeof(read_sd_buffer));
         }
         else
         {

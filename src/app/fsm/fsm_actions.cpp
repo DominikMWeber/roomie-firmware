@@ -250,7 +250,7 @@ static void fsm_handle_duringcall_entry()
     /* Keep call runtime bound to the locked peer IP for this call. */
     if (broker_peer_ip_locked == true)
     {
-        call_runtime_set_remote_ip(broker_peer_ip);
+        call_runtime_set_remote_ip((uint32_t)broker_peer_ip);
     }
 
     /* Set LED indication to 'During Call. */
@@ -503,7 +503,7 @@ static void fsm_handle_broker_on_event(const broker_comm_event_t *event)
         {
             broker_peer_ip = event->remote_ip;
             broker_peer_ip_locked = true;
-            call_runtime_set_remote_ip(event->remote_ip);
+            call_runtime_set_remote_ip((uint32_t)event->remote_ip);
         }
         else if (event->remote_ip != broker_peer_ip)
         {

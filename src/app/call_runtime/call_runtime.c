@@ -1,4 +1,4 @@
-/** @file call_runtime.cpp
+/** @file call_runtime.c
  *
  * @brief This module establishes and maintains a call.
  *
@@ -10,14 +10,14 @@
 #include "call_runtime.h"
 // Logging includes
 #define APP_LOG_TAG "app.call.runtime"
-#include "logging/app_log.h"
 #include "logging/app_base_log.h"
+#include "logging/app_log.h"
 // Application includes
 #include "app/user_feedback/user_feedback.h"
 #include "network/audio_stream/audio_stream.h"
 #include "network/conn_manager/conn_manager.h"
-#include "platform/audio_pipeline/audio_frame.h"
 #include "platform/audio_io/audio_io.h"
+#include "platform/audio_pipeline/audio_frame.h"
 #include "platform/audio_playback/audio_playback.h"
 
 /* ###### Private defines ###### */
@@ -25,10 +25,10 @@
 /* ###### Private functions ###### */
 
 /* ###### Private variables ###### */
-static bool one_shot_tone_pending = false;
-static bool one_shot_tone_active = false;
-static audio_playback_tone_t pending_tone = AUDIO_PLAYBACK_REJECT;
-static audio_playback_tone_t active_tone = AUDIO_PLAYBACK_REJECT;
+static bool                  one_shot_tone_pending = false;
+static bool                  one_shot_tone_active  = false;
+static audio_playback_tone_t pending_tone          = AUDIO_PLAYBACK_REJECT;
+static audio_playback_tone_t active_tone           = AUDIO_PLAYBACK_REJECT;
 
 /* ###### Public function implementation ###### */
 int call_runtime_init_hardware()
@@ -51,10 +51,7 @@ int call_runtime_init_hardware()
     return CALL_RUNTIME_OK;
 }
 
-void call_runtime_init_stream()
-{
-    audio_stream_init();
-}
+void call_runtime_init_stream() { audio_stream_init(); }
 
 void call_runtime_stream_loop_update()
 {
@@ -73,8 +70,6 @@ void call_runtime_incoming_loop_update()
         {
             APP_LOGE("Incoming loop tone playback failed.");
             incoming_loop_tone_error_latched = true;
-
-            // TODO_ERROR: put error once
         }
     }
     else
@@ -93,8 +88,6 @@ void call_runtime_outgoing_loop_update()
         {
             APP_LOGE("Outgoing loop tone playback failed.");
             outgoing_loop_tone_error_latched = true;
-
-            // TODO_ERROR: put error once
         }
     }
     else
@@ -105,13 +98,15 @@ void call_runtime_outgoing_loop_update()
 
 void call_runtime_ready_loop_update()
 {
-    static bool one_shot_tone_error_latched = false;
+    static bool one_shot_tone_error_latched =
+        false; // Latched to avoid spamming logs if one-shot tone playback fails
+               // for some reason (e.g. SD card read error)
 
     if (one_shot_tone_active == false && one_shot_tone_pending == true)
     {
-        active_tone = pending_tone;
-        one_shot_tone_pending = false;
-        one_shot_tone_active = true;
+        active_tone                 = pending_tone;
+        one_shot_tone_pending       = false;
+        one_shot_tone_active        = true;
         one_shot_tone_error_latched = false;
 
         if (audio_playback_reset_file(active_tone) != AUDIO_PLAYBACK_OK)
@@ -131,8 +126,6 @@ void call_runtime_ready_loop_update()
             {
                 APP_LOGE("One-shot tone playback failed.");
                 one_shot_tone_error_latched = true;
-
-                // TODO_ERROR: put error once
             }
 
             one_shot_tone_active = false;
@@ -140,15 +133,12 @@ void call_runtime_ready_loop_update()
         else if (playback_status == AUDIO_PLAYBACK_EOF)
         {
             one_shot_tone_error_latched = false;
-            one_shot_tone_active = false;
+            one_shot_tone_active        = false;
         }
     }
 }
 
-void call_runtime_set_remote_ip(IPAddress ip)
-{
-    audio_stream_set_remote_ip(ip);
-}
+void call_runtime_set_remote_ip(uint32_t ip) { audio_stream_set_remote_ip(ip); }
 
 void call_runtime_clear_audio_buffers()
 {
@@ -172,7 +162,7 @@ void call_runtime_reset_loop_tones()
 void call_runtime_cancel_one_shot_tones()
 {
     one_shot_tone_pending = false;
-    one_shot_tone_active = false;
+    one_shot_tone_active  = false;
 }
 
 void call_runtime_reset_audio_playback()
@@ -185,7 +175,7 @@ void call_runtime_request_one_shot_tone(audio_playback_tone_t tone)
 {
     if (tone == AUDIO_PLAYBACK_STARTUP || tone == AUDIO_PLAYBACK_REJECT)
     {
-        pending_tone = tone;
+        pending_tone          = tone;
         one_shot_tone_pending = true;
     }
 }

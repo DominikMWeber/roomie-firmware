@@ -14,8 +14,8 @@
 #ifndef __AUDIO_STREAM_H__
 #define __AUDIO_STREAM_H__
 
-#include <WiFi.h>
 #include <stdbool.h>
+#include <stdint.h>
 
 #ifdef __cplusplus
 extern "C"
@@ -35,7 +35,7 @@ extern "C"
     /**
      * @brief Set remote peer IP for outgoing UDP packets.
      */
-    void audio_stream_set_remote_ip(IPAddress ip);
+    void audio_stream_set_remote_ip(uint32_t ip);
 
     /**
      * @brief Flush UDP buffer and flush RX and TF audio frame FIFOs.
