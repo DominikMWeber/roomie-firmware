@@ -51,11 +51,8 @@ static void wifi_event_handler(WiFiEvent_t event, WiFiEventInfo_t info)
 
 bool wifi_connect()
 {
-    static bool connection_started = false;
-    static unsigned long start_time = 0;
-    static char ssid[32] = {0};
-    static char password[64] = {0};
-    static bool credentials_loaded = false;
+    static bool          connection_started = false;
+    static unsigned long start_time        = 0;
 
     wl_status_t status = WiFi.status();
 
@@ -65,18 +62,6 @@ bool wifi_connect()
         connection_started = false;
         APP_LOGI("WiFi connected");
         return true;
-    }
-
-    // Load credentials from storage on first attempt
-    if (false == credentials_loaded)
-    {
-        if (credential_storage_load_wifi(ssid, 32, password, 64) != 0)
-        {
-            APP_LOGE("No WiFi credentials available");
-            return false;
-        }
-        credentials_loaded = true;
-        connection_started = false; // Force reconnection attempt with loaded credentials
     }
 
     if (false == wifi_event_handler_registered)
@@ -95,7 +80,24 @@ bool wifi_connect()
     // Start connection only once (or after reset/timeout)
     if (false == connection_started)
     {
-        WiFi.mode(WIFI_STA);
+        char ssid[32]     = {0};
+        char password[64] = {0};
+
+        // Load credentials fresh each attempt so portal-entered credentials are picked up
+        if (credential_storage_load_wifi(ssid, 32, password, 64) != 0)
+        {
+            APP_LOGE("No WiFi credentials available");
+            return false;
+        }
+
+        /* Use AP+STA if an AP is already running (captive portal), so the
+         * portal HTTP server stays reachable during WiFi connection.
+         * Check both WIFI_AP and WIFI_AP_STA to handle retries correctly. */
+        wifi_mode_t current_mode = WiFi.getMode();
+        wifi_mode_t mode = (current_mode == WIFI_AP || current_mode == WIFI_AP_STA)
+                               ? WIFI_AP_STA
+                               : WIFI_STA;
+        WiFi.mode(mode);
         WiFi.persistent(false);
         WiFi.setAutoReconnect(true);
         WiFi.setSleep(false);

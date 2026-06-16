@@ -13,44 +13,50 @@
 #include <stdbool.h>
 
 #define APP_LOG_TAG "app.conn.manager"
-#include "logging/app_log.h"
 #include "app/call_runtime/call_runtime.h" // TODO: dependency is wrong here!
-#include "network/captive_portal/captive_portal.h"
-#include "network/wifi_manager/wifi_manager.h"
+#include "logging/app_log.h"
 #include "network/broker_comm/broker_comm.h"
+#include "network/captive_portal/captive_portal.h"
 #include "network/embedded_broker/embedded_broker.h"
+#include "network/wifi_manager/wifi_manager.h"
 #include "platform/credential_storage/credential_storage.h"
 
 /* ###### Private defines ###### */
 
 #define WIFI_MAX_RETRY_ATTEMPTS 3
-#define WIFI_RETRY_DELAY_MS 6000 // Must be longer than WIFI_CONNECT_TIMEOUT_MS (5s)
+#define WIFI_RETRY_DELAY_MS                                                    \
+    6000 // Must be longer than WIFI_CONNECT_TIMEOUT_MS (5s)
+#define PORTAL_SHUTDOWN_DELAY_MS                                               \
+    8000 // Time for browser to receive connected status before AP goes down
 
 /**
  * @brief Connection sequence steps.
  *
- * Connection order must be: 1. Provisioning, 2. WiFi, 3. Module init, 4. MQTT, 5. Done.
- * This ensures all dependencies are satisfied in the correct order.
+ * Connection order must be: 1. Provisioning, 2. WiFi, 3. Module init, 4.
+ * MQTT, 5. Done. This ensures all dependencies are satisfied in the correct
+ * order.
  */
 typedef enum
 {
     CONN_STEP_PROVISION,    ///< Load or provision WiFi credentials
     CONN_STEP_WIFI,         ///< Connect to WiFi network
-    CONN_STEP_INIT_MODULES, ///< Initialize network-dependent modules (MQTT, call)
+    CONN_STEP_INIT_MODULES, ///< Initialize network-dependent modules (MQTT,
+                            ///< call)
     CONN_STEP_MQTT,         ///< Connect to MQTT broker
     CONN_STEP_DONE          ///< Connection sequence complete
 
 } conn_step_t;
 
 /* ###### Private variables ###### */
-static conn_step_t conn_step = CONN_STEP_PROVISION;
-static bool network_modules_initialized = false;
-static bool provisioning_portal_started = false;
-static uint8_t wifi_retry_count = 0;
-static unsigned long last_wifi_attempt = 0;
+static conn_step_t   conn_step                   = CONN_STEP_PROVISION;
+static bool          network_modules_initialized = false;
+static bool          provisioning_portal_started = false;
+static uint8_t       wifi_retry_count            = 0;
+static unsigned long last_wifi_attempt           = 0;
+static unsigned long portal_connected_at_ms      = 0;
 
 /* Registered callbacks. */
-static const conn_manager_callbacks_t *callbacks = NULL;
+static const conn_manager_callbacks_t* callbacks = NULL;
 
 /* ###### Private functions ###### */
 
@@ -65,20 +71,22 @@ static const conn_manager_callbacks_t *callbacks = NULL;
  */
 static void conn_handle_provisioning_step()
 {
-    char ssid[32] = {0};
+    char ssid[32]     = {0};
     char password[64] = {0};
 
-    int cred_result = credential_storage_load_wifi(ssid, sizeof(ssid), password, sizeof(password));
+    int cred_result = credential_storage_load_wifi(ssid, sizeof(ssid), password,
+                                                   sizeof(password));
 
-    if (CRED_STORAGE_OK == cred_result)
+    if (cred_result == CRED_STORAGE_OK)
     {
-        /* Credentials already exist, move to WiFi connection */
+        /* Credentials exist — advance to WiFi. Portal (if running) is shut
+         * down independently by conn_handle_portal_shutdown(). */
         conn_step = CONN_STEP_WIFI;
         return;
     }
 
     /* No credentials found, start captive portal */
-    if (false == provisioning_portal_started)
+    if (provisioning_portal_started == false)
     {
         APP_LOGI("No WiFi credentials found. Starting captive portal...");
 
@@ -95,42 +103,73 @@ static void conn_handle_provisioning_step()
         }
 
         provisioning_portal_started = true;
-        APP_LOGI("Captive portal started. Waiting for user to provide WiFi credentials...");
+        APP_LOGI("Captive portal started. Waiting for user to provide WiFi "
+                 "credentials...");
         return;
     }
 
-    /* Portal is running, check if user provided credentials */
-    if (captive_portal_is_configured())
+    /* Keep running portal while waiting for credentials */
+}
+
+/**
+ * @brief   Delayed captive portal shutdown.
+ *
+ * Called every loop iteration regardless of conn_step. Once the connection
+ * is verified, waits PORTAL_SHUTDOWN_DELAY_MS before stopping the portal
+ * so the browser has time to poll /api/status and display the connected
+ * popup (including broker IP when in broker mode).
+ */
+static void conn_handle_portal_shutdown()
+{
+    if (provisioning_portal_started == false)
     {
-        APP_LOGI("WiFi credentials received and stored");
-
-        if (captive_portal_stop() != CAPTIVE_PORTAL_OK)
-        {
-            APP_LOGW("Failed to cleanly stop captive portal");
-        }
-
-        provisioning_portal_started = false;
-        conn_step = CONN_STEP_WIFI;
         return;
     }
 
-    /* Keep running portal and responsiveness while waiting for credentials */
+    if (captive_portal_is_configured() == false)
+    {
+        return;
+    }
+
+    if (portal_connected_at_ms == 0)
+    {
+        portal_connected_at_ms = millis();
+        APP_LOGI("Connection verified, shutting down portal in %d ms",
+                 PORTAL_SHUTDOWN_DELAY_MS);
+        return;
+    }
+
+    if ((millis() - portal_connected_at_ms) < PORTAL_SHUTDOWN_DELAY_MS)
+    {
+        return;
+    }
+
+    APP_LOGI("Stopping captive portal");
+
+    if (captive_portal_stop() != CAPTIVE_PORTAL_OK)
+    {
+        APP_LOGW("Failed to cleanly stop captive portal");
+    }
+
+    portal_connected_at_ms      = 0;
+    provisioning_portal_started = false;
 }
 
 /**
  * @brief   Handle WiFi connection.
  *
  * Attempts to connect to WiFi network. Once connected, transitions to
- * module initialization (if first connection) or MQTT connection (if reconnect).
+ * module initialization (if first connection) or MQTT connection (if
+ * reconnect).
  *
  * @return  void
  */
 static void conn_handle_wifi_step()
 {
-    if (true == wifi_connect())
+    if (wifi_connect() == true)
     {
         // WiFi connected successfully - notify captive portal if it was running
-        if (provisioning_portal_started)
+        if (provisioning_portal_started == true)
         {
             captive_portal_confirm_connection();
         }
@@ -138,7 +177,7 @@ static void conn_handle_wifi_step()
         // Reset retry counter on success
         wifi_retry_count = 0;
 
-        if (true == network_modules_initialized)
+        if (network_modules_initialized == true)
         {
             /* Reconnection case - go straight to MQTT */
             conn_step = CONN_STEP_MQTT;
@@ -153,7 +192,7 @@ static void conn_handle_wifi_step()
     {
         // Connection attempt failed or in progress
         // Check if we're during initial provisioning
-        if (provisioning_portal_started)
+        if (provisioning_portal_started == true)
         {
             unsigned long current_time = millis();
 
@@ -163,12 +202,14 @@ static void conn_handle_wifi_step()
                 wifi_retry_count++;
                 last_wifi_attempt = current_time;
 
-                APP_LOGW("WiFi connection attempt %d/%d failed", wifi_retry_count, WIFI_MAX_RETRY_ATTEMPTS);
+                APP_LOGW("WiFi connection attempt %d/%d failed",
+                         wifi_retry_count, WIFI_MAX_RETRY_ATTEMPTS);
 
                 // If max retries reached, notify captive portal
                 if (wifi_retry_count >= WIFI_MAX_RETRY_ATTEMPTS)
                 {
-                    APP_LOGE("WiFi connection failed after %d attempts", WIFI_MAX_RETRY_ATTEMPTS);
+                    APP_LOGE("WiFi connection failed after %d attempts",
+                             WIFI_MAX_RETRY_ATTEMPTS);
                     captive_portal_notify_connection_failed();
                     wifi_retry_count = 0;            // Reset for next attempt
                     conn_step = CONN_STEP_PROVISION; // Go back to provisioning
@@ -189,7 +230,7 @@ static void conn_handle_wifi_step()
  */
 static void conn_handle_module_init_step()
 {
-    if (embedded_broker_is_active())
+    if (embedded_broker_is_active() == true)
     {
         embedded_broker_init();
     }
@@ -197,7 +238,7 @@ static void conn_handle_module_init_step()
     broker_comm_init();
     call_runtime_init_stream();
     network_modules_initialized = true;
-    conn_step = CONN_STEP_MQTT;
+    conn_step                   = CONN_STEP_MQTT;
 }
 
 /**
@@ -211,13 +252,13 @@ static void conn_handle_module_init_step()
  */
 static void conn_handle_mqtt_step()
 {
-    if (true == broker_comm_connect())
+    if (broker_comm_connect() == true)
     {
         conn_step = CONN_STEP_DONE;
         APP_LOGI("WiFi and MQTT connected");
 
         /* Inform application that network connection is established */
-        if (NULL != callbacks && NULL != callbacks->on_connected)
+        if (callbacks != NULL && callbacks->on_connected != NULL)
         {
             callbacks->on_connected();
         }
@@ -230,7 +271,7 @@ static void conn_handle_mqtt_step()
 int conn_manager_init()
 {
     /* Initialize connection state to PROVISION */
-    conn_step = CONN_STEP_PROVISION;
+    conn_step                   = CONN_STEP_PROVISION;
     network_modules_initialized = false;
     provisioning_portal_started = false;
 
@@ -239,6 +280,8 @@ int conn_manager_init()
 
 void conn_manager_loop_update()
 {
+    conn_handle_portal_shutdown();
+
     switch (conn_step)
     {
     case CONN_STEP_PROVISION:
@@ -265,43 +308,48 @@ void conn_manager_loop_update()
 
 void conn_manager_watchdog_loop_update()
 {
-    static bool was_connected = true;
-    static bool last_wifi_ok = true;
-    static bool last_mqtt_ok = true;
-    static unsigned long not_ok_since_ms = 0;
+    conn_handle_portal_shutdown();
+
+    static bool          was_connected                  = true;
+    static bool          last_wifi_ok                   = true;
+    static bool          last_mqtt_ok                   = true;
+    static unsigned long not_ok_since_ms                = 0;
     static unsigned long last_mqtt_reconnect_attempt_ms = 0;
 
     static const unsigned long WATCHDOG_DEBOUNCE_MS = 1500;
 
     wl_status_t wifi_status = WiFi.status();
-    bool wifi_ok = (wifi_status == WL_CONNECTED);
-    bool mqtt_ok = broker_comm_is_connected();
+    bool        wifi_ok     = (wifi_status == WL_CONNECTED);
+    bool        mqtt_ok     = broker_comm_is_connected();
 
-    /* If only MQTT dropped but WiFi is still associated, try to reconnect MQTT in-place.
-     * This avoids a full FSM reconnect cycle for transient broker/TCP hiccups.
+    /* If only MQTT dropped but WiFi is still associated, try to reconnect MQTT
+     * in-place. This avoids a full FSM reconnect cycle for transient broker/TCP
+     * hiccups.
      */
-    if (true == wifi_ok && false == mqtt_ok)
+    if (wifi_ok == true && mqtt_ok == false)
     {
-        const unsigned long now_ms = millis();
+        const unsigned long        now_ms                    = millis();
         static const unsigned long MQTT_RECONNECT_BACKOFF_MS = 2000;
 
-        if (now_ms - last_mqtt_reconnect_attempt_ms >= MQTT_RECONNECT_BACKOFF_MS)
+        if (now_ms - last_mqtt_reconnect_attempt_ms >=
+            MQTT_RECONNECT_BACKOFF_MS)
         {
             last_mqtt_reconnect_attempt_ms = now_ms;
             (void)broker_comm_connect();
             mqtt_ok = broker_comm_is_connected();
 
-            if (true == mqtt_ok)
+            if (mqtt_ok == true)
             {
                 not_ok_since_ms = 0;
-                was_connected = true;
+                was_connected   = true;
             }
         }
     }
 
     if (wifi_ok != last_wifi_ok)
     {
-        APP_LOGW("Watchdog: WiFi status changed (ok=%d, status=%d)", wifi_ok, (int)wifi_status);
+        APP_LOGW("Watchdog: WiFi status changed (ok=%d, status=%d)", wifi_ok,
+                 (int)wifi_status);
         last_wifi_ok = wifi_ok;
     }
 
@@ -311,7 +359,7 @@ void conn_manager_watchdog_loop_update()
         last_mqtt_ok = mqtt_ok;
     }
 
-    if (false == wifi_ok || false == mqtt_ok)
+    if (wifi_ok == false || mqtt_ok == false)
     {
         if (0 == not_ok_since_ms)
         {
@@ -323,13 +371,15 @@ void conn_manager_watchdog_loop_update()
         not_ok_since_ms = 0;
     }
 
-    if ((false == wifi_ok || false == mqtt_ok) && true == was_connected &&
-        (0 != not_ok_since_ms) && (millis() - not_ok_since_ms >= WATCHDOG_DEBOUNCE_MS))
+    if ((wifi_ok == false || mqtt_ok == false) && was_connected == true &&
+        (not_ok_since_ms != 0) &&
+        (millis() - not_ok_since_ms >= WATCHDOG_DEBOUNCE_MS))
     {
-        APP_LOGW("Watchdog: connection lost (wifi_ok=%d mqtt_ok=%d status=%d)", wifi_ok, mqtt_ok, (int)wifi_status);
+        APP_LOGW("Watchdog: connection lost (wifi_ok=%d mqtt_ok=%d status=%d)",
+                 wifi_ok, mqtt_ok, (int)wifi_status);
 
         /* Inform application that network connection was lost */
-        if (NULL != callbacks && NULL != callbacks->on_disconnected)
+        if (callbacks != NULL && callbacks->on_disconnected != NULL)
         {
             callbacks->on_disconnected();
         }
@@ -337,7 +387,7 @@ void conn_manager_watchdog_loop_update()
         was_connected = false;
     }
 
-    if (true == wifi_ok && true == mqtt_ok)
+    if (wifi_ok == true && mqtt_ok == true)
     {
         was_connected = true;
     }
@@ -345,11 +395,11 @@ void conn_manager_watchdog_loop_update()
 
 void conn_manager_reset()
 {
-    conn_step = CONN_STEP_PROVISION;
+    conn_step                   = CONN_STEP_PROVISION;
     provisioning_portal_started = false;
 }
 
-void conn_manager_register_callbacks(const conn_manager_callbacks_t *cb)
+void conn_manager_register_callbacks(const conn_manager_callbacks_t* cb)
 {
     callbacks = cb;
 }
