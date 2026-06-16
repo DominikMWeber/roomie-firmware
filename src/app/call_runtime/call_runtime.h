@@ -33,9 +33,9 @@ extern "C"
     /**
      * @brief   Initializes the network stream functionality for a call.
      *
-     * @return  void
+     * @return  CALL_RUNTIME_OK on success, CALL_RUNTIME_ERROR on failure.
      */
-    void call_runtime_init_stream();
+    int call_runtime_init_stream();
 
     /* ###### Loop functions ###### */
 

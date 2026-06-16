@@ -14,6 +14,8 @@
 
 #define APP_LOG_TAG "app.conn.manager"
 #include "app/call_runtime/call_runtime.h" // TODO: dependency is wrong here!
+#include "app/fsm/fsm.h"                   // TODO: dependency is wrong here!
+#include "error_handling/error_handling.h"
 #include "logging/app_log.h"
 #include "network/broker_comm/broker_comm.h"
 #include "network/captive_portal/captive_portal.h"
@@ -232,11 +234,27 @@ static void conn_handle_module_init_step()
 {
     if (embedded_broker_is_active() == true)
     {
-        embedded_broker_init();
+        if (embedded_broker_init() == false)
+        {
+            APP_LOGE("Embedded broker init failed");
+            app_set_last_error(APP_ERROR_BROKER_INIT, NULL);
+            fsm_event_t evt = {.sig = NON_RECOVERABLE_SIG, .from_local = true};
+            fsm_dispatch(&evt);
+            return;
+        }
     }
 
     broker_comm_init();
-    call_runtime_init_stream();
+
+    if (call_runtime_init_stream() != CALL_RUNTIME_OK)
+    {
+        APP_LOGE("Audio stream init failed");
+        app_set_last_error(APP_ERROR_AUDIO_STREAM_INIT, NULL);
+        fsm_event_t evt = {.sig = NON_RECOVERABLE_SIG, .from_local = true};
+        fsm_dispatch(&evt);
+        return;
+    }
+
     network_modules_initialized = true;
     conn_step                   = CONN_STEP_MQTT;
 }

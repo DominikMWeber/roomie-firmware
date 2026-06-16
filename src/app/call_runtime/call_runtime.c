@@ -51,13 +51,18 @@ int call_runtime_init_hardware()
     return CALL_RUNTIME_OK;
 }
 
-void call_runtime_init_stream() { audio_stream_init(); }
+int call_runtime_init_stream()
+{
+    if (audio_stream_init() != AUDIO_STREAM_OK)
+    {
+        return CALL_RUNTIME_ERROR;
+    }
+    return CALL_RUNTIME_OK;
+}
 
 void call_runtime_stream_loop_update()
 {
     audio_stream_loop();
-
-    // TODO_ERROR: Only log once + put error
 }
 
 void call_runtime_incoming_loop_update()

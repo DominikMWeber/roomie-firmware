@@ -152,7 +152,9 @@ int broker_comm_publish(broker_comm_tx_type_t type)
 
 void broker_comm_loop_update()
 {
-    mqtt_client.loop(); // Publish pending events
+    mqtt_client
+        .loop(); // Publish pending events, no need to check and log errors here
+                 // as network watchdog will catch connection issues
     mqtt_poll_events(); // Poll for events from broker
 }
 

@@ -94,6 +94,7 @@ void system_init()
         APP_LOGE("System init failed (%s / code=%d)",
                  app_error_to_str(init_error), init_error);
 
+        app_set_last_error(init_error, NULL);
         fsm_event_t evt = {.sig = NON_RECOVERABLE_SIG, .from_local = true};
         fsm_dispatch(&evt);
 
@@ -191,8 +192,7 @@ void loop()
         case FSM_STATE_DURING_CALL:
         {
             /* Stream audio during call. */
-            call_runtime_stream_loop_update(); // TODO: Implement app error
-                                               // handling
+            call_runtime_stream_loop_update();
             break;
         }
         case FSM_STATE_OUTGOING:

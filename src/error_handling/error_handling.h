@@ -26,6 +26,8 @@ extern "C"
         APP_ERROR_CREDENTIAL_STORAGE_INIT,
         APP_ERROR_CALL_RUNTIME_INIT,
         APP_ERROR_CONN_MANAGER_INIT,
+        APP_ERROR_BROKER_INIT,
+        APP_ERROR_AUDIO_STREAM_INIT,
 
     } app_error_t;
 
@@ -64,6 +66,14 @@ extern "C"
         case APP_ERROR_CONN_MANAGER_INIT:
         {
             return "Connection Manager Init";
+        }
+        case APP_ERROR_BROKER_INIT:
+        {
+            return "Embedded Broker Init";
+        }
+        case APP_ERROR_AUDIO_STREAM_INIT:
+        {
+            return "Audio Stream Init";
         }
         default:
         {

@@ -147,8 +147,14 @@ bool embedded_broker_init(void)
     s_initialized = true;
     APP_LOGI("Embedded MQTT broker started on port %d", MQTT_PORT);
 
-    xTaskCreate(broker_task, "broker", BROKER_TASK_STACK_SIZE, NULL,
-                BROKER_TASK_PRIORITY, NULL);
+    if (xTaskCreate(broker_task, "broker", BROKER_TASK_STACK_SIZE, NULL,
+                    BROKER_TASK_PRIORITY, NULL) != pdPASS)
+    {
+        APP_LOGE("Failed to create broker task");
+        s_active = false;
+        return false;
+    }
+
     APP_LOGI("Broker task started");
     return true;
 }
