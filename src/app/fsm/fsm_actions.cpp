@@ -8,9 +8,11 @@
 #include "error_handling/error_handling.h"
 #include "app/call_runtime/call_runtime.h"
 #include "app/user_feedback/user_feedback.h"
-#include "network/broker_comm/broker_comm.h"
+#include "network/coap_comm/coap_comm.h"
 #include "network/conn_manager/conn_manager.h"
 #include "platform/user_input/user_input.h"
+
+#include <cstring>
 
 /* ###### Private defines ###### */
 
@@ -40,17 +42,17 @@ static void fsm_handle_user_input_on_positive_pressed();
 static void fsm_handle_user_input_on_positive_released();
 static void fsm_handle_user_input_on_negative();
 static void fsm_handle_user_input_on_negative_long();
-static void fsm_handle_broker_on_event(const broker_comm_event_t *event);
-static void fsm_handle_broker_on_event_dropped(broker_comm_event_type_t dropped_type);
-static void fsm_reset_broker_peer_ip_lock();
+static void fsm_handle_coap_on_event(const coap_comm_event_t *event);
+static void fsm_handle_coap_on_event_dropped(coap_comm_event_type_t dropped_type);
+static void fsm_reset_peer_ip_lock();
 
 /* ###### Private variables ###### */
 extern void system_init(); // in main.cpp
 
 /* Source of truth for current call peer identity within app/FSM context. */
-static bool broker_peer_ip_locked = false;
-static IPAddress broker_peer_ip;
-static bool startup_tone_requested = false;
+static bool        peer_ip_locked       = false;
+static coap_ipv4_t peer_ip              = {};
+static bool        startup_tone_requested = false;
 
 static fsm_callbacks_t fsm_callbacks =
     {
@@ -86,11 +88,11 @@ static conn_manager_callbacks_t conn_manager_callbacks =
         .on_disconnected = fsm_handle_conn_manager_on_disconnected,
 };
 
-static broker_comm_callbacks_t broker_comm_callbacks =
+static coap_comm_callbacks_t coap_comm_callbacks =
     {
-        .on_event = fsm_handle_broker_on_event,
-        .on_event_dropped = fsm_handle_broker_on_event_dropped,
-};
+        .on_event = fsm_handle_coap_on_event,
+        .on_event_dropped = fsm_handle_coap_on_event_dropped,
+    };
 
 /* ###### Public function implementation ###### */
 void fsm_actions_register_actions()
@@ -104,15 +106,13 @@ void fsm_actions_register_actions()
     /* Register user input callbacks. */
     user_input_register_callbacks(&user_input_callbacks);
 
-    /* Register broker communication callbacks. */
-    broker_comm_register_callbacks(&broker_comm_callbacks);
+    /* Register CoAP communication callbacks. */
+    coap_comm_register_callbacks(&coap_comm_callbacks);
 }
 
 /* ###### Private functions implementation ###### */
 /**
  * @brief   Entry handler for incoming-call FSM state.
- *
- * Updates user feedback to indicate an incoming call.
  */
 static void fsm_handle_incoming_entry()
 {
@@ -123,8 +123,6 @@ static void fsm_handle_incoming_entry()
 
 /**
  * @brief   Exit handler for incoming-call FSM state.
- *
- * Resets visual feedback and looped tone playback state.
  */
 static void fsm_handle_incoming_exit()
 {
@@ -137,9 +135,6 @@ static void fsm_handle_incoming_exit()
 /**
  * @brief   Transition action from incoming-call state to ready state.
  *
- * Plays reject tone, optionally notifies broker when action is local,
- * and clears locked peer IP context.
- *
  * @param[in]   from_local  True when transition was triggered locally.
  */
 static void fsm_handle_incoming_to_ready(bool from_local)
@@ -148,49 +143,44 @@ static void fsm_handle_incoming_to_ready(bool from_local)
 
     call_runtime_request_one_shot_tone(AUDIO_PLAYBACK_REJECT);
 
-    /* Send MQTT notification for rejecting to server */
     if (from_local == true)
     {
-        broker_comm_publish(BROKER_COMM_TX_REJECT);
+        coap_comm_publish(COAP_COMM_TX_REJECT);
     }
 
-    /* Reset locked peer IP when call request is dismissed. */
-    fsm_reset_broker_peer_ip_lock();
+    fsm_reset_peer_ip_lock();
 }
 
 /**
  * @brief   Transition action from incoming-call state to during-call state.
  *
- * Notifies broker that the incoming call was accepted.
+ * Callee accepted the call: callee becomes sender, caller becomes receiver.
  */
 static void fsm_handle_incoming_to_duringcall()
 {
     APP_LOGI("Transition: [Incoming] -> [During Call]");
 
-    // TODO: (Optional) Play start of call sound here
+    coap_comm_publish(COAP_COMM_TX_ACCEPT);
 
-    broker_comm_publish(BROKER_COMM_TX_ACCEPT);
+    /* Callee starts as sender — they speak first. Role is set here rather
+     * than in duringcall_entry so it is not overridden by the entry default. */
+    call_runtime_set_role_sender();
 }
 
 /**
  * @brief   Entry handler for outgoing-call FSM state.
- *
- * Publishes outgoing-call request and updates visual feedback.
  */
 static void fsm_handle_outgoing_entry()
 {
     APP_LOGI("Entering state: [Outgoing]");
 
-    /* Send MQTT notification for outgoing call to server */
-    broker_comm_publish(BROKER_COMM_TX_CALLING);
+    coap_comm_publish(COAP_COMM_TX_CALLING);
 
     user_feedback_set_state(USER_FEEDBACK_OUTGOING_CALL);
 }
 
 /**
  * @brief   Exit handler for outgoing-call FSM state.
- *
- * Resets visual feedback and looped tone playback state.
  */
 static void fsm_handle_outgoing_exit()
 {
@@ -203,9 +193,6 @@ static void fsm_handle_outgoing_exit()
 /**
  * @brief   Transition action from outgoing-call state to ready state.
  *
- * Plays reject tone, optionally notifies broker when action is local,
- * and clears locked peer IP context.
- *
  * @param[in]   from_local  True when transition was triggered locally.
  */
 static void fsm_handle_outgoing_to_ready(bool from_local)
@@ -214,76 +201,64 @@ static void fsm_handle_outgoing_to_ready(bool from_local)
 
     call_runtime_request_one_shot_tone(AUDIO_PLAYBACK_REJECT);
 
-    /* Send MQTT notification for rejecting to server */
     if (from_local == true)
     {
-        broker_comm_publish(BROKER_COMM_TX_REJECT);
+        coap_comm_publish(COAP_COMM_TX_REJECT);
     }
 
-    /* Reset locked peer IP when outgoing attempt is cancelled/rejected. */
-    fsm_reset_broker_peer_ip_lock();
+    fsm_reset_peer_ip_lock();
 }
 
 /**
  * @brief   Transition action from outgoing-call state to during-call state.
+ *
+ * Caller's call was accepted: caller becomes receiver, callee becomes sender.
  */
 static void fsm_handle_outgoing_to_duringcall()
 {
     APP_LOGI("Transition: [Outgoing] -> [During Call]");
 
-    /* No MQTT notification needed here. */
+    /* Caller starts as receiver — the callee speaks first. */
+    call_runtime_set_role_receiver();
 }
 
 /**
  * @brief   Entry handler for during-call FSM state.
  *
- * Prepares audio buffers, applies locked peer context, updates user feedback,
- * and resets call role to receiver.
+ * Role is NOT set here — it is set in the transition actions
+ * (incoming_to_duringcall / outgoing_to_duringcall) to reflect
+ * the correct initial role for each call direction.
  */
 static void fsm_handle_duringcall_entry()
 {
     APP_LOGI("Entering state: [During Call]");
 
-    /* Clear residual audio data from input buffers. */
     call_runtime_clear_audio_buffers();
 
-    /* Keep call runtime bound to the locked peer IP for this call. */
-    if (broker_peer_ip_locked == true)
+    if (peer_ip_locked == true)
     {
-        call_runtime_set_remote_ip((uint32_t)broker_peer_ip);
+        IPAddress ip(peer_ip.bytes[0], peer_ip.bytes[1],
+                     peer_ip.bytes[2], peer_ip.bytes[3]);
+        call_runtime_set_remote_ip(ip);
     }
 
-    /* Set LED indication to 'During Call. */
     user_feedback_set_state(USER_FEEDBACK_DURING_CALL);
-
-    /* Reset role to "Receiver". */
-    call_runtime_set_role_receiver();
 }
 
 /**
  * @brief   Exit handler for during-call FSM state.
- *
- * Clears audio buffers, resets visual feedback, and restores receiver role.
  */
 static void fsm_handle_duringcall_exit()
 {
     APP_LOGI("Exiting state: [During Call]");
 
-    /* Clear residual audio data from input buffers. */
     call_runtime_clear_audio_buffers();
-
-    /* Reset LED indication. */
     user_feedback_set_state(USER_FEEDBACK_OFF);
-
-    /* Reset role to "Receiver". */
     call_runtime_set_role_receiver();
 }
 
 /**
  * @brief   Transition action from during-call state to ready state.
- *
- * Plays reject tone, optionally notifies broker when action is local,
- * and clears locked peer IP context.
  *
  * @param[in]   from_local  True when transition was triggered locally.
  */
@@ -293,52 +268,38 @@ static void fsm_handle_duringcall_to_ready(bool from_local)
 
     call_runtime_request_one_shot_tone(AUDIO_PLAYBACK_REJECT);
 
-    /* Send MQTT notification for rejecting to server */
     if (from_local == true)
     {
-        broker_comm_publish(BROKER_COMM_TX_REJECT);
+        coap_comm_publish(COAP_COMM_TX_REJECT);
     }
 
-    /* Reset locked peer IP when leaving active call state. */
-    fsm_reset_broker_peer_ip_lock();
+    fsm_reset_peer_ip_lock();
 }
 
 /**
  * @brief   Entry handler for connect FSM state.
- *
- * Sets connecting feedback, resets connection manager, and clears peer lock.
  */
 static void fsm_handle_connect_entry()
 {
     APP_LOGI("Entering state: [Connect]");
 
-    /* Set LED indication to 'Connecting'. */
     user_feedback_set_state(USER_FEEDBACK_CONNECTING);
-
-    /* Reset connection state machine to start from WiFi */
     conn_manager_reset();
-
-    /* Reset locked peer IP when entering reconnect flow. */
-    fsm_reset_broker_peer_ip_lock();
+    fsm_reset_peer_ip_lock();
 }
 
 /**
  * @brief   Exit handler for connect FSM state.
- *
- * Resets visual feedback state.
  */
 static void fsm_handle_connect_exit()
 {
     APP_LOGI("Exiting state: [Connect]");
 
-    /* Reset LED indication. */
     user_feedback_set_state(USER_FEEDBACK_OFF);
 }
 
 /**
  * @brief   Transition action from connect state to ready state.
- *
- * Triggers one-time startup tone on the first successful transition.
  *
  * @param[in]   from_local  Transition source flag (unused).
  */
@@ -355,14 +316,11 @@ static void fsm_handle_connect_to_ready(bool from_local)
 
 /**
  * @brief   Entry handler for non-recoverable FSM state.
- *
- * Applies non-recoverable visual feedback.
  */
 static void fsm_handle_non_recoverable_entry()
 {
     APP_LOGI("Entering state: [Non-Recoverable]");
 
-    /* Set LED indication to 'Non-Recoverable Error State'. */
     user_feedback_set_state(USER_FEEDBACK_NON_RECOVERABLE);
 
     // TODO: Set all output pins to defined state
@@ -370,9 +328,6 @@ static void fsm_handle_non_recoverable_entry()
 
 /**
  * @brief   Connection manager callback: network connection established.
- *
- * Dispatches FSM event to transition to ready state when WiFi and MQTT
- * are successfully connected.
  */
 static void fsm_handle_conn_manager_on_connected()
 {
@@ -384,9 +339,6 @@ static void fsm_handle_conn_manager_on_connected()
 
 /**
  * @brief   Connection manager callback: network connection lost.
- *
- * Dispatches FSM event to transition back to connect state when WiFi or MQTT
- * connection is lost.
  */
 static void fsm_handle_conn_manager_on_disconnected()
 {
@@ -397,9 +349,10 @@ static void fsm_handle_conn_manager_on_disconnected()
 }
 
 /**
- * @brief   User input callback: User positive input event (pressed).
+ * @brief   User input callback: positive button pressed.
  *
- * Dispatches FSM event to accept an incoming call, to trigger an outgoing call or to activate push-to-talk.
+ * Accepts an incoming call, triggers an outgoing call, or activates
+ * push-to-talk sender role during a call.
  */
 static void fsm_handle_user_input_on_positive_pressed()
 {
@@ -411,47 +364,29 @@ static void fsm_handle_user_input_on_positive_pressed()
     fsm_event_t req = {.sig = HOST_REQUEST_SIG, .from_local = true};
     fsm_dispatch(&req);
 
-    fsm_state_id_t fsm_state = fsm_get_state();
-
-    if (fsm_state == FSM_STATE_DURING_CALL)
+    if (fsm_get_state() == FSM_STATE_DURING_CALL)
     {
-        if (broker_comm_publish(BROKER_COMM_TX_REQUEST_SENDER_ROLE) != BROKER_COMM_OK)
-        {
-            /* Publishing failed. */
-            APP_LOGE("Publishing broker message \"Request Sender Role\" failed.");
-
-            // TODO_ERROR: push *soft* error to error handling queue
-        }
+        call_runtime_set_role_sender();
     }
 }
 
 /**
- * @brief   User input callback: User positive input event (released).
+ * @brief   User input callback: positive button released.
  *
- * Dispatches FSM event to deactive push-to-talk.
+ * Releases push-to-talk sender role during a call.
  */
 static void fsm_handle_user_input_on_positive_released()
 {
     APP_LOGI("User positive input (released) callback received");
 
-    fsm_state_id_t fsm_state = fsm_get_state();
-
-    if (fsm_state == FSM_STATE_DURING_CALL)
+    if (fsm_get_state() == FSM_STATE_DURING_CALL)
     {
-        if (broker_comm_publish(BROKER_COMM_TX_RELEASE_SENDER_ROLE) != BROKER_COMM_OK)
-        {
-            /* Publishing failed. */
-            APP_LOGE("Publishing broker message \"Release Sender Role\" failed.");
-
-            // TODO_ERROR: *soft* error to error handling module queue
-        }
+        call_runtime_set_role_receiver();
     }
 }
 
 /**
- * @brief   User input callback: User reject event.
- *
- * Dispatches FSM event to reject an incoming call or to cancel an active call.
+ * @brief   User input callback: negative button pressed.
  */
 static void fsm_handle_user_input_on_negative()
 {
@@ -462,9 +397,7 @@ static void fsm_handle_user_input_on_negative()
 }
 
 /**
- * @brief   User input callback: Long user reject button press, used for factory reset.
- *
- * Executes factory reset.
+ * @brief   User input callback: long negative button press (factory reset).
  */
 extern void system_factory_reset(); // in main.cpp
 
@@ -478,19 +411,17 @@ static void fsm_handle_user_input_on_negative_long()
     {
         system_factory_reset();
     }
-    // else: nothing to do.
 }
 
 /**
- * @brief   Broker communication callback: incoming broker event.
+ * @brief   CoAP communication callback: incoming signaling event.
  *
  * Applies peer IP locking to keep call context bound to a single remote peer,
- * maps broker events to FSM signals, and forwards role assignment events to
- * call runtime.
+ * then maps CoAP events to FSM signals.
  *
- * @param[in]   event   Pointer to broker event payload.
+ * @param[in]   event   Pointer to CoAP event payload.
  */
-static void fsm_handle_broker_on_event(const broker_comm_event_t *event)
+static void fsm_handle_coap_on_event(const coap_comm_event_t *event)
 {
     if (event == NULL)
     {
@@ -499,92 +430,72 @@ static void fsm_handle_broker_on_event(const broker_comm_event_t *event)
 
     if (event->has_remote_ip == true)
     {
-        if (broker_peer_ip_locked == false)
+        if (peer_ip_locked == false)
         {
-            broker_peer_ip = event->remote_ip;
-            broker_peer_ip_locked = true;
-            call_runtime_set_remote_ip((uint32_t)event->remote_ip);
+            peer_ip        = event->remote_ip;
+            peer_ip_locked = true;
+
+            IPAddress ip(peer_ip.bytes[0], peer_ip.bytes[1],
+                         peer_ip.bytes[2], peer_ip.bytes[3]);
+            call_runtime_set_remote_ip(ip);
         }
-        else if (event->remote_ip != broker_peer_ip)
+        else if (memcmp(event->remote_ip.bytes, peer_ip.bytes, 4) != 0)
         {
-            APP_LOGW("Ignoring broker event from foreign peer IP during call context");
+            APP_LOGW("Ignoring CoAP event from foreign peer IP during call context");
             return;
         }
     }
 
-    fsm_event_t evt = {.sig = INIT_SIG, .from_local = false};
-    bool should_dispatch_fsm_event = false;
+    fsm_event_t evt            = {.sig = INIT_SIG, .from_local = false};
+    bool        dispatch_event = false;
 
     switch (event->type)
     {
-    case BROKER_COMM_EVT_PEER_REQUEST:
-    {
-        evt.sig = PEER_REQUEST_SIG;
-        should_dispatch_fsm_event = true;
+    case COAP_COMM_EVT_PEER_REQUEST:
+        evt.sig        = PEER_REQUEST_SIG;
+        dispatch_event = true;
         break;
-    }
-    case BROKER_COMM_EVT_PEER_ACCEPT:
-    {
-        evt.sig = PEER_ACCEPT_SIG;
-        should_dispatch_fsm_event = true;
-        break;
-    }
 
-    case BROKER_COMM_EVT_PEER_REJECT:
-    {
-        evt.sig = PEER_REJECT_SIG;
-        should_dispatch_fsm_event = true;
+    case COAP_COMM_EVT_PEER_ACCEPT:
+        evt.sig        = PEER_ACCEPT_SIG;
+        dispatch_event = true;
         break;
-    }
 
-    case BROKER_COMM_EVT_SERVER_TIMEOUT:
-    {
-        evt.sig = SERVER_TIMEOUT;
-        should_dispatch_fsm_event = true;
+    case COAP_COMM_EVT_PEER_REJECT:
+        evt.sig        = PEER_REJECT_SIG;
+        dispatch_event = true;
         break;
-    }
 
-    case BROKER_COMM_EVT_ROLE_SET_SENDER:
-    {
-        call_runtime_set_role_sender();
+    case COAP_COMM_EVT_SERVER_TIMEOUT:
+        evt.sig        = SERVER_TIMEOUT;
+        dispatch_event = true;
         break;
-    }
-
-    case BROKER_COMM_EVT_ROLE_SET_RECEIVER:
-    {
-        call_runtime_set_role_receiver();
-        break;
-    }
 
     default:
-    {
         return;
     }
-    }
 
-    if (should_dispatch_fsm_event == true)
+    if (dispatch_event == true)
     {
         fsm_dispatch(&evt);
     }
 }
 
 /**
- * @brief   Broker communication callback: dropped broker event.
+ * @brief   CoAP communication callback: dropped event.
  *
- * Logs dropped event type for diagnostics.
- *
- * @param[in]   dropped_type  Type of broker event that was dropped.
+ * @param[in]   dropped_type  Type of event that was dropped.
  */
-static void fsm_handle_broker_on_event_dropped(broker_comm_event_type_t dropped_type)
+static void fsm_handle_coap_on_event_dropped(coap_comm_event_type_t dropped_type)
 {
-    APP_LOGW("Broker event dropped (type=%d)", static_cast<int>(dropped_type));
+    APP_LOGW("CoAP event dropped (type=%d)", (int)dropped_type);
 }
 
 /**
- * @brief   Clears locked broker peer IP context.
+ * @brief   Clears the locked peer IP context.
  */
-static void fsm_reset_broker_peer_ip_lock()
+static void fsm_reset_peer_ip_lock()
 {
-    broker_peer_ip_locked = false;
-    broker_peer_ip = IPAddress();
+    peer_ip_locked = false;
+    peer_ip        = {};
 }

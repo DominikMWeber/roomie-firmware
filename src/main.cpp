@@ -12,7 +12,7 @@
 #include "error_handling/error_handling.h"
 #include "logging/app_base_log.h"
 #include "logging/app_log.h"
-#include "network/broker_comm/broker_comm.h"
+#include "network/coap_comm/coap_comm.h"
 #include "network/conn_manager/conn_manager.h"
 #include "platform/credential_storage/credential_storage.h"
 #include "platform/user_input/user_input.h"
@@ -171,9 +171,8 @@ void loop()
         // loop (state is not updated here after connection loss and preceeding
         // function calls in this loop might fail!!!)
 
-        /* Publish pending MQTT messages to broker and poll for remote MQTT
-         * events. */
-        broker_comm_loop_update();
+        /* Poll for incoming CoAP messages and dispatch pending events. */
+        coap_comm_loop_update();
 
         switch (fsm_state)
         {

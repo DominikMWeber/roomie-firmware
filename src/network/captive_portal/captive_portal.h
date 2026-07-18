@@ -115,6 +115,7 @@ extern "C"
      */
     void captive_portal_notify_connection_failed();
 
+
 #ifdef __cplusplus
 }
 #endif

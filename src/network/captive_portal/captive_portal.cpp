@@ -24,12 +24,11 @@
 
 /* ###### Private variables ###### */
 static httpd_handle_t server = nullptr;
-static bool is_running = false;
+static bool is_running           = false;
 static bool credentials_provided = false;
-static bool connection_verified = false;
-static bool connection_failed = false;
-static char ap_ssid[32]      = {0};
-static char saved_mode[16]   = {0};
+static bool connection_verified  = false;
+static bool connection_failed    = false;
+static char ap_ssid[32]          = {0};
 
 /* ###### Forward declarations ###### */
 static esp_err_t handle_root_request(httpd_req_t *req);
@@ -52,14 +51,21 @@ static esp_err_t handle_root_request(httpd_req_t *req)
 }
 
 /**
- * @brief Handle POST requests to /api/configure (save credentials)
+ * @brief Handle POST requests to /api/configure (save WiFi credentials).
+ *        Expected body: {"ssid":"...","password":"..."}
  */
 static esp_err_t handle_configure_request(httpd_req_t *req)
 {
-    char buffer[512] = {0};
-    int total_len = req->content_len;
+    char buffer[256] = {0};
+    int  total_len   = req->content_len;
 
-    // Read request body
+    if (total_len >= (int)sizeof(buffer))
+    {
+        httpd_resp_set_status(req, "400 Bad Request");
+        httpd_resp_send(req, "Request too large", HTTPD_RESP_USE_STRLEN);
+        return ESP_FAIL;
+    }
+
     int cur_len = 0;
     while (cur_len < total_len)
     {
@@ -73,12 +79,8 @@ static esp_err_t handle_configure_request(httpd_req_t *req)
     }
     buffer[total_len] = '\0';
 
-    // Parse JSON fields: ssid, password, device_mode, broker_ip
-    // Expected format: {"ssid":"...","password":"...","device_mode":"broker|client","broker_ip":"x.x.x.x"}
-    char ssid[32] = {0};
+    char ssid[32]     = {0};
     char password[64] = {0};
-    char device_mode[16] = {0};
-    char broker_ip[16] = {0};
 
     auto extract_str = [](const char *buf, const char *key, char *out, size_t out_len)
     {
@@ -88,52 +90,32 @@ static esp_err_t handle_configure_request(httpd_req_t *req)
         const char *end = strchr(start, '"');
         if (end == nullptr) { return; }
         size_t len = (size_t)(end - start);
-        if (len < out_len)
-        {
-            strncpy(out, start, len);
-            out[len] = '\0';
-        }
+        if (len < out_len) { strncpy(out, start, len); out[len] = '\0'; }
     };
 
-    extract_str(buffer, "\"ssid\":\"",        ssid,        sizeof(ssid));
-    extract_str(buffer, "\"password\":\"",    password,    sizeof(password));
-    extract_str(buffer, "\"device_mode\":\"", device_mode, sizeof(device_mode));
-    extract_str(buffer, "\"broker_ip\":\"",   broker_ip,   sizeof(broker_ip));
+    extract_str(buffer, "\"ssid\":\"",     ssid,     sizeof(ssid));
+    extract_str(buffer, "\"password\":\"", password, sizeof(password));
 
-    bool is_broker = (strncmp(device_mode, "broker", sizeof(device_mode)) == 0);
-
-    // Validate: ssid + password always required; broker_ip required for client mode.
-    if (strlen(ssid) == 0 || strlen(password) == 0 || strlen(device_mode) == 0 ||
-        (!is_broker && strlen(broker_ip) == 0))
+    if (strlen(ssid) == 0 || strlen(password) == 0)
     {
         httpd_resp_set_status(req, "400 Bad Request");
-        httpd_resp_send(req, "Invalid or missing fields", HTTPD_RESP_USE_STRLEN);
+        httpd_resp_send(req, "Missing ssid or password", HTTPD_RESP_USE_STRLEN);
         return ESP_FAIL;
     }
 
-    // Save to NVS
-    int result      = credential_storage_save_wifi(ssid, password);
-    int mode_result = credential_storage_save_device_mode(device_mode);
-    int ip_result   = is_broker ? CRED_STORAGE_OK
-                                : credential_storage_save_broker_ip(broker_ip);
-
-    if (result == 0 && mode_result == 0 && ip_result == 0) // CRED_STORAGE_OK
-    {
-        strncpy(saved_mode, device_mode, sizeof(saved_mode) - 1);
-        credentials_provided = true;
-        // Do NOT set connection_verified here - wait for conn_manager to confirm
-        httpd_resp_set_type(req, "application/json");
-        httpd_resp_send(req, "{\"status\":\"success\",\"message\":\"Connecting...\"}", HTTPD_RESP_USE_STRLEN);
-        Serial.println("[CAPTIVE_PORTAL] Credentials saved, waiting for connection verification...");
-        return ESP_OK;
-    }
-    else
+    if (credential_storage_save_wifi(ssid, password) != CRED_STORAGE_OK)
     {
         httpd_resp_set_status(req, "500 Internal Server Error");
         httpd_resp_send(req, "{\"status\":\"error\"}", HTTPD_RESP_USE_STRLEN);
         Serial.println("[CAPTIVE_PORTAL] Failed to save credentials");
         return ESP_FAIL;
     }
+
+    credentials_provided = true;
+    httpd_resp_set_type(req, "application/json");
+    httpd_resp_send(req, "{\"status\":\"success\"}", HTTPD_RESP_USE_STRLEN);
+    Serial.println("[CAPTIVE_PORTAL] Credentials saved");
+    return ESP_OK;
 }
 
 /**
@@ -145,12 +127,7 @@ static esp_err_t handle_status_request(httpd_req_t *req)
 
     if (connection_verified)
     {
-        char buf[96];
-        String ip = WiFi.localIP().toString();
-        snprintf(buf, sizeof(buf),
-                 "{\"status\":\"connected\",\"device_mode\":\"%s\",\"ip\":\"%s\"}",
-                 saved_mode, ip.c_str());
-        httpd_resp_send(req, buf, HTTPD_RESP_USE_STRLEN);
+        httpd_resp_send(req, "{\"status\":\"connected\"}", HTTPD_RESP_USE_STRLEN);
     }
     else if (connection_failed)
     {
@@ -173,7 +150,6 @@ static esp_err_t handle_status_request(httpd_req_t *req)
  */
 static esp_err_t handle_not_found(httpd_req_t *req)
 {
-    // Redirect all unknown requests to root
     httpd_resp_set_status(req, "302 Found");
     httpd_resp_set_hdr(req, "Location", "/");
     httpd_resp_send(req, nullptr, 0);
@@ -185,7 +161,6 @@ static esp_err_t handle_not_found(httpd_req_t *req)
  */
 static void enable_ap_mode()
 {
-    // Generate unique SSID using last 3 bytes of MAC address
     uint8_t mac[6];
     esp_wifi_get_mac(WIFI_IF_AP, mac);
     snprintf(ap_ssid, sizeof(ap_ssid), "%s%02x%02x%02x",
@@ -237,14 +212,13 @@ int captive_portal_start()
 
     Serial.println("[CAPTIVE_PORTAL] Starting...");
 
-    // Enable AP mode
     enable_ap_mode();
     delay(500);
 
-    // Start HTTP server
-    httpd_config_t config = HTTPD_DEFAULT_CONFIG();
-    config.stack_size = 4096;
-    config.task_priority = 5;
+    httpd_config_t config    = HTTPD_DEFAULT_CONFIG();
+    config.stack_size        = 4096;
+    config.task_priority     = 5;
+    config.max_uri_handlers  = 8;
 
     if (httpd_start(&server, &config) != ESP_OK)
     {
@@ -252,7 +226,6 @@ int captive_portal_start()
         return CAPTIVE_PORTAL_ERROR;
     }
 
-    // Register URI handlers
     httpd_uri_t root_uri = {
         .uri = "/",
         .method = HTTP_GET,
@@ -294,7 +267,6 @@ bool captive_portal_is_configured()
 void captive_portal_loop()
 {
     // ESP-IDF HTTP server runs in background task, no polling needed
-    // But we can add status checks here if needed
 }
 
 int captive_portal_stop()
@@ -313,10 +285,10 @@ int captive_portal_stop()
     }
 
     disable_ap_mode();
-    is_running = false;
+    is_running           = false;
     credentials_provided = false;
-    connection_verified = false;
-    connection_failed = false;
+    connection_verified  = false;
+    connection_failed    = false;
 
     Serial.println("[CAPTIVE_PORTAL] Stopped");
     return CAPTIVE_PORTAL_OK;
@@ -335,15 +307,15 @@ void captive_portal_confirm_connection()
 
 void captive_portal_reset_connection()
 {
-    connection_verified = false;
+    connection_verified  = false;
     credentials_provided = false;
-    connection_failed = false;
+    connection_failed    = false;
     Serial.println("[CAPTIVE_PORTAL] Connection reset, portal remains active");
 }
 
 void captive_portal_notify_connection_failed()
 {
-    connection_failed = true;
+    connection_failed    = true;
     credentials_provided = false;
     Serial.println("[CAPTIVE_PORTAL] Connection failed, ready for new credentials");
 }

@@ -275,31 +275,6 @@ const char PORTAL_HTML[] = R"rawliteral(
                 <button type="button" class="password-toggle" id="togglePassword">👁️</button>
             </div>
 
-            <div class="form-group">
-                <label>Device Mode</label>
-                <div style="display:flex;gap:12px;margin-top:4px;">
-                    <label style="display:flex;align-items:center;gap:6px;font-weight:normal;cursor:pointer;">
-                        <input type="radio" name="device_mode" value="client" id="mode_client" checked onchange="onModeChange()">
-                        Client
-                    </label>
-                    <label style="display:flex;align-items:center;gap:6px;font-weight:normal;cursor:pointer;">
-                        <input type="radio" name="device_mode" value="broker" id="mode_broker" onchange="onModeChange()">
-                        Broker
-                    </label>
-                </div>
-                <ul style="font-size:12px;color:#888;margin-top:6px;padding-left:18px;line-height:1.6;">
-                    <li><strong>Client</strong> — connects to a broker device via its IP address</li>
-                    <li><strong>Broker</strong> — this device hosts the call coordinator; other devices connect to it</li>
-                </ul>
-            </div>
-
-            <div class="form-group" id="broker_ip_group">
-                <label for="broker_ip">Broker Device IP Address</label>
-                <input type="text" id="broker_ip" name="broker_ip" placeholder="e.g., 192.168.1.100"
-                    pattern="^((25[0-5]|(2[0-4]|1\d|[1-9]|)\d)\.?\b){4}$" title="Please enter a valid IP address"
-                    required>
-            </div>
-
             <button type="submit">Connect to WiFi</button>
         </form>
 
@@ -330,25 +305,14 @@ const char PORTAL_HTML[] = R"rawliteral(
             }
         });
 
-        function onModeChange() {
-            const isBroker = document.getElementById('mode_broker').checked;
-            const brokerIpGroup = document.getElementById('broker_ip_group');
-            const brokerIpInput = document.getElementById('broker_ip');
-            brokerIpGroup.style.display = isBroker ? 'none' : 'block';
-            brokerIpInput.required = !isBroker;
-        }
-
         document.getElementById('wifiForm').addEventListener('submit', async function (e) {
             e.preventDefault();
 
             const ssid = document.getElementById('ssid').value.trim();
             const password = document.getElementById('password').value;
-            const isBroker = document.getElementById('mode_broker').checked;
-            const device_mode = isBroker ? 'broker' : 'client';
-            const broker_ip = isBroker ? '' : document.getElementById('broker_ip').value.trim();
             const messageEl = document.getElementById('message');
 
-            if (!ssid || !password || (!isBroker && !broker_ip)) {
+            if (!ssid || !password) {
                 messageEl.textContent = 'Please fill in all fields';
                 messageEl.className = 'message error';
                 return;
@@ -362,9 +326,7 @@ const char PORTAL_HTML[] = R"rawliteral(
                     },
                     body: JSON.stringify({
                         ssid: ssid,
-                        password: password,
-                        device_mode: device_mode,
-                        broker_ip: broker_ip
+                        password: password
                     })
                 });
 
@@ -403,26 +365,27 @@ const char PORTAL_HTML[] = R"rawliteral(
             if (status === 'connecting') {
                 html = `
                     <div class="spinner"></div>
-                    <h2>Connecting to WiFi...</h2>
+                    <h2>Connecting...</h2>
                     <p>Please wait while roomie connects to your network.</p>
                 `;
             } else if (status === 'connected') {
-                if (data && data.device_mode === 'broker') {
-                    html = `
-                        <div class="popup-icon">✅</div>
-                        <h2>Connected!</h2>
-                        <p>roomie is now connected to your WiFi network.</p>
-                        <p><strong>Broker IP: ${data.ip}</strong><br>Enter this address on your client devices.</p>
-                        <button class="popup-button" onclick="closePopup()">Close</button>
-                    `;
-                } else {
-                    html = `
-                        <div class="popup-icon">✅</div>
-                        <h2>Connected!</h2>
-                        <p>roomie is now connected to your WiFi network.</p>
-                        <button class="popup-button" onclick="closePopup()">Close</button>
-                    `;
-                }
+                html = `
+                    <div class="popup-icon">✅</div>
+                    <h2>Connected!</h2>
+                    <p>roomie is now connected to your WiFi network and ready to use.</p>
+                    <button class="popup-button" onclick="closePopup()">Close</button>
+                `;
+            } else if (status === 'broker_not_found') {
+                html = `
+                    <div class="popup-icon">⚠️</div>
+                    <h2>Broker Not Found</h2>
+                    <p>Could not find a broker device on the network. Make sure the broker roomie is powered on and connected to the same WiFi.</p>
+                    <p style="margin-top:10px;font-size:13px;color:#555;">You can also enter the broker IP manually:</p>
+                    <input type="text" id="manual_broker_ip" placeholder="e.g. 192.168.1.100"
+                        style="width:100%;padding:8px 10px;margin:8px 0 12px;border:2px solid #e0e0e0;border-radius:5px;font-size:14px;">
+                    <button class="popup-button" onclick="submitManualBrokerIp()">Save &amp; Connect</button>
+                    <button class="popup-button" onclick="retryConnection()" style="background:#888;margin-top:8px;">Cancel</button>
+                `;
             } else if (status === 'failed') {
                 html = `
                     <div class="popup-icon">❌</div>
@@ -461,8 +424,25 @@ const char PORTAL_HTML[] = R"rawliteral(
             document.getElementById('message').className = 'message';
         }
 
+        async function submitManualBrokerIp() {
+            const ip = document.getElementById('manual_broker_ip').value.trim();
+            if (!ip) { return; }
+            try {
+                const response = await fetch('/api/set_broker_ip', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ broker_ip: ip })
+                });
+                if (response.ok) {
+                    showPopup('connecting');
+                    startStatusPolling();
+                }
+            } catch (e) {
+                console.error('Failed to set broker IP:', e);
+            }
+        }
+
         function startStatusPolling() {
-            // Poll every 2 seconds
             statusPollInterval = setInterval(async () => {
                 try {
                     const response = await fetch('/api/status');
@@ -472,20 +452,17 @@ const char PORTAL_HTML[] = R"rawliteral(
                         clearInterval(statusPollInterval);
                         statusPollInterval = null;
                         showPopup('connected', data);
-
-                        // Auto-close after 3 s only for client devices;
-                        // broker devices need to read their IP first.
-                        if (data.device_mode !== 'broker') {
-                            setTimeout(() => {
-                                closePopup();
-                            }, 3000);
-                        }
+                        setTimeout(() => { closePopup(); }, 3000);
+                    } else if (data.status === 'broker_not_found') {
+                        clearInterval(statusPollInterval);
+                        statusPollInterval = null;
+                        showPopup('broker_not_found');
                     } else if (data.status === 'failed') {
                         clearInterval(statusPollInterval);
                         statusPollInterval = null;
                         showPopup('failed');
                     }
-                    // If status is 'connecting' or 'waiting', keep polling
+                    // 'connecting' or 'waiting': keep polling
                 } catch (error) {
                     console.error('Status check failed:', error);
                 }
