@@ -192,7 +192,6 @@ static fsm_state_t fsm_state_incoming(fsm_event_t const *const e)
     }
     case HOST_REJECT_SIG: // Requested call from peer rejected by this device
     case PEER_REJECT_SIG: // Peer rejected its own calling attempt
-    case SERVER_TIMEOUT:  // Server tells both participants to cancel calling attempt because of timeout
     {
         if (fsm_cb && fsm_cb->on_incoming_to_ready)
         {
@@ -307,7 +306,6 @@ static fsm_state_t fsm_state_outgoing(fsm_event_t const *const e)
     }
     case HOST_REJECT_SIG: // This device rejected its own calling attempt
     case PEER_REJECT_SIG: // Call rejected by peer
-    case SERVER_TIMEOUT:  // Server tells both participants to cancel calling attempt because of timeout
     {
         if (fsm_cb && fsm_cb->on_outgoing_to_ready)
         {

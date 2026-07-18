@@ -40,8 +40,6 @@ extern "C"
         // Reconnect / Connect
         CONN_NO_CONN_SIG,     ///<    Signal for connection loss / no connection to WiFi or MQTT broker
         CONN_ESTABLISHED_SIG, ///<    Signal for connection established to WiFi or MQTT broker
-        // Timeout from Server
-        SERVER_TIMEOUT,        ///<    Signal for timeout from Server (TODO: Think of dropping this, use PEER_REJECT_SIG instead?)
         NON_RECOVERABLE_SIG,  ///<    Signal for transitioning to non-recoverable error state
 
     } fsm_signal_t;

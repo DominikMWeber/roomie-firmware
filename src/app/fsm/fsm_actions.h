@@ -25,6 +25,7 @@ extern "C"
      * @return  void
      */
     void fsm_actions_register_actions();
+    void fsm_actions_loop_update();
 
 #ifdef __cplusplus
 }

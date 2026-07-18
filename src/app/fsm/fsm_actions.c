@@ -4,17 +4,20 @@
 #define APP_LOG_TAG "app.fsm.actions"
 #include "logging/app_log.h"
 //
-#include "fsm.h"
-#include "error_handling/error_handling.h"
 #include "app/call_runtime/call_runtime.h"
 #include "app/user_feedback/user_feedback.h"
+#include "error_handling/error_handling.h"
+#include "fsm.h"
 #include "network/coap_comm/coap_comm.h"
 #include "network/conn_manager/conn_manager.h"
 #include "platform/user_input/user_input.h"
 
-#include <cstring>
+#include <esp_timer.h> // For measuring timeouts in outgoing call state
+#include <string.h>
 
 /* ###### Private defines ###### */
+
+#define OUTGOING_TIMEOUT_MS 30000UL
 
 /* ###### Private functions ###### */
 
@@ -42,57 +45,55 @@ static void fsm_handle_user_input_on_positive_pressed();
 static void fsm_handle_user_input_on_positive_released();
 static void fsm_handle_user_input_on_negative();
 static void fsm_handle_user_input_on_negative_long();
-static void fsm_handle_coap_on_event(const coap_comm_event_t *event);
-static void fsm_handle_coap_on_event_dropped(coap_comm_event_type_t dropped_type);
+static void fsm_handle_coap_on_event(const coap_comm_event_t* event);
+static void
+fsm_handle_coap_on_event_dropped(coap_comm_event_type_t dropped_type);
 static void fsm_reset_peer_ip_lock();
 
 /* ###### Private variables ###### */
 extern void system_init(); // in main.cpp
 
 /* Source of truth for current call peer identity within app/FSM context. */
-static bool        peer_ip_locked       = false;
-static coap_ipv4_t peer_ip              = {};
+static bool        peer_ip_locked         = false;
+static coap_ipv4_t peer_ip                = {0};
 static bool        startup_tone_requested = false;
+static int64_t     outgoing_started_at_ms = 0;
 
-static fsm_callbacks_t fsm_callbacks =
-    {
-        .on_init = system_init,
-        .on_incoming_entry = fsm_handle_incoming_entry,
-        .on_incoming_exit = fsm_handle_incoming_exit,
-        .on_incoming_to_ready = fsm_handle_incoming_to_ready,
-        .on_incoming_to_duringcall = fsm_handle_incoming_to_duringcall,
-        .on_outgoing_entry = fsm_handle_outgoing_entry,
-        .on_outgoing_exit = fsm_handle_outgoing_exit,
-        .on_outgoing_to_ready = fsm_handle_outgoing_to_ready,
-        .on_outgoing_to_duringcall = fsm_handle_outgoing_to_duringcall,
-        .on_duringcall_entry = fsm_handle_duringcall_entry,
-        .on_duringcall_exit = fsm_handle_duringcall_exit,
-        .on_duringcall_to_ready = fsm_handle_duringcall_to_ready,
-        .on_connect_entry = fsm_handle_connect_entry,
-        .on_connect_exit = fsm_handle_connect_exit,
-        .on_connect_to_ready = fsm_handle_connect_to_ready,
-        .on_non_recoverable_entry = fsm_handle_non_recoverable_entry,
+static fsm_callbacks_t fsm_callbacks = {
+    .on_init                   = system_init,
+    .on_incoming_entry         = fsm_handle_incoming_entry,
+    .on_incoming_exit          = fsm_handle_incoming_exit,
+    .on_incoming_to_ready      = fsm_handle_incoming_to_ready,
+    .on_incoming_to_duringcall = fsm_handle_incoming_to_duringcall,
+    .on_outgoing_entry         = fsm_handle_outgoing_entry,
+    .on_outgoing_exit          = fsm_handle_outgoing_exit,
+    .on_outgoing_to_ready      = fsm_handle_outgoing_to_ready,
+    .on_outgoing_to_duringcall = fsm_handle_outgoing_to_duringcall,
+    .on_duringcall_entry       = fsm_handle_duringcall_entry,
+    .on_duringcall_exit        = fsm_handle_duringcall_exit,
+    .on_duringcall_to_ready    = fsm_handle_duringcall_to_ready,
+    .on_connect_entry          = fsm_handle_connect_entry,
+    .on_connect_exit           = fsm_handle_connect_exit,
+    .on_connect_to_ready       = fsm_handle_connect_to_ready,
+    .on_non_recoverable_entry  = fsm_handle_non_recoverable_entry,
 };
 
-static user_input_callbacks_t user_input_callbacks =
-    {
-        .on_positive_pressed = fsm_handle_user_input_on_positive_pressed,
-        .on_positive_released = fsm_handle_user_input_on_positive_released,
-        .on_negative = fsm_handle_user_input_on_negative,
-        .on_negative_long = fsm_handle_user_input_on_negative_long,
+static user_input_callbacks_t user_input_callbacks = {
+    .on_positive_pressed  = fsm_handle_user_input_on_positive_pressed,
+    .on_positive_released = fsm_handle_user_input_on_positive_released,
+    .on_negative          = fsm_handle_user_input_on_negative,
+    .on_negative_long     = fsm_handle_user_input_on_negative_long,
 };
 
-static conn_manager_callbacks_t conn_manager_callbacks =
-    {
-        .on_connected = fsm_handle_conn_manager_on_connected,
-        .on_disconnected = fsm_handle_conn_manager_on_disconnected,
+static conn_manager_callbacks_t conn_manager_callbacks = {
+    .on_connected    = fsm_handle_conn_manager_on_connected,
+    .on_disconnected = fsm_handle_conn_manager_on_disconnected,
 };
 
-static coap_comm_callbacks_t coap_comm_callbacks =
-    {
-        .on_event = fsm_handle_coap_on_event,
-        .on_event_dropped = fsm_handle_coap_on_event_dropped,
-    };
+static coap_comm_callbacks_t coap_comm_callbacks = {
+    .on_event         = fsm_handle_coap_on_event,
+    .on_event_dropped = fsm_handle_coap_on_event_dropped,
+};
 
 /* ###### Public function implementation ###### */
 void fsm_actions_register_actions()
@@ -175,6 +176,7 @@ static void fsm_handle_outgoing_entry()
     APP_LOGI("Entering state: [Outgoing]");
 
     coap_comm_publish(COAP_COMM_TX_CALLING);
+    outgoing_started_at_ms = esp_timer_get_time() / 1000;
 
     user_feedback_set_state(USER_FEEDBACK_OUTGOING_CALL);
 }
@@ -186,6 +188,7 @@ static void fsm_handle_outgoing_exit()
 {
     APP_LOGI("Exiting state: [Outgoing]");
 
+    outgoing_started_at_ms = 0;
     user_feedback_set_state(USER_FEEDBACK_OFF);
     call_runtime_reset_loop_tones();
 }
@@ -237,9 +240,9 @@ static void fsm_handle_duringcall_entry()
 
     if (peer_ip_locked == true)
     {
-        IPAddress ip(peer_ip.bytes[0], peer_ip.bytes[1],
-                     peer_ip.bytes[2], peer_ip.bytes[3]);
-        call_runtime_set_remote_ip(ip);
+        uint32_t ip_u32;
+        memcpy(&ip_u32, peer_ip.bytes, 4);
+        call_runtime_set_remote_ip(ip_u32);
     }
 
     user_feedback_set_state(USER_FEEDBACK_DURING_CALL);
@@ -407,7 +410,8 @@ static void fsm_handle_user_input_on_negative_long()
 
     fsm_state_id_t fsm_state = fsm_get_state();
 
-    if (fsm_state == FSM_STATE_READY || fsm_state == FSM_STATE_CONNECT || fsm_state == FSM_STATE_NON_RECOVERABLE)
+    if (fsm_state == FSM_STATE_READY || fsm_state == FSM_STATE_CONNECT ||
+        fsm_state == FSM_STATE_NON_RECOVERABLE)
     {
         system_factory_reset();
     }
@@ -421,7 +425,7 @@ static void fsm_handle_user_input_on_negative_long()
  *
  * @param[in]   event   Pointer to CoAP event payload.
  */
-static void fsm_handle_coap_on_event(const coap_comm_event_t *event)
+static void fsm_handle_coap_on_event(const coap_comm_event_t* event)
 {
     if (event == NULL)
     {
@@ -435,13 +439,14 @@ static void fsm_handle_coap_on_event(const coap_comm_event_t *event)
             peer_ip        = event->remote_ip;
             peer_ip_locked = true;
 
-            IPAddress ip(peer_ip.bytes[0], peer_ip.bytes[1],
-                         peer_ip.bytes[2], peer_ip.bytes[3]);
-            call_runtime_set_remote_ip(ip);
+            uint32_t ip_u32;
+            memcpy(&ip_u32, peer_ip.bytes, 4);
+            call_runtime_set_remote_ip(ip_u32);
         }
         else if (memcmp(event->remote_ip.bytes, peer_ip.bytes, 4) != 0)
         {
-            APP_LOGW("Ignoring CoAP event from foreign peer IP during call context");
+            APP_LOGW(
+                "Ignoring CoAP event from foreign peer IP during call context");
             return;
         }
     }
@@ -466,11 +471,6 @@ static void fsm_handle_coap_on_event(const coap_comm_event_t *event)
         dispatch_event = true;
         break;
 
-    case COAP_COMM_EVT_SERVER_TIMEOUT:
-        evt.sig        = SERVER_TIMEOUT;
-        dispatch_event = true;
-        break;
-
     default:
         return;
     }
@@ -486,7 +486,8 @@ static void fsm_handle_coap_on_event(const coap_comm_event_t *event)
  *
  * @param[in]   dropped_type  Type of event that was dropped.
  */
-static void fsm_handle_coap_on_event_dropped(coap_comm_event_type_t dropped_type)
+static void
+fsm_handle_coap_on_event_dropped(coap_comm_event_type_t dropped_type)
 {
     APP_LOGW("CoAP event dropped (type=%d)", (int)dropped_type);
 }
@@ -497,5 +498,28 @@ static void fsm_handle_coap_on_event_dropped(coap_comm_event_type_t dropped_type
 static void fsm_reset_peer_ip_lock()
 {
     peer_ip_locked = false;
-    peer_ip        = {};
+    peer_ip        = (coap_ipv4_t){0};
+}
+
+/**
+ * @brief   Periodic update. Call from main loop in all active states.
+ *
+ * Rejects an unanswered outgoing call after OUTGOING_TIMEOUT_MS, which sends
+ * a CoAP REJECT so the peer also returns to ready state.
+ */
+void fsm_actions_loop_update()
+{
+    if (outgoing_started_at_ms == 0)
+    {
+        return;
+    }
+
+    if ((esp_timer_get_time() / 1000 - outgoing_started_at_ms) >=
+        OUTGOING_TIMEOUT_MS)
+    {
+        outgoing_started_at_ms = 0;
+        APP_LOGW("Outgoing call timed out — no response from peer");
+        fsm_event_t evt = {.sig = HOST_REJECT_SIG, .from_local = true};
+        fsm_dispatch(&evt);
+    }
 }

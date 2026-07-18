@@ -46,6 +46,7 @@ extern "C"
         COAP_COMM_TX_CALLING, ///< Initiate a call
         COAP_COMM_TX_REJECT,  ///< Reject / cancel a call
         COAP_COMM_TX_ACCEPT,  ///< Accept an incoming call
+
     } coap_comm_tx_type_t;
 
     /**
@@ -53,10 +54,10 @@ extern "C"
      */
     typedef enum
     {
-        COAP_COMM_EVT_PEER_REQUEST,   ///< Peer is requesting a call
-        COAP_COMM_EVT_PEER_ACCEPT,    ///< Peer accepted our outgoing call
-        COAP_COMM_EVT_PEER_REJECT,    ///< Peer rejected our outgoing call
-        COAP_COMM_EVT_SERVER_TIMEOUT, ///< No response to CALLING within timeout
+        COAP_COMM_EVT_PEER_REQUEST, ///< Peer is requesting a call
+        COAP_COMM_EVT_PEER_ACCEPT,  ///< Peer accepted our outgoing call
+        COAP_COMM_EVT_PEER_REJECT,  ///< Peer rejected our outgoing call
+
     } coap_comm_event_type_t;
 
     /**
@@ -67,6 +68,7 @@ extern "C"
         coap_comm_event_type_t type;
         coap_ipv4_t            remote_ip;
         bool                   has_remote_ip;
+
     } coap_comm_event_t;
 
     /**
@@ -77,6 +79,7 @@ extern "C"
     {
         void (*on_event)(const coap_comm_event_t* event);
         void (*on_event_dropped)(coap_comm_event_type_t dropped_type);
+
     } coap_comm_callbacks_t;
 
     /* ###### Header functions ###### */

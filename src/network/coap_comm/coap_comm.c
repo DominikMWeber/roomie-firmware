@@ -14,7 +14,6 @@
 #include <lwip/sockets.h>
 
 #include <esp_netif.h>
-#include <esp_timer.h>
 
 #define APP_LOG_TAG "network.coap_comm"
 #include "logging/app_log.h"
@@ -34,9 +33,6 @@
 #define PAYLOAD_ACCEPT  'A'
 #define PAYLOAD_REJECT  'R'
 
-/* Fire SERVER_TIMEOUT this long after sending CALLING with no response */
-#define CALL_TIMEOUT_MS 30000UL
-
 /* ###### Private variables ###### */
 
 static int                sock       = -1;
@@ -51,19 +47,12 @@ static coap_comm_event_t pending_event = {};
 
 static const coap_comm_callbacks_t* callbacks = NULL;
 
-static bool     calling_pending    = false;
-static uint32_t calling_sent_at_ms = 0;
-
 /* ###### Private functions ###### */
-
-static uint32_t get_ms(void)
-{
-    return (uint32_t)(esp_timer_get_time() / 1000LL);
-}
 
 static void get_local_ip_str(char* buf, size_t buf_len)
 {
     esp_netif_t* netif = esp_netif_get_handle_from_ifkey("WIFI_STA_DEF");
+
     if (netif == NULL)
     {
         buf[0] = '\0';
@@ -71,6 +60,7 @@ static void get_local_ip_str(char* buf, size_t buf_len)
     }
 
     esp_netif_ip_info_t ip_info = {};
+
     if (esp_netif_get_ip_info(netif, &ip_info) != ESP_OK)
     {
         buf[0] = '\0';
@@ -354,21 +344,20 @@ int coap_comm_publish(coap_comm_tx_type_t type)
     switch (type)
     {
     case COAP_COMM_TX_CALLING:
-        path               = "call";
-        payload            = PAYLOAD_CALLING;
-        calling_pending    = true;
-        calling_sent_at_ms = get_ms();
+        path    = "call";
+        payload = PAYLOAD_CALLING;
         break;
+
     case COAP_COMM_TX_ACCEPT:
-        path            = "call";
-        payload         = PAYLOAD_ACCEPT;
-        calling_pending = false;
+        path    = "call";
+        payload = PAYLOAD_ACCEPT;
         break;
+
     case COAP_COMM_TX_REJECT:
-        path            = "call";
-        payload         = PAYLOAD_REJECT;
-        calling_pending = false;
+        path    = "call";
+        payload = PAYLOAD_REJECT;
         break;
+
     default:
         APP_LOGW("Invalid CoAP publish type");
         return COAP_COMM_ERROR;
@@ -398,15 +387,6 @@ void coap_comm_loop_update(void)
     if (!connected || sock < 0)
     {
         return;
-    }
-
-    /* Fire SERVER_TIMEOUT if CALLING went unanswered. */
-    if (calling_pending && (get_ms() - calling_sent_at_ms >= CALL_TIMEOUT_MS))
-    {
-        calling_pending = false;
-        APP_LOGW("CoAP: CALLING timed out — no response from peer");
-        coap_ipv4_t no_ip = {};
-        enqueue_event(COAP_COMM_EVT_SERVER_TIMEOUT, no_ip, false);
     }
 
     /* Poll for one incoming CoAP message (non-blocking). */
@@ -461,18 +441,17 @@ void coap_comm_loop_update(void)
         switch (payload)
         {
         case PAYLOAD_CALLING:
-            /* Cancel our own outgoing timeout if we're also calling. */
-            calling_pending = false;
             enqueue_event(COAP_COMM_EVT_PEER_REQUEST, remote_ip, true);
             break;
+
         case PAYLOAD_ACCEPT:
-            calling_pending = false;
             enqueue_event(COAP_COMM_EVT_PEER_ACCEPT, remote_ip, true);
             break;
+
         case PAYLOAD_REJECT:
-            calling_pending = false;
             enqueue_event(COAP_COMM_EVT_PEER_REJECT, remote_ip, true);
             break;
+
         default:
             break;
         }

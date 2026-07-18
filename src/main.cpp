@@ -35,7 +35,7 @@ void setup() // Called by Arduino framework
     fsm_init();                     // Initialize system and kick off FSM.
 }
 
-void system_init()
+extern "C" void system_init()
 {
     app_error_t init_error = APP_ERROR_NONE;
 
@@ -113,7 +113,7 @@ void system_post()
 /**
  * @brief Reset the system. Called by the FSM after manual user reset.
  */
-void system_factory_reset()
+extern "C" void system_factory_reset()
 {
     credential_storage_clear_wifi();
 
@@ -173,6 +173,9 @@ void loop()
 
         /* Poll for incoming CoAP messages and dispatch pending events. */
         coap_comm_loop_update();
+
+        /* Supervise timeout for outgoing calls */
+        fsm_actions_loop_update();
 
         switch (fsm_state)
         {
