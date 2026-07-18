@@ -154,7 +154,7 @@ int user_feedback_set_state(user_feedback_state_t state)
     }
     default:
     {
-        APP_LOGE("Invalid user feedback state: %d", static_cast<int>(state));
+        APP_LOGE("Invalid user feedback state: %d", (int)state);
         return USER_FEEDBACK_ERROR;
     }
     }
