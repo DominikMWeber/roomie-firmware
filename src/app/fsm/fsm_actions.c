@@ -37,6 +37,8 @@ static void fsm_handle_connect_entry();
 static void fsm_handle_connect_exit();
 static void fsm_handle_connect_to_ready(bool);
 static void fsm_handle_non_recoverable_entry();
+static void fsm_handle_notify_entry();
+static void fsm_handle_notify_exit();
 
 /* Callback functions linked to external modules. */
 static void fsm_handle_conn_manager_on_connected();
@@ -76,6 +78,8 @@ static fsm_callbacks_t fsm_callbacks = {
     .on_connect_exit           = fsm_handle_connect_exit,
     .on_connect_to_ready       = fsm_handle_connect_to_ready,
     .on_non_recoverable_entry  = fsm_handle_non_recoverable_entry,
+    .on_notify_entry           = fsm_handle_notify_entry,
+    .on_notify_exit            = fsm_handle_notify_exit,
 };
 
 static user_input_callbacks_t user_input_callbacks = {
@@ -176,7 +180,9 @@ static void fsm_handle_outgoing_entry()
     APP_LOGI("Entering state: [Outgoing]");
 
     coap_comm_publish(COAP_COMM_TX_CALLING);
-    outgoing_started_at_ms = esp_timer_get_time() / 1000;
+    outgoing_started_at_ms =
+        esp_timer_get_time() /
+        1000; // For timeout measurement in outgoing call state.
 
     user_feedback_set_state(USER_FEEDBACK_OUTGOING_CALL);
 }
@@ -188,7 +194,7 @@ static void fsm_handle_outgoing_exit()
 {
     APP_LOGI("Exiting state: [Outgoing]");
 
-    outgoing_started_at_ms = 0;
+    outgoing_started_at_ms = 0; // Reset outgoing call timeout measurement
     user_feedback_set_state(USER_FEEDBACK_OFF);
     call_runtime_reset_loop_tones();
 }
@@ -416,6 +422,29 @@ static void fsm_handle_user_input_on_negative_long()
         system_factory_reset();
     }
 }
+
+static void fsm_handle_notify_entry()
+{
+    APP_LOGI("Entering state: [Notify]");
+
+    // TODO: Start one shot notification tone
+
+    user_feedback_set_state(USER_FEEDBACK_NOTIFY);
+}
+
+static void fsm_handle_notify_exit()
+{
+    APP_LOGI("Exiting state: [Notify]");
+
+    // TODO: Stop one shot notification tone
+
+    user_feedback_set_state(USER_FEEDBACK_OFF);
+
+    // TODO: Reset playback state and audio buffers if needed
+}
+
+// TODO: Provide finish event for notification state after playback, and handle
+// transitions to ready state after timeout or user input.
 
 /**
  * @brief   CoAP communication callback: incoming signaling event.

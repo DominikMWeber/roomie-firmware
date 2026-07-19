@@ -15,7 +15,7 @@ extern "C"
 #endif
 
 /* ###### Global defines and switches ###### */
-#define USER_FEEDBACK_OK 0
+#define USER_FEEDBACK_OK    0
 #define USER_FEEDBACK_ERROR -1
 
     /* ###### Global variables and structs ###### */
@@ -31,6 +31,7 @@ extern "C"
         USER_FEEDBACK_OUTGOING_CALL,
         USER_FEEDBACK_DURING_CALL,
         USER_FEEDBACK_NON_RECOVERABLE,
+        USER_FEEDBACK_NOTIFY,
 
     } user_feedback_state_t;
 
@@ -42,14 +43,16 @@ extern "C"
     int user_feedback_init();
 
     /**
-     * @brief   Call periodically to update feedback output (e.g. LED animation).
+     * @brief   Call periodically to update feedback output (e.g. LED
+     * animation).
      *
      * @return  void
      */
     void user_feedback_loop_update();
 
     /**
-     * @brief   Set the current feedback state (e.g. for call, connect, error, etc.).
+     * @brief   Set the current feedback state (e.g. for call, connect, error,
+     * etc.).
      *
      * @param[in] state  Feedback state identifier
      *

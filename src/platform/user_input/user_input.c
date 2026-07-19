@@ -10,8 +10,8 @@
 #include <stdint.h>
 
 #define APP_LOG_TAG "platform.user.input"
-#include "logging/app_log.h"
 #include "logging/app_base_log.h"
+#include "logging/app_log.h"
 #include "peripheral_config.h"
 
 /* ###### Private defines ###### */
@@ -19,40 +19,40 @@
 /* ###### Private variables ###### */
 
 /* Button driver instances. */
-static btn_drv_t green_button;
-static const btn_drv_config_t green_cfg =
-    {
-        .gpio_pin = BTN_GREEN_PIN,
-        .active_low = true,
-        .pull_mode = BTN_DRV_INPUT_PULLUP,
-        .log =
-            {
-                .fn = app_base_log,
-                .tag = "drv.btn.green",
-                .level = BASE_LOG_INFO,
-            },
+static btn_drv_t              green_button;
+static const btn_drv_config_t green_cfg = {
+    .gpio_pin   = BTN_GREEN_PIN,
+    .active_low = true,
+    .pull_mode  = BTN_DRV_INPUT_PULLUP,
+    .log =
+        {
+            .fn    = app_base_log,
+            .tag   = "drv.btn.green",
+            .level = BASE_LOG_INFO,
+        },
 };
 
-static btn_drv_t red_button;
-static const btn_drv_config_t red_cfg =
-    {
-        .gpio_pin = BTN_RED_PIN,
-        .active_low = true,
-        .pull_mode = BTN_DRV_INPUT_PULLUP,
-        .log =
-            {
-                .fn = app_base_log,
-                .tag = "drv.btn.red",
-                .level = BASE_LOG_INFO,
-            },
+static btn_drv_t              red_button;
+static const btn_drv_config_t red_cfg = {
+    .gpio_pin   = BTN_RED_PIN,
+    .active_low = true,
+    .pull_mode  = BTN_DRV_INPUT_PULLUP,
+    .log =
+        {
+            .fn    = app_base_log,
+            .tag   = "drv.btn.red",
+            .level = BASE_LOG_INFO,
+        },
 };
 
 /* Variables for factory reset logic. */
-static uint64_t red_button_press_start = 0; // Button must be pressed for FACTORY_RESET_HOLD_TIME_MS milliseconds to trigger factory reset.
+static uint64_t red_button_press_start =
+    0; // Button must be pressed for FACTORY_RESET_HOLD_TIME_MS milliseconds to
+       // trigger factory reset.
 static bool factory_reset_triggered = false;
 
 /* Registered callbacks. */
-static const user_input_callbacks_t *callbacks = NULL;
+static const user_input_callbacks_t* callbacks = NULL;
 
 /* ###### Private functions ###### */
 
@@ -72,7 +72,7 @@ int user_input_init()
         return USER_INPUT_ERROR;
     }
 
-    red_button_press_start = 0;
+    red_button_press_start  = 0;
     factory_reset_triggered = false;
 
     APP_LOGI("Hardware for user input initialized.");
@@ -86,7 +86,7 @@ void user_input_loop_update()
 
     /* Read button edges. */
     btn_drv_edge_t green_edges = btn_drv_get_edges(&green_button);
-    btn_drv_edge_t red_edges = btn_drv_get_edges(&red_button);
+    btn_drv_edge_t red_edges   = btn_drv_get_edges(&red_button);
 
     /* Green Button Logic. */
     if (green_edges.pressed_edge == true)
@@ -107,11 +107,14 @@ void user_input_loop_update()
         }
     }
 
+    // TODO: Modify green button logic for notify state
+
     /* Red Button Logic. */
     if (red_edges.pressed_edge == true)
     {
         /* Start tracking hold time for factory reset. */
-        red_button_press_start = esp_timer_get_time() / 1000ULL; // convert µs to ms
+        red_button_press_start =
+            esp_timer_get_time() / 1000ULL; // convert µs to ms
         factory_reset_triggered = false;
     }
 
@@ -124,14 +127,15 @@ void user_input_loop_update()
         }
 
         /* Reset hold tracking for factory reset. */
-        red_button_press_start = 0;
+        red_button_press_start  = 0;
         factory_reset_triggered = false;
     }
 
     /* Check for long red button press (will be used for factory reset) */
     if (red_button_press_start > 0 && factory_reset_triggered == false)
     {
-        uint64_t hold_duration = (esp_timer_get_time() / 1000ULL) - red_button_press_start;
+        uint64_t hold_duration =
+            (esp_timer_get_time() / 1000ULL) - red_button_press_start;
 
         if (hold_duration >= FACTORY_RESET_HOLD_TIME_MS)
         {
@@ -145,7 +149,7 @@ void user_input_loop_update()
     }
 }
 
-void user_input_register_callbacks(const user_input_callbacks_t *cb)
+void user_input_register_callbacks(const user_input_callbacks_t* cb)
 {
     callbacks = cb;
 }

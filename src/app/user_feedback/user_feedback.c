@@ -1,6 +1,7 @@
 /** @file user_feedback.cpp
  *
- * @brief Application-level user feedback (LED, buzzer, etc.) output implementation.
+ * @brief Application-level user feedback (LED, buzzer, etc.) output
+ * implementation.
  *
  * @par
  * COPYRIGHT NOTICE: (c) 2026 Dominik Weber. All rights reserved.
@@ -9,18 +10,18 @@
 #include "user_feedback.h"
 #include "peripheral_config.h"
 #define APP_LOG_TAG "app.user.feedback"
-#include "logging/app_log.h"
 #include "logging/app_base_log.h"
+#include "logging/app_log.h"
 #include "rgb_ws2812_drv/rgb_ws2812_drv.h"
 
 /* ###### Private defines ###### */
 
 /* ###### Private variables ###### */
 static user_feedback_state_t current_state = USER_FEEDBACK_OFF;
-static rgb_ws2812_drv_t rgb_led_dev;
+static rgb_ws2812_drv_t      rgb_led_dev;
 
 /* ###### Private functions ###### */
-static const char *user_feedback_state_to_str(user_feedback_state_t state);
+static const char* user_feedback_state_to_str(user_feedback_state_t state);
 
 /* ###### Public function implementation ###### */
 int user_feedback_init()
@@ -29,8 +30,8 @@ int user_feedback_init()
         .data_pin = RGB_LED_PIN,
         .log =
             {
-                .fn = app_base_log,
-                .tag = "drv.rgb.led",
+                .fn    = app_base_log,
+                .tag   = "drv.rgb.led",
                 .level = BASE_LOG_INFO,
             },
     };
@@ -88,7 +89,9 @@ int user_feedback_set_state(user_feedback_state_t state)
         return USER_FEEDBACK_OK;
     }
 
-    APP_LOGI("Transition: [%s] -> [%s]", user_feedback_state_to_str(current_state), user_feedback_state_to_str(state));
+    APP_LOGI("Transition: [%s] -> [%s]",
+             user_feedback_state_to_str(current_state),
+             user_feedback_state_to_str(state));
 
     switch (state)
     {
@@ -99,7 +102,8 @@ int user_feedback_set_state(user_feedback_state_t state)
     }
     case USER_FEEDBACK_CONNECTING:
     {
-        result = rgb_ws2812_set_pulse_interval(&rgb_led_dev, RGB_WS2812_PULSE_INTERVAL_SLOW);
+        result = rgb_ws2812_set_pulse_interval(&rgb_led_dev,
+                                               RGB_WS2812_PULSE_INTERVAL_SLOW);
 
         if (result == RGB_WS2812_DRV_OK)
         {
@@ -110,18 +114,21 @@ int user_feedback_set_state(user_feedback_state_t state)
     }
     case USER_FEEDBACK_INCOMING_CALL:
     {
-        result = rgb_ws2812_set_pulse_interval(&rgb_led_dev, RGB_WS2812_PULSE_INTERVAL_FAST);
+        result = rgb_ws2812_set_pulse_interval(&rgb_led_dev,
+                                               RGB_WS2812_PULSE_INTERVAL_FAST);
 
         if (result == RGB_WS2812_DRV_OK)
         {
-            result = rgb_ws2812_set_color(&rgb_led_dev, RGB_WS2812_COLOR_PURPLE);
+            result =
+                rgb_ws2812_set_color(&rgb_led_dev, RGB_WS2812_COLOR_PURPLE);
         }
 
         break;
     }
     case USER_FEEDBACK_OUTGOING_CALL:
     {
-        result = rgb_ws2812_set_pulse_interval(&rgb_led_dev, RGB_WS2812_PULSE_INTERVAL_SLOW);
+        result = rgb_ws2812_set_pulse_interval(&rgb_led_dev,
+                                               RGB_WS2812_PULSE_INTERVAL_SLOW);
 
         if (result == RGB_WS2812_DRV_OK)
         {
@@ -132,7 +139,8 @@ int user_feedback_set_state(user_feedback_state_t state)
     }
     case USER_FEEDBACK_DURING_CALL:
     {
-        result = rgb_ws2812_set_pulse_interval(&rgb_led_dev, RGB_WS2812_PULSE_INTERVAL_ALWAYS_ON);
+        result = rgb_ws2812_set_pulse_interval(
+            &rgb_led_dev, RGB_WS2812_PULSE_INTERVAL_ALWAYS_ON);
 
         if (result == RGB_WS2812_DRV_OK)
         {
@@ -143,11 +151,25 @@ int user_feedback_set_state(user_feedback_state_t state)
     }
     case USER_FEEDBACK_NON_RECOVERABLE:
     {
-        result = rgb_ws2812_set_pulse_interval(&rgb_led_dev, RGB_WS2812_PULSE_INTERVAL_ALWAYS_ON);
+        result = rgb_ws2812_set_pulse_interval(
+            &rgb_led_dev, RGB_WS2812_PULSE_INTERVAL_ALWAYS_ON);
 
         if (result == RGB_WS2812_DRV_OK)
         {
             result = rgb_ws2812_set_color(&rgb_led_dev, RGB_WS2812_COLOR_RED);
+        }
+
+        break;
+    }
+    case USER_FEEDBACK_NOTIFY:
+    {
+        result = rgb_ws2812_set_pulse_interval(&rgb_led_dev,
+                                               RGB_WS2812_PULSE_INTERVAL_FAST);
+
+        if (result == RGB_WS2812_DRV_OK)
+        {
+            result =
+                rgb_ws2812_set_color(&rgb_led_dev, RGB_WS2812_COLOR_YELLOW);
         }
 
         break;
@@ -161,7 +183,8 @@ int user_feedback_set_state(user_feedback_state_t state)
 
     if (result != RGB_WS2812_DRV_OK)
     {
-        APP_LOGE("Failed applying user feedback state: %s", user_feedback_state_to_str(state));
+        APP_LOGE("Failed applying user feedback state: %s",
+                 user_feedback_state_to_str(state));
         return USER_FEEDBACK_ERROR;
     }
 
@@ -177,7 +200,7 @@ int user_feedback_set_state(user_feedback_state_t state)
  *
  * @return  Constant string representation of the state.
  */
-static const char *user_feedback_state_to_str(user_feedback_state_t state)
+static const char* user_feedback_state_to_str(user_feedback_state_t state)
 {
     switch (state)
     {

@@ -2,29 +2,34 @@
 #include "fsm.h"
 
 /* ###### Private defines ###### */
-#define TRAN(target_, id_) (state = (state_handler)(target_), current_state_id = (id_), TRAN_STATE) // Updates the state variable and returns TRAN_STATE
+#define TRAN(target_, id_)                                                     \
+    (state = (state_handler)(target_), current_state_id = (id_),               \
+     TRAN_STATE) // Updates the state variable and returns TRAN_STATE
 
 /* ###### Private functions ###### */
-static fsm_state_t fsm_state_init(fsm_event_t const *const e);
-static fsm_state_t fsm_state_ready(fsm_event_t const *const e);
-static fsm_state_t fsm_state_incoming(fsm_event_t const *const e);
-static fsm_state_t fsm_state_during_call(fsm_event_t const *const e);
-static fsm_state_t fsm_state_outgoing(fsm_event_t const *const e);
-static fsm_state_t fsm_state_connect(fsm_event_t const *const e);
-static fsm_state_t fsm_state_non_recoverable(fsm_event_t const *const e);
+static fsm_state_t fsm_state_init(fsm_event_t const * const e);
+static fsm_state_t fsm_state_ready(fsm_event_t const * const e);
+static fsm_state_t fsm_state_incoming(fsm_event_t const * const e);
+static fsm_state_t fsm_state_during_call(fsm_event_t const * const e);
+static fsm_state_t fsm_state_outgoing(fsm_event_t const * const e);
+static fsm_state_t fsm_state_connect(fsm_event_t const * const e);
+static fsm_state_t fsm_state_non_recoverable(fsm_event_t const * const e);
 
 /* ###### Private variables ###### */
-static state_handler state = &fsm_state_init;                // States are represented as functions, default state is init state
-static fsm_state_id_t current_state_id = FSM_STATE_INIT;     // State identifier to expose to external modules.
-static const fsm_callbacks_t *fsm_cb = (fsm_callbacks_t *)0; // Struct for callback functions defined by other modules
+static state_handler state =
+    &fsm_state_init; // States are represented as functions, default state is
+                     // init state
+static fsm_state_id_t current_state_id =
+    FSM_STATE_INIT; // State identifier to expose to external modules.
+static const fsm_callbacks_t* fsm_cb =
+    (fsm_callbacks_t*)0; // Struct for callback functions defined by other
+                         // modules
 
-static fsm_event_t const entry_event =
-    {
-        .sig = ENTRY_SIG}; // Represents an event to enter a state
+static fsm_event_t const entry_event = {
+    .sig = ENTRY_SIG}; // Represents an event to enter a state
 
-static fsm_event_t const exit_event =
-    {
-        .sig = EXIT_SIG}; // Represents an event to exit a state
+static fsm_event_t const exit_event = {
+    .sig = EXIT_SIG}; // Represents an event to exit a state
 
 /* ###### Public function implementation ###### */
 void fsm_init()
@@ -32,14 +37,14 @@ void fsm_init()
     /* Check that this function is only called after system start up. */
     if (state == &fsm_state_init)
     {
-        (*state)((fsm_event_t *)0); // Call function for initial state
-        (*state)(&entry_event);     // Enter ready state
+        (*state)((fsm_event_t*)0); // Call function for initial state
+        (*state)(&entry_event);    // Enter ready state
     }
 }
 
-void fsm_dispatch(fsm_event_t const *const e)
+void fsm_dispatch(fsm_event_t const * const e)
 {
-    fsm_state_t status;
+    fsm_state_t   status;
     state_handler prev_state = state;
 
     if (state != (state_handler)0)
@@ -55,20 +60,14 @@ void fsm_dispatch(fsm_event_t const *const e)
     }
 }
 
-void fsm_register_callbacks(const fsm_callbacks_t *cb)
-{
-    fsm_cb = cb;
-}
+void fsm_register_callbacks(const fsm_callbacks_t* cb) { fsm_cb = cb; }
 
-fsm_state_id_t fsm_get_state()
-{
-    return current_state_id;
-}
+fsm_state_id_t fsm_get_state() { return current_state_id; }
 
 /* ###### Private functions implementation ###### */
-static fsm_state_t fsm_state_init(fsm_event_t const *const e)
+static fsm_state_t fsm_state_init(fsm_event_t const * const e)
 {
-    if (e == (fsm_event_t const *const)0)
+    if (e == (fsm_event_t const * const)0)
     {
         if (fsm_cb && fsm_cb->on_init)
         {
@@ -84,7 +83,8 @@ static fsm_state_t fsm_state_init(fsm_event_t const *const e)
             return HANDLED_STATE;
         }
 
-        return TRAN(fsm_state_connect, FSM_STATE_CONNECT); // Automatic transition to connect state
+        return TRAN(fsm_state_connect,
+                    FSM_STATE_CONNECT); // Automatic transition to connect state
     }
 
     switch (e->sig)
@@ -105,7 +105,7 @@ static fsm_state_t fsm_state_init(fsm_event_t const *const e)
     }
 }
 
-static fsm_state_t fsm_state_ready(fsm_event_t const *const e)
+static fsm_state_t fsm_state_ready(fsm_event_t const * const e)
 {
     fsm_state_t status;
 
@@ -124,13 +124,16 @@ static fsm_state_t fsm_state_ready(fsm_event_t const *const e)
     }
     case PEER_REQUEST_SIG: // Peer requests a call -> incoming call
     {
-        // NOTE: Relevant transitions are performed in entry function of incoming state.
+        // NOTE: Relevant transitions are performed in entry function of
+        // incoming state.
         status = TRAN(fsm_state_incoming, FSM_STATE_INCOMING);
         break;
     }
-    case HOST_REQUEST_SIG: // Host (this device) requests a call -> outgoing call
+    case HOST_REQUEST_SIG: // Host (this device) requests a call -> outgoing
+                           // call
     {
-        // NOTE: Relevant transitions are performed in entry function of outgoing state.
+        // NOTE: Relevant transitions are performed in entry function of
+        // outgoing state.
         status = TRAN(fsm_state_outgoing, FSM_STATE_OUTGOING);
         break;
     }
@@ -154,7 +157,7 @@ static fsm_state_t fsm_state_ready(fsm_event_t const *const e)
     return status;
 }
 
-static fsm_state_t fsm_state_incoming(fsm_event_t const *const e)
+static fsm_state_t fsm_state_incoming(fsm_event_t const * const e)
 {
     fsm_state_t status;
 
@@ -180,7 +183,8 @@ static fsm_state_t fsm_state_incoming(fsm_event_t const *const e)
         status = HANDLED_STATE;
         break;
     }
-    case HOST_ACCEPT_SIG: // Requested call from peer accepted by this device -> during call now
+    case HOST_ACCEPT_SIG: // Requested call from peer accepted by this device ->
+                          // during call now
     {
         if (fsm_cb && fsm_cb->on_incoming_to_duringcall)
         {
@@ -221,7 +225,7 @@ static fsm_state_t fsm_state_incoming(fsm_event_t const *const e)
     return status;
 }
 
-static fsm_state_t fsm_state_during_call(fsm_event_t const *const e)
+static fsm_state_t fsm_state_during_call(fsm_event_t const * const e)
 {
     fsm_state_t status;
 
@@ -278,7 +282,7 @@ static fsm_state_t fsm_state_during_call(fsm_event_t const *const e)
     return status;
 }
 
-static fsm_state_t fsm_state_outgoing(fsm_event_t const *const e)
+static fsm_state_t fsm_state_outgoing(fsm_event_t const * const e)
 {
     fsm_state_t status;
 
@@ -345,7 +349,7 @@ static fsm_state_t fsm_state_outgoing(fsm_event_t const *const e)
     return status;
 }
 
-static fsm_state_t fsm_state_connect(fsm_event_t const *const e)
+static fsm_state_t fsm_state_connect(fsm_event_t const * const e)
 {
     fsm_state_t status;
 
@@ -396,7 +400,7 @@ static fsm_state_t fsm_state_connect(fsm_event_t const *const e)
     return status;
 }
 
-static fsm_state_t fsm_state_non_recoverable(fsm_event_t const *const e)
+static fsm_state_t fsm_state_non_recoverable(fsm_event_t const * const e)
 {
     fsm_state_t status;
 
@@ -410,6 +414,58 @@ static fsm_state_t fsm_state_non_recoverable(fsm_event_t const *const e)
         }
 
         status = HANDLED_STATE;
+        break;
+    }
+    default:
+    {
+        status = IGNORED_STATE;
+        break;
+    }
+    }
+
+    return status;
+}
+
+static fsm_state_t fsm_state_notify(fsm_event_t const * const e)
+{
+    fsm_state_t status;
+
+    switch (e->sig)
+    {
+    case ENTRY_SIG:
+    {
+        if (fsm_cb && fsm_cb->on_notify_entry)
+        {
+            fsm_cb->on_notify_entry();
+        }
+
+        status = HANDLED_STATE;
+        break;
+    }
+    case EXIT_SIG:
+    {
+        if (fsm_cb && fsm_cb->on_notify_exit)
+        {
+            fsm_cb->on_notify_exit();
+        }
+
+        status = HANDLED_STATE;
+        break;
+    }
+    case HOST_REJECT_SIG:
+    case NOTIFY_FINISHED_SIG:
+    {
+        status = TRAN(fsm_state_ready, FSM_STATE_READY);
+        break;
+    }
+    case CONN_NO_CONN_SIG:
+    {
+        status = TRAN(fsm_state_connect, FSM_STATE_CONNECT);
+        break;
+    }
+    case NON_RECOVERABLE_SIG:
+    {
+        status = TRAN(fsm_state_non_recoverable, FSM_STATE_NON_RECOVERABLE);
         break;
     }
     default:

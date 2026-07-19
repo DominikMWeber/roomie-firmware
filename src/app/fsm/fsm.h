@@ -35,12 +35,21 @@ extern "C"
         HOST_REJECT_SIG,  ///<    Signal for requested incoming call rejected
         // Outgoing calls
         HOST_REQUEST_SIG, ///<    Signal for this device is requesting a call
-        PEER_ACCEPT_SIG,  ///<    Signal for outgoing call accepted by peer device
-        PEER_REJECT_SIG,  ///<    Signal for outgoing call rejected by peer device
+        PEER_ACCEPT_SIG,  ///<    Signal for outgoing call accepted by peer
+                          ///<    device
+        PEER_REJECT_SIG,  ///<    Signal for outgoing call rejected by peer
+                          ///<    device
         // Reconnect / Connect
-        CONN_NO_CONN_SIG,     ///<    Signal for connection loss / no connection to WiFi or MQTT broker
-        CONN_ESTABLISHED_SIG, ///<    Signal for connection established to WiFi or MQTT broker
-        NON_RECOVERABLE_SIG,  ///<    Signal for transitioning to non-recoverable error state
+        CONN_NO_CONN_SIG,     ///<    Signal for connection loss
+        CONN_ESTABLISHED_SIG, ///<    Signal for connection established to WiFi
+                              ///<    and CoAP services
+        // Non-recoverable error
+        NON_RECOVERABLE_SIG, ///<    Signal for transitioning to non-recoverable
+                             ///<    error state
+        // Notify
+        HOST_NOTIFY_SIG,     ///<    Signal for this device is notifying
+        PEER_NOTIFY_SIG,     ///<    Signal for peer device is notifying
+        NOTIFY_FINISHED_SIG, ///<    Signal for notification finished
 
     } fsm_signal_t;
 
@@ -62,13 +71,16 @@ extern "C"
      */
     typedef enum
     {
-        FSM_STATE_INIT,            ///<    Init state, not relevant for user operation
-        FSM_STATE_CONNECT,         ///<    Connecting to network services (both after init or connection loss)
-        FSM_STATE_READY,           ///<    Ready for operation, waiting for user interaction
-        FSM_STATE_INCOMING,        ///<    Incoming call
+        FSM_STATE_INIT,     ///<    Init state, not relevant for user operation
+        FSM_STATE_CONNECT,  ///<    Connecting to network services (both after
+                            ///<    init or connection loss)
+        FSM_STATE_READY,    ///<    Ready for operation, waiting for user
+                            ///<    interaction
+        FSM_STATE_INCOMING, ///<    Incoming call
         FSM_STATE_DURING_CALL,     ///<    In a call
         FSM_STATE_OUTGOING,        ///<    Requesting a call
-        FSM_STATE_NON_RECOVERABLE, ///<    Non-recoverable error state, system must reboot
+        FSM_STATE_NON_RECOVERABLE, ///<    Non-recoverable error state, system
+                                   ///<    must reboot
 
     } fsm_state_id_t;
 
@@ -77,19 +89,20 @@ extern "C"
      */
     typedef struct
     {
-        fsm_signal_t sig; ///< Event signal
-        bool from_local;  ///< Source of the event: Local or remote.
+        fsm_signal_t sig;        ///< Event signal
+        bool         from_local; ///< Source of the event: Local or remote.
 
     } fsm_event_t;
 
     /**
      * @brief Function prototype for all state functions.
      */
-    typedef fsm_state_t (*state_handler)(fsm_event_t const *const e);
+    typedef fsm_state_t (*state_handler)(fsm_event_t const * const e);
 
     /**
      * @brief Callbacks for the FSM to call when a certain event happens.
-     *        The callback function will be provided by the modules on higher levels.
+     *        The callback function will be provided by the modules on higher
+     * levels.
      */
     typedef struct
     {
@@ -109,6 +122,9 @@ extern "C"
         void (*on_connect_exit)(void);
         void (*on_connect_to_ready)(bool);
         void (*on_non_recoverable_entry)(void);
+        void (*on_notify_entry)(void);
+        void (*on_notify_exit)(void);
+
     } fsm_callbacks_t;
 
     /* ###### Header functions ###### */
@@ -120,20 +136,22 @@ extern "C"
     void fsm_init();
 
     /**
-     * @brief   Dispatch FSM events. Call this function for every incoming event.
+     * @brief   Dispatch FSM events. Call this function for every incoming
+     * event.
      *
      * @param[in]   e   Event to dispatch.
      *
      * @return  void
      */
-    void fsm_dispatch(fsm_event_t const *const e);
+    void fsm_dispatch(fsm_event_t const * const e);
 
     /**
-     * @brief Register callback functions for FSM actions. Call this once during system initialization.
+     * @brief Register callback functions for FSM actions. Call this once during
+     * system initialization.
      *
      * @return  void
      */
-    void fsm_register_callbacks(const fsm_callbacks_t *cb);
+    void fsm_register_callbacks(const fsm_callbacks_t* cb);
 
     /**
      * @brief Returns the current state as defined in struct fsm_state_id_t.
