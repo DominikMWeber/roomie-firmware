@@ -18,14 +18,15 @@ extern "C"
 #include <stdbool.h>
 
 /* ###### Global defines and switches ###### */
-#define AUDIO_PLAYBACK_OK 0
-#define AUDIO_PLAYBACK_EOF 1
+#define AUDIO_PLAYBACK_OK    0
+#define AUDIO_PLAYBACK_EOF   1
 #define AUDIO_PLAYBACK_ERROR -1
 
 #define AUDIO_PLAYBACK_FILE_INCOMING "/in.raw"
 #define AUDIO_PLAYBACK_FILE_OUTGOING "/out.raw"
-#define AUDIO_PLAYBACK_FILE_STARTUP "/startup.raw"
-#define AUDIO_PLAYBACK_FILE_REJECT "/reject.raw"
+#define AUDIO_PLAYBACK_FILE_STARTUP  "/startup.raw"
+#define AUDIO_PLAYBACK_FILE_REJECT   "/reject.raw"
+#define AUDIO_PLAYBACK_FILE_NOTIFY   "/notify.raw"
 
     /**
      * @brief Available tone sources on SD-card.
@@ -39,7 +40,9 @@ extern "C"
         /** Startup tone (one-shot). */
         AUDIO_PLAYBACK_STARTUP,
         /** Reject/end-call tone (one-shot). */
-        AUDIO_PLAYBACK_REJECT
+        AUDIO_PLAYBACK_REJECT,
+        /** Notify tone (one-shot). */
+        AUDIO_PLAYBACK_NOTIFY
 
     } audio_playback_tone_t;
 
@@ -74,8 +77,9 @@ extern "C"
      * Reads exactly `AUDIO_FRAME_SAMPLES` samples from the selected SD file.
      * On partial read or EOF, repeats the last valid frame to avoid artifacts.
      *
-     * Incoming and outgoing tones are looped. Startup and reject tones are
-     * one-shot and return AUDIO_PLAYBACK_EOF once they have finished.
+     * Incoming and outgoing tones are looped. Startup, reject, and notify
+     * tones are one-shot and return AUDIO_PLAYBACK_EOF once they have
+     * finished.
      *
      * @param tone Selected tone source (incoming/outgoing).
      * @return AUDIO_PLAYBACK_OK on success, AUDIO_PLAYBACK_EOF when one-shot

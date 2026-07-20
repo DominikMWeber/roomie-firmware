@@ -455,7 +455,13 @@ static void fsm_handle_notify_entry()
 {
     APP_LOGI("Entering state: [Notify]");
 
-    // TODO: Start one shot notification tone
+    if (call_runtime_start_notify_tone() != CALL_RUNTIME_OK)
+    {
+        APP_LOGE("Failed to start notify tone playback.");
+        fsm_event_t evt = {.sig = NOTIFY_FINISHED_SIG, .from_local = true};
+        fsm_dispatch(&evt);
+        return;
+    }
 
     user_feedback_set_state(USER_FEEDBACK_NOTIFY);
 }
@@ -464,15 +470,11 @@ static void fsm_handle_notify_exit()
 {
     APP_LOGI("Exiting state: [Notify]");
 
-    // TODO: Stop one shot notification tone
+    call_runtime_stop_notify_tone();
+    call_runtime_clear_audio_buffers();
 
     user_feedback_set_state(USER_FEEDBACK_OFF);
-
-    // TODO: Reset playback state and audio buffers if needed
 }
-
-// TODO: Provide finish event for notification state after playback, and handle
-// transitions to ready state after timeout or user input.
 
 /**
  * @brief   CoAP communication callback: incoming signaling event.
@@ -558,25 +560,29 @@ static void fsm_reset_peer_ip_lock()
     peer_ip        = (coap_ipv4_t){0};
 }
 
-/**
- * @brief   Periodic update. Call from main loop in all active states.
- *
- * Rejects an unanswered outgoing call after OUTGOING_TIMEOUT_MS, which sends
- * a CoAP REJECT so the peer also returns to ready state.
- */
 void fsm_actions_loop_update()
 {
-    if (outgoing_started_at_ms == 0)
+    if (outgoing_started_at_ms != 0)
     {
-        return;
+        if ((esp_timer_get_time() / 1000 - outgoing_started_at_ms) >=
+            OUTGOING_TIMEOUT_MS)
+        {
+            outgoing_started_at_ms = 0;
+            APP_LOGW("Outgoing call timed out: No response from peer");
+            fsm_event_t evt = {.sig = HOST_REJECT_SIG, .from_local = true};
+            fsm_dispatch(&evt);
+        }
     }
 
-    if ((esp_timer_get_time() / 1000 - outgoing_started_at_ms) >=
-        OUTGOING_TIMEOUT_MS)
+    if (fsm_get_state() == FSM_STATE_NOTIFY)
     {
-        outgoing_started_at_ms = 0;
-        APP_LOGW("Outgoing call timed out — no response from peer");
-        fsm_event_t evt = {.sig = HOST_REJECT_SIG, .from_local = true};
-        fsm_dispatch(&evt);
+        int notify_status = call_runtime_notify_loop_update();
+
+        if (notify_status == AUDIO_PLAYBACK_EOF ||
+            notify_status == AUDIO_PLAYBACK_ERROR)
+        {
+            fsm_event_t evt = {.sig = NOTIFY_FINISHED_SIG, .from_local = true};
+            fsm_dispatch(&evt);
+        }
     }
 }

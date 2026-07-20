@@ -9,16 +9,16 @@
 #ifndef __CALL_RUNTIME_H__
 #define __CALL_RUNTIME_H__
 
+#include "platform/audio_playback/audio_playback.h"
 #include <stdbool.h>
 #include <stdint.h>
-#include "platform/audio_playback/audio_playback.h"
 
 #ifdef __cplusplus
 extern "C"
 {
 #endif
 
-#define CALL_RUNTIME_OK 0
+#define CALL_RUNTIME_OK    0
 #define CALL_RUNTIME_ERROR -1
 
     /* ###### Init functions ###### */
@@ -40,32 +40,64 @@ extern "C"
     /* ###### Loop functions ###### */
 
     /**
-     * @brief   Call this function periodically in the main loop to stream audio data over the network.
+     * @brief   Call this function periodically in the main loop to stream audio
+     * data over the network.
      *
      * @return  void
      */
     void call_runtime_stream_loop_update();
 
     /**
-     * @brief   Call this function periodically in the main loop to expose an incoming call.
+     * @brief   Call this function periodically in the main loop to expose an
+     * incoming call.
      *
      * @return  void
      */
     void call_runtime_incoming_loop_update();
 
     /**
-     * @brief   Call this function periodically in the main loop to expose an outgoing call.
+     * @brief   Call this function periodically in the main loop to expose an
+     * outgoing call.
      *
      * @return  void
      */
     void call_runtime_outgoing_loop_update();
 
     /**
-     * @brief   Call this function periodically in ready state to play queued one-shot tones.
+     * @brief   Call this function periodically in ready state to play queued
+     * one-shot tones.
      *
      * @return  void
      */
     void call_runtime_ready_loop_update();
+
+    /**
+     * @brief   Starts notify tone playback in notify state.
+     *
+     * Rewinds notify file to offset 0 before playback starts.
+     *
+     * @return  CALL_RUNTIME_OK on success, CALL_RUNTIME_ERROR on failure.
+     */
+    int call_runtime_start_notify_tone();
+
+    /**
+     * @brief   Updates notify tone playback by one frame.
+     *
+     * @return  AUDIO_PLAYBACK_OK while still playing,
+     *          AUDIO_PLAYBACK_EOF when playback has finished,
+     *          AUDIO_PLAYBACK_ERROR on playback error.
+     */
+    int call_runtime_notify_loop_update();
+
+    /**
+     * @brief   Stops notify playback and rewinds notify file to offset 0.
+     *
+     * This guarantees that a retrigger after interruption (e.g. user reject)
+     * always starts from the beginning.
+     *
+     * @return  void
+     */
+    void call_runtime_stop_notify_tone();
 
     /* ###### Helper functions ###### */
 
@@ -79,14 +111,16 @@ extern "C"
     void call_runtime_set_remote_ip(uint32_t ip);
 
     /**
-     * @brief   Clears any residual data in the speaker DMA buffer (e.g. after ringing).
+     * @brief   Clears any residual data in the speaker DMA buffer (e.g. after
+     * ringing).
      *
      * @return  void
      */
     void call_runtime_clear_audio_buffers();
 
     /**
-     * @brief   Resets both audio file pointers to the start (for incoming/outgoing tones).
+     * @brief   Resets both audio file pointers to the start (for
+     * incoming/outgoing tones).
      *
      * @return  void
      */

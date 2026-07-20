@@ -21,6 +21,7 @@ static FILE*    file_incoming = NULL; // File handler for incoming call audio
 static FILE*    file_outgoing = NULL; // File handler for outgoing call audio
 static FILE*    file_startup  = NULL; // File handler for startup audio
 static FILE*    file_reject   = NULL; // File handler for reject/end-call audio
+static FILE*    file_notify   = NULL; // File handler for notify audio
 
 int audio_playback_init()
 {
@@ -74,6 +75,13 @@ int audio_playback_init()
         return AUDIO_PLAYBACK_ERROR;
     }
 
+    if (sd_drv_open_file(&sd_card, AUDIO_PLAYBACK_FILE_NOTIFY, &file_notify) !=
+        SD_DRV_OK)
+    {
+        APP_LOGE("Error opening audio file on SD card for notify tone.");
+        return AUDIO_PLAYBACK_ERROR;
+    }
+
     APP_LOGI("Audio playback from SD card initialized.");
     return AUDIO_PLAYBACK_OK;
 }
@@ -96,6 +104,11 @@ int audio_playback_reset_files()
     }
 
     if (audio_playback_reset_file(AUDIO_PLAYBACK_REJECT) != AUDIO_PLAYBACK_OK)
+    {
+        return AUDIO_PLAYBACK_ERROR;
+    }
+
+    if (audio_playback_reset_file(AUDIO_PLAYBACK_NOTIFY) != AUDIO_PLAYBACK_OK)
     {
         return AUDIO_PLAYBACK_ERROR;
     }
@@ -127,6 +140,11 @@ int audio_playback_reset_file(audio_playback_tone_t tone)
     case AUDIO_PLAYBACK_REJECT:
     {
         target_file = file_reject;
+        break;
+    }
+    case AUDIO_PLAYBACK_NOTIFY:
+    {
+        target_file = file_notify;
         break;
     }
     default:
@@ -187,6 +205,12 @@ int audio_playback_play(audio_playback_tone_t tone)
     case AUDIO_PLAYBACK_REJECT:
     {
         target_file = file_reject;
+        loop_on_eof = false;
+        break;
+    }
+    case AUDIO_PLAYBACK_NOTIFY:
+    {
+        target_file = file_notify;
         loop_on_eof = false;
         break;
     }

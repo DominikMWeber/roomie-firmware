@@ -161,6 +161,7 @@ void loop()
     case FSM_STATE_INCOMING:
     case FSM_STATE_DURING_CALL:
     case FSM_STATE_OUTGOING:
+    case FSM_STATE_NOTIFY:
     {
         /* Check if WiFi and MQTT are still up, if not notify FSM and change to
          * FSM_STATE_CONNECT. */
@@ -201,6 +202,12 @@ void loop()
         {
             /* Outgoing Call .*/
             call_runtime_outgoing_loop_update();
+            break;
+        }
+        case FSM_STATE_NOTIFY:
+        {
+            /* Notify state completion is supervised in fsm_actions_loop_update.
+             */
             break;
         }
         }
