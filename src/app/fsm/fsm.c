@@ -14,6 +14,7 @@ static fsm_state_t fsm_state_during_call(fsm_event_t const * const e);
 static fsm_state_t fsm_state_outgoing(fsm_event_t const * const e);
 static fsm_state_t fsm_state_connect(fsm_event_t const * const e);
 static fsm_state_t fsm_state_non_recoverable(fsm_event_t const * const e);
+static fsm_state_t fsm_state_notify(fsm_event_t const * const e);
 
 /* ###### Private variables ###### */
 static state_handler state =
@@ -135,6 +136,13 @@ static fsm_state_t fsm_state_ready(fsm_event_t const * const e)
         // NOTE: Relevant transitions are performed in entry function of
         // outgoing state.
         status = TRAN(fsm_state_outgoing, FSM_STATE_OUTGOING);
+        break;
+    }
+    case HOST_NOTIFY_SIG: // Host (this device) requests a notification ->
+                          // notify
+    case PEER_NOTIFY_SIG: // Peer requests a notification -> notify
+    {
+        status = TRAN(fsm_state_notify, FSM_STATE_NOTIFY);
         break;
     }
     case CONN_NO_CONN_SIG:

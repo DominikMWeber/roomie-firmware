@@ -228,6 +228,10 @@ static const char* user_feedback_state_to_str(user_feedback_state_t state)
     {
         return "Non-Recoverable";
     }
+    case USER_FEEDBACK_NOTIFY:
+    {
+        return "Notify";
+    }
     default:
     {
         return "Unknown";

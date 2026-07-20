@@ -13,6 +13,7 @@
 #define __USER_INPUT_H__
 
 #include "btn_drv/btn_drv.h"
+#include <stdbool.h>
 
 #ifdef __cplusplus
 extern "C"
@@ -20,9 +21,10 @@ extern "C"
 #endif
 
 /* ###### Global defines and switches ###### */
-#define FACTORY_RESET_HOLD_TIME_MS 5000
+#define USER_INPUT_FACTORY_RESET_HOLD_TIME_MS 5000
+#define USER_INPUT_NOTIFY_HOLD_TIME_MS        600
 
-#define USER_INPUT_OK 0
+#define USER_INPUT_OK    0
 #define USER_INPUT_ERROR -1
 
     /* ###### Global variables and structs ###### */
@@ -33,10 +35,12 @@ extern "C"
      */
     typedef struct
     {
-        void (*on_positive_pressed)(void);  ///< Callback for green button press
-        void (*on_positive_released)(void); ///< Callback for green button release
-        void (*on_negative)(void);          ///< Callback for red button release
-        void (*on_negative_long)(void);     ///< Callback for long red button press
+        void (*on_positive_pressed)(void);  ///< Callback green button press
+        void (*on_positive_released)(bool); ///< Callback green button release
+        void (*on_positive_long)(void); ///< Callback long green button press
+        void (*on_negative)(void);      ///< Callback red button release
+        void (*on_negative_long)(void); ///< Callback long red button press
+
     } user_input_callbacks_t;
 
     /* ###### Header functions ###### */
@@ -65,12 +69,14 @@ extern "C"
     void user_input_loop_update();
 
     /**
-     * @brief Register callback functions for user input events. Call this once during system initialization.
+     * @brief Register callback functions for user input events. Call this once
+     * during system initialization.
      *
-     * @param[in]   cb  Pointer to callback struct containing all user input event handlers
+     * @param[in]   cb  Pointer to callback struct containing all user input
+     * event handlers
      * @return  void
      */
-    void user_input_register_callbacks(const user_input_callbacks_t *cb);
+    void user_input_register_callbacks(const user_input_callbacks_t* cb);
 
 #ifdef __cplusplus
 }

@@ -44,7 +44,8 @@ static void fsm_handle_notify_exit();
 static void fsm_handle_conn_manager_on_connected();
 static void fsm_handle_conn_manager_on_disconnected();
 static void fsm_handle_user_input_on_positive_pressed();
-static void fsm_handle_user_input_on_positive_released();
+static void fsm_handle_user_input_on_positive_released(bool);
+static void fsm_handle_user_input_on_positive_long();
 static void fsm_handle_user_input_on_negative();
 static void fsm_handle_user_input_on_negative_long();
 static void fsm_handle_coap_on_event(const coap_comm_event_t* event);
@@ -85,6 +86,7 @@ static fsm_callbacks_t fsm_callbacks = {
 static user_input_callbacks_t user_input_callbacks = {
     .on_positive_pressed  = fsm_handle_user_input_on_positive_pressed,
     .on_positive_released = fsm_handle_user_input_on_positive_released,
+    .on_positive_long     = fsm_handle_user_input_on_positive_long,
     .on_negative          = fsm_handle_user_input_on_negative,
     .on_negative_long     = fsm_handle_user_input_on_negative_long,
 };
@@ -365,13 +367,11 @@ static void fsm_handle_conn_manager_on_disconnected()
  */
 static void fsm_handle_user_input_on_positive_pressed()
 {
-    APP_LOGI("User positive input (pressed) callback received");
+    APP_LOGI(
+        "User positive input (pressed, triggered on edge) callback received");
 
     fsm_event_t acc = {.sig = HOST_ACCEPT_SIG, .from_local = true};
     fsm_dispatch(&acc);
-
-    fsm_event_t req = {.sig = HOST_REQUEST_SIG, .from_local = true};
-    fsm_dispatch(&req);
 
     if (fsm_get_state() == FSM_STATE_DURING_CALL)
     {
@@ -382,16 +382,44 @@ static void fsm_handle_user_input_on_positive_pressed()
 /**
  * @brief   User input callback: positive button released.
  *
+ * @param[in]   short_press  True if the button press was short (used for
+ * notification trigger).
+ *
  * Releases push-to-talk sender role during a call.
  */
-static void fsm_handle_user_input_on_positive_released()
+static void fsm_handle_user_input_on_positive_released(bool short_press)
 {
-    APP_LOGI("User positive input (released) callback received");
+    APP_LOGI(
+        "User positive input (released, triggered on edge) callback received: "
+        "short_press=%s",
+        short_press ? "true" : "false");
 
+    /* Push-to-talk logic during call. */
     if (fsm_get_state() == FSM_STATE_DURING_CALL)
     {
         call_runtime_set_role_receiver();
     }
+
+    /* Short button press triggers notification signal in ready state. */
+    if (short_press == true &&
+        fsm_get_state() ==
+            FSM_STATE_READY) // NOTE: Check for state is basically redundant, as
+                             // the FSM ignores the event in other states, but
+                             // it is a safety measure to avoid spamming the FSM
+                             // during calls with realtime requirements.
+    {
+        /* Send notification event. */
+        fsm_event_t evt = {.sig = HOST_NOTIFY_SIG, .from_local = true};
+        fsm_dispatch(&evt);
+    }
+}
+
+static void fsm_handle_user_input_on_positive_long()
+{
+    APP_LOGI("User positive input (long press) callback received");
+
+    fsm_event_t req = {.sig = HOST_REQUEST_SIG, .from_local = true};
+    fsm_dispatch(&req);
 }
 
 /**

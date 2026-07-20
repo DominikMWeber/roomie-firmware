@@ -81,6 +81,7 @@ extern "C"
         FSM_STATE_OUTGOING,        ///<    Requesting a call
         FSM_STATE_NON_RECOVERABLE, ///<    Non-recoverable error state, system
                                    ///<    must reboot
+        FSM_STATE_NOTIFY, ///<    Notify state, triggered by user input or
 
     } fsm_state_id_t;
 
