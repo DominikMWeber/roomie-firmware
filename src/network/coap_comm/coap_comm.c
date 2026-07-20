@@ -32,6 +32,7 @@
 #define PAYLOAD_CALLING 'C'
 #define PAYLOAD_ACCEPT  'A'
 #define PAYLOAD_REJECT  'R'
+#define PAYLOAD_NOTIFY  'N'
 
 /* ###### Private variables ###### */
 
@@ -358,6 +359,11 @@ int coap_comm_publish(coap_comm_tx_type_t type)
         payload = PAYLOAD_REJECT;
         break;
 
+    case COAP_COMM_TX_NOTIFY:
+        path    = "call";
+        payload = PAYLOAD_NOTIFY;
+        break;
+
     default:
         APP_LOGW("Invalid CoAP publish type");
         return COAP_COMM_ERROR;
@@ -450,6 +456,10 @@ void coap_comm_loop_update(void)
 
         case PAYLOAD_REJECT:
             enqueue_event(COAP_COMM_EVT_PEER_REJECT, remote_ip, true);
+            break;
+
+        case PAYLOAD_NOTIFY:
+            enqueue_event(COAP_COMM_EVT_PEER_NOTIFY, remote_ip, true);
             break;
 
         default:

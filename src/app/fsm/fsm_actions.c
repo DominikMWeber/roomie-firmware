@@ -408,9 +408,11 @@ static void fsm_handle_user_input_on_positive_released(bool short_press)
                              // it is a safety measure to avoid spamming the FSM
                              // during calls with realtime requirements.
     {
-        /* Send notification event. */
+        /* Send local and remote notification event. */
         fsm_event_t evt = {.sig = HOST_NOTIFY_SIG, .from_local = true};
         fsm_dispatch(&evt);
+
+        coap_comm_publish(COAP_COMM_TX_NOTIFY);
     }
 }
 
@@ -527,6 +529,11 @@ static void fsm_handle_coap_on_event(const coap_comm_event_t* event)
 
     case COAP_COMM_EVT_PEER_REJECT:
         evt.sig        = PEER_REJECT_SIG;
+        dispatch_event = true;
+        break;
+
+    case COAP_COMM_EVT_PEER_NOTIFY:
+        evt.sig        = PEER_NOTIFY_SIG;
         dispatch_event = true;
         break;
 
