@@ -1,9 +1,9 @@
 /** @file conn_manager.h
  *
- * @brief Connection state management for WiFi, MQTT, and network modules.
+ * @brief Connection state management for WiFi, CoAP, and network modules.
  *
  * Manages the connection lifecycle including WiFi provisioning via captive portal,
- * WiFi connection, network module initialization, and MQTT connection.
+ * WiFi connection, network module initialization, and CoAP connection.
  * Also provides a watchdog function to detect connection losses.
  *
  * @par
@@ -49,7 +49,7 @@ extern "C"
     /**
      * @brief   Main connection loop to be called from the application loop during FSM_STATE_CONNECT.
      *
-     * Handles the connection sequence: provisioning -> WiFi -> module init -> MQTT.
+     * Handles the connection sequence: provisioning -> WiFi -> module init -> CoAP.
      * This function is non-blocking and makes incremental progress through the
      * connection sequence on each call.
      *
@@ -61,7 +61,7 @@ extern "C"
      * @brief   Connection watchdog to detect and report connection losses.
      *
      * Must be called periodically from the application loop during connected states.
-     * Monitors WiFi and MQTT connection status and dispatches FSM events when
+     * Monitors WiFi and CoAP connection status and dispatches FSM events when
      * connection loss is detected.
      *
      * @return  void

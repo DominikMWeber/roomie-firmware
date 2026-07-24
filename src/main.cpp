@@ -152,7 +152,7 @@ void loop()
 
     case FSM_STATE_CONNECT:
     {
-        /* Establish all network services (Credential Webportal, WiFi, MQTT). */
+        /* Establish all network services (Credential Webportal, WiFi, CoAP). */
         conn_manager_loop_update();
         // TODO: Implement app error handling
         // TODO: Connect functions are blocking, this potentially causes the
@@ -167,7 +167,7 @@ void loop()
     case FSM_STATE_OUTGOING:
     case FSM_STATE_NOTIFY:
     {
-        /* Check if WiFi and MQTT are still up, if not notify FSM and change to
+        /* Check if WiFi and CoAP are still up, if not notify FSM and change to
          * FSM_STATE_CONNECT. */
         conn_manager_watchdog_loop_update(); // TODO: Implement app error
                                              // handling
