@@ -159,7 +159,10 @@ starts.
 - [x] Add generated version header to `.gitignore` (`/include/generated/`)
 - [x] Set up `develop` branch
 - [x] Add `CHANGELOG.md` to repo root
-- [ ] Protect `main` on GitHub (require PRs, no direct push) — via `gh api repos/DominikMWeber/roomie-firmware/branches/main/protection`
-- [ ] Review and clean up ~20 pre-Git-Flow feature/experiment branches (merged ones can be deleted)
+- [x] Review and clean up pre-Git-Flow feature/experiment branches (16 merged branches deleted, local + remote)
 - [ ] Add OTA-aware partition table before attempting OTA version-check work
+- Skipped deliberately: branch protection on `main`. Repo is single-author right now, so PR-gating
+  buys little; revisit if/when other contributors join. If wanted later:
+  `gh api repos/DominikMWeber/roomie-firmware/branches/main/protection` (draft the exact rule set
+  and confirm before applying — it's a shared-state change).
 - [ ] Consider fixing `build_embed_html.py`'s same `__name__ == "__main__"` pre-script bug
