@@ -1,0 +1,47 @@
+name: Build Firmware
+
+on:
+  push:
+    branches: [develop, main]
+  pull_request:
+    branches: [develop]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0          # required for git describe
+          submodules: recursive   # required for lib/emb_dsp_lib
+
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cache/pip
+            ~/.platformio/.cache
+          key: ${{ runner.os }}-pio
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install PlatformIO
+        run: pip install --upgrade platformio
+
+      - name: Check for dirty tree
+        run: |
+          VERSION=$(git describe --tags --always --dirty)
+          echo "FW version: $VERSION"
+          if echo "$VERSION" | grep -q dirty; then
+            echo "ERROR: Dirty build"
+            exit 1
+          fi
+
+      - name: Build
+        run: pio run -e roomie
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: firmware
+          path: .pio/build/roomie/*.bin
