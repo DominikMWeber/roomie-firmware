@@ -1,28 +1,23 @@
-# ESP32 Intercom
+# roomie Firmware
 
-## TODOs
+## Versioning & Releases
 
-- `lib/credential_storage/credential_storage.cpp:12` Improve readability of this module
-- `src/main.cpp:17` ++ Check if nested includes are neccessary, check for best practice
-- `src/main.cpp:18` ++ Check driver lib modules for interoperability, refactor them if neccessary
-- `src/main.cpp:19` ++ Check drivers for thread safety
-- `src/main.cpp:20` + Rebranding from 'Intercom' to 'roomie' (MQTT messages, HA, ...)
-- `src/main.cpp:21` + Add ressource dependencies to driver modules
-- `src/main.cpp:22` ++ Streamline code: Check for unneccessary includes, check coding guidelines according to BARR2018 etc., check size_t and datatypes.
-- `src/main.cpp:109` +++ Check if system is failsafe after connection loss in this loop
-- `src/mqtt/mqtt.h:32` Update docstring
-- `src/mqtt/mqtt.cpp:10` WiFi should not appear here
-- `src/mqtt/mqtt.cpp:18` ++ Refactor MQTT messages to topic + payload -> IP address should be payload, not included in topic!!!
-- `src/mqtt/mqtt.cpp:37` +++ move to config file.
-- `src/mqtt/mqtt.cpp:64` WiFi should not appear here
-- `src/mqtt/mqtt.cpp:82` Check error codes
-- `src/fsm/fsm_actions.cpp:119` (Optional) Play start of call sound here
-- `src/fsm/fsm.c:328` Maybe do someting here, I have to think about what to do...
-- `src/audio_io/audio_io.cpp:95` Check non-existent error code
-- `src/call_session/call_session.cpp:47` + Implement proper error handling and recovery
-- `src/call_session/call_session.cpp:53` + Implement proper error handling and recovery
-- `src/call_session/call_session.cpp:72` + Implement proper error handling and recovery
-- `src/call_session/call_session.cpp:86` + Implement proper error handling and recovery
-- `include/credentials.h:4` +++ Provide conventient method for user access here.
-- `scripts/mqtt_broker/roomie_mqtt_handler.py:57` +++ Handle more than 2 devices, ensure robustness
-- `scripts/mqtt_broker/roomie_mqtt_handler.py:171` Put topic at top of file (Optional)
+Every build gets a version string from `git describe --tags --always --dirty` (see
+`generate_fw_version.py` for how this works). Most commits don't need a tag, a tag is only for
+marking an official release:
+
+- **Normal work** happens on `develop` (or a `feature/*` branch that gets merged into `develop`).
+  You don't add a tag here. Builds just show how many commits they are past the last release, like
+  `v0.1.0-3-gabc1234`.
+- **To release a new version**, add a tag:
+  1. Merge `develop` into `main`.
+  2. Tag that commit on `main`:
+     ```bash
+     git tag -a v1.3.2 -m "Release 1.3.2 - fix audio dropout"
+     git push origin v1.3.2
+     ```
+  3. Pushing the tag starts `.github/workflows/release.yml`. It builds the firmware, names it
+     `roomie-v1.3.2.bin`, and creates a GitHub Release with that file attached.
+- You pick the version number yourself (`MAJOR.MINOR.PATCH`), based on what changed: a breaking
+  hardware/protocol change, a new feature that still works with older hardware, or just a bugfix.
+  Nothing picks the next number for you automatically.
