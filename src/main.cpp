@@ -16,6 +16,7 @@
 #include "network/conn_manager/conn_manager.h"
 #include "platform/credential_storage/credential_storage.h"
 #include "platform/user_input/user_input.h"
+#include "version.h"
 
 // TODO: ++ Check driver lib modules for interoperability, refactor them if
 // neccessary
@@ -28,11 +29,14 @@
 /* FSM */
 static fsm_state_id_t fsm_state;
 
+void system_post();
+
 void setup() // Called by Arduino framework
 {
     /* Initialize FSM and its callbacks. */
     fsm_actions_register_actions(); // Register FSM callbacks.
     fsm_init();                     // Initialize system and kick off FSM.
+    system_post();                  // Post-init housekeeping (version log, ...)
 }
 
 extern "C" void system_init()
@@ -107,7 +111,7 @@ extern "C" void system_init()
 
 void system_post()
 {
-    // TODO: system_post() function including fw version logging
+    APP_LOGI("Firmware version: %s", FW_VERSION_STRING);
 }
 
 /**
@@ -148,7 +152,7 @@ void loop()
 
     case FSM_STATE_CONNECT:
     {
-        /* Establish all network services (Credential Webportal, WiFi, MQTT). */
+        /* Establish all network services (Credential Webportal, WiFi, CoAP). */
         conn_manager_loop_update();
         // TODO: Implement app error handling
         // TODO: Connect functions are blocking, this potentially causes the
@@ -163,7 +167,7 @@ void loop()
     case FSM_STATE_OUTGOING:
     case FSM_STATE_NOTIFY:
     {
-        /* Check if WiFi and MQTT are still up, if not notify FSM and change to
+        /* Check if WiFi and CoAP are still up, if not notify FSM and change to
          * FSM_STATE_CONNECT. */
         conn_manager_watchdog_loop_update(); // TODO: Implement app error
                                              // handling

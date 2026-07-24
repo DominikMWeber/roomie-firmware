@@ -1,4 +1,0 @@
-roomie_mqtt_handler:
-  module: roomie_mqtt_handler
-  class: MQTTHandler
-
