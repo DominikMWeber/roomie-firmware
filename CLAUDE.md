@@ -156,11 +156,23 @@ pinned. Locally this is a no-op once a platform version is installed and cached 
 doesn't re-check for updates on every build. But CI's `actions/cache` only covers PlatformIO's
 *download* cache (`~/.platformio/.cache`), not the installed platform files themselves, so every CI
 run does a fresh `Platform Manager: Installing espressif32` and always grabs whatever the current
-latest release is. When espressif32 released `7.0.1`, it apparently renamed/removed the
-`esp32-s3-devkitc-1-n16r8v` board definition (`UnknownBoard` error), breaking CI while local builds
-kept working silently against the already-installed `6.10.0`. Fixed by pinning
-`platform = espressif32@6.10.0` — matches what's actually been validated against this board and
-prevents any future upstream platform release from silently breaking builds again.
+latest release is at that moment, which can differ from whatever got installed locally at some
+earlier point. Pinned to `platform = espressif32@6.10.0` (the version validated against this board)
+so both environments always resolve identically — good practice, but see below for what was
+actually causing the CI failure.
+
+**Gotcha (resolved) — the real cause of the `UnknownBoard` CI failure:** pinning the platform
+version alone did not fix it; the same error recurred with `espressif32@6.10.0` explicitly pinned.
+`board = esp32-s3-devkitc-1-n16r8v` is a **custom board definition**, not one shipped with the
+official `espressif32` platform package at all. It only existed as a JSON file sitting in the
+*global* PlatformIO install
+(`~/.platformio/platforms/espressif32/boards/esp32-s3-devkitc-1-n16r8v.json`), entirely outside the
+git repo — which is why it always worked locally (already sitting there) and always failed on any
+fresh install, CI included, regardless of platform version. Fixed by copying that JSON to a
+project-local `boards/esp32-s3-devkitc-1-n16r8v.json` — PlatformIO automatically picks up custom
+board definitions from a `boards/` directory at the project root, and unlike the global install
+path, this one is tracked in git and travels with the repo. Verified by temporarily hiding the
+global copy and confirming the build still resolves the board from `boards/` alone.
 
 ---
 
