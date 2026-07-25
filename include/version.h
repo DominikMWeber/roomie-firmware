@@ -7,6 +7,10 @@
 #define FW_VERSION_STRING "unknown"
 #endif
 
+/* Shared with fw_update.c so the marker literal can't drift between the
+ * embedding side (this header / version.c) and the scanning side. */
+#define FW_VERSION_MARKER_PREFIX "@(#)FW_VERSION:"
+
 #ifdef __cplusplus
 extern "C"
 {

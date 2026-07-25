@@ -10,6 +10,7 @@
 #include "fsm.h"
 #include "network/coap_comm/coap_comm.h"
 #include "network/conn_manager/conn_manager.h"
+#include "platform/fw_update/fw_update.h"
 #include "platform/user_input/user_input.h"
 
 #include <esp_timer.h> // For measuring timeouts in outgoing call state
@@ -22,6 +23,8 @@
 /* ###### Private functions ###### */
 
 /* Internal transition functions. */
+static void fsm_handle_fw_update_entry();
+static void fsm_handle_fw_update_to_connect();
 static void fsm_handle_incoming_entry();
 static void fsm_handle_incoming_exit();
 static void fsm_handle_incoming_to_ready(bool);
@@ -64,6 +67,8 @@ static int64_t     outgoing_started_at_ms = 0;
 
 static fsm_callbacks_t fsm_callbacks = {
     .on_init                   = system_init,
+    .on_fw_update_entry        = fsm_handle_fw_update_entry,
+    .on_fw_update_to_connect   = fsm_handle_fw_update_to_connect,
     .on_incoming_entry         = fsm_handle_incoming_entry,
     .on_incoming_exit          = fsm_handle_incoming_exit,
     .on_incoming_to_ready      = fsm_handle_incoming_to_ready,
@@ -118,6 +123,41 @@ void fsm_actions_register_actions()
 }
 
 /* ###### Private functions implementation ###### */
+/**
+ * @brief   Entry handler for firmware-update FSM state.
+ */
+static void fsm_handle_fw_update_entry()
+{
+    APP_LOGI("Entering state: [FW Update]");
+
+    /* Performs the fast synchronous checks (candidate presence, version
+     * compare, retry-block check) and, if nothing is warranted, dispatches
+     * FW_UPDATE_DONE_SIG itself before returning. If a flash is warranted,
+     * fw_update_loop_update() (driven from main.cpp's loop()) takes over. */
+    fw_update_check_and_apply();
+}
+
+/**
+ * @brief   Transition action from firmware-update state to connect state.
+ */
+static void fsm_handle_fw_update_to_connect()
+{
+    APP_LOGI("Transition: [FW Update] -> [Connect]");
+
+    /* By this point system_init() has already fully succeeded (all
+     * hardware init: audio, SD card, credential storage, buttons, LED -
+     * none of which depend on WiFi) and the update-check logic itself ran
+     * without crashing. Confirm health here rather than waiting for
+     * FSM_STATE_READY, which is gated behind WiFi captive-portal
+     * provisioning - a human/environment factor unrelated to whether the
+     * update itself succeeded. Waiting that long risks a false rollback:
+     * if the device sits waiting for WiFi credentials and anything causes
+     * a reboot in that window, the bootloader sees "still unconfirmed,
+     * just reset" and rolls back a perfectly good image. No-op if already
+     * confirmed for this boot. */
+    fw_update_confirm_boot_ok();
+}
+
 /**
  * @brief   Entry handler for incoming-call FSM state.
  */

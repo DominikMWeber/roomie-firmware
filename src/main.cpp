@@ -15,20 +15,18 @@
 #include "network/coap_comm/coap_comm.h"
 #include "network/conn_manager/conn_manager.h"
 #include "platform/credential_storage/credential_storage.h"
+#include "platform/fw_update/fw_update.h"
 #include "platform/user_input/user_input.h"
 #include "version.h"
 
 /* FSM */
 static fsm_state_id_t fsm_state;
 
-void system_post();
-
 void setup() // Called by Arduino framework
 {
     /* Initialize FSM and its callbacks. */
     fsm_actions_register_actions(); // Register FSM callbacks.
     fsm_init();                     // Initialize system and kick off FSM.
-    system_post();                  // Post-init housekeeping (version log, ...)
 }
 
 extern "C" void system_init()
@@ -41,6 +39,9 @@ extern "C" void system_init()
     /* Initialize application and base (libs/driver) logging modules. */
     app_log_init();
     app_base_log_init();
+
+    /* First of all, log firmware version (if nothing else works). */
+    APP_LOGI("Firmware version: %s", FW_VERSION_STRING);
 
     /* Initialize user feedback with RGB LED. */
     if (user_feedback_init() != USER_FEEDBACK_OK)
@@ -101,14 +102,13 @@ extern "C" void system_init()
     APP_LOGI("System initialized");
 }
 
-void system_post() { APP_LOGI("Firmware version: %s", FW_VERSION_STRING); }
-
 /**
  * @brief Reset the system. Called by the FSM after manual user reset.
  */
 extern "C" void system_factory_reset()
 {
     credential_storage_clear_wifi();
+    fw_update_clear_history();
 
     delay(1000);
     APP_LOGI("Factory Reset triggered: Restarting device...");
@@ -136,6 +136,15 @@ void loop()
     case FSM_STATE_INIT:
     {
         // Nothing to do - FSM handles init
+        break;
+    }
+
+    case FSM_STATE_FW_UPDATE:
+    {
+        /* Drives the chunked flash-write loop if an update is in progress.
+         * No-ops immediately if fw_update_check_and_apply() already
+         * resolved synchronously (the common no-update-available case). */
+        fw_update_loop_update();
         break;
     }
 
