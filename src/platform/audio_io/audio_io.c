@@ -19,7 +19,6 @@
 
 #if ROOMIE_MIC_TYPE == 1 // PCM1808
 #include "pcm1808_drv/pcm1808_drv.h"
-#include "../../lib/emb_dsp_lib/include/emb_dsp/core/fir.h" // TODO: Replace with decim filter in /chains
 #else                                                       // MIC_I2S
 #include "mic_i2s_drv/mic_i2s_drv.h"
 #endif
