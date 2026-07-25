@@ -194,7 +194,6 @@ starts.
 - [x] Create initial `v0.1.0` tag to bootstrap `git describe`
 - [x] Add generated version header to `.gitignore` (`/include/generated/`)
 - [x] Set up `develop` branch
-- [x] Add `CHANGELOG.md` to repo root
 - [x] Review and clean up pre-Git-Flow feature/experiment branches (16 merged branches deleted, local + remote)
 - [x] Remove unused `lib/emb_dsp_lib` git submodule (was breaking CI; nothing called into it)
 - [ ] Add OTA-aware partition table before attempting OTA version-check work
