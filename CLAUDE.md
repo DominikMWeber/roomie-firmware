@@ -151,6 +151,17 @@ filtering — see the TODO below). If a real cross-repo dependency is ever neede
 a public repo or a PAT stored as a secret and passed to `actions/checkout`'s `token:` field —
 `GITHUB_TOKEN` will not reach across to a different private repo on its own.
 
+**Gotcha (resolved):** `platformio.ini` used to say `platform = espressif32` with no version
+pinned. Locally this is a no-op once a platform version is installed and cached — PlatformIO
+doesn't re-check for updates on every build. But CI's `actions/cache` only covers PlatformIO's
+*download* cache (`~/.platformio/.cache`), not the installed platform files themselves, so every CI
+run does a fresh `Platform Manager: Installing espressif32` and always grabs whatever the current
+latest release is. When espressif32 released `7.0.1`, it apparently renamed/removed the
+`esp32-s3-devkitc-1-n16r8v` board definition (`UnknownBoard` error), breaking CI while local builds
+kept working silently against the already-installed `6.10.0`. Fixed by pinning
+`platform = espressif32@6.10.0` — matches what's actually been validated against this board and
+prevents any future upstream platform release from silently breaking builds again.
+
 ---
 
 ## OTA — deferred
