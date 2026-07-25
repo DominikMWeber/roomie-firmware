@@ -457,11 +457,10 @@ static void fsm_handle_notify_entry()
 {
     APP_LOGI("Entering state: [Notify]");
 
+    /* On failure, call_runtime_start_notify_tone() already dispatches
+     * NON_RECOVERABLE_SIG itself - nothing further to do here. */
     if (call_runtime_start_notify_tone() != CALL_RUNTIME_OK)
     {
-        APP_LOGE("Failed to start notify tone playback.");
-        fsm_event_t evt = {.sig = NOTIFY_FINISHED_SIG, .from_local = true};
-        fsm_dispatch(&evt);
         return;
     }
 
@@ -585,8 +584,10 @@ void fsm_actions_loop_update()
     {
         int notify_status = call_runtime_notify_loop_update();
 
-        if (notify_status == AUDIO_PLAYBACK_EOF ||
-            notify_status == AUDIO_PLAYBACK_ERROR)
+        /* AUDIO_PLAYBACK_ERROR already dispatches NON_RECOVERABLE_SIG inside
+         * call_runtime_notify_loop_update() - only EOF (normal completion)
+         * needs handling here. */
+        if (notify_status == AUDIO_PLAYBACK_EOF)
         {
             fsm_event_t evt = {.sig = NOTIFY_FINISHED_SIG, .from_local = true};
             fsm_dispatch(&evt);

@@ -18,14 +18,6 @@
 #include "platform/user_input/user_input.h"
 #include "version.h"
 
-// TODO: ++ Check driver lib modules for interoperability, refactor them if
-// neccessary
-// TODO: ++ Check drivers for thread safety
-// TODO: + Rebranding from 'Intercom' to 'roomie' (MQTT messages, HA, ...)
-// TODO: + Add ressource dependencies to driver modules
-// TODO: ++ Streamline code: Check for unneccessary includes, check coding
-// guidelines according to BARR2018 etc., check size_t and datatypes.
-
 /* FSM */
 static fsm_state_id_t fsm_state;
 
@@ -109,10 +101,7 @@ extern "C" void system_init()
     APP_LOGI("System initialized");
 }
 
-void system_post()
-{
-    APP_LOGI("Firmware version: %s", FW_VERSION_STRING);
-}
+void system_post() { APP_LOGI("Firmware version: %s", FW_VERSION_STRING); }
 
 /**
  * @brief Reset the system. Called by the FSM after manual user reset.
