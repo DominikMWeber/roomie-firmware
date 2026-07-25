@@ -1,3 +1,0 @@
-[submodule "lib/emb_dsp_lib"]
-	path = lib/emb_dsp_lib
-	url = https://github.com/DominikMWeber/emb_dsp_lib.git

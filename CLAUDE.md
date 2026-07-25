@@ -10,11 +10,11 @@ a proposal — check `git log` / the files referenced below if anything here loo
 
 - **Product:** roomie firmware (ESP32-S3 intercom / smart speaker)
 - **Framework:** PlatformIO, `framework = arduino` (single env: `[env:roomie]` in `platformio.ini`)
-  — there is no ESP-IDF-native `CMakeLists.txt` for the app; the only `CMakeLists.txt` in the repo
-  belongs to the `lib/emb_dsp_lib` git submodule and is unrelated to firmware versioning.
+  — there is no ESP-IDF-native `CMakeLists.txt` for the app.
 - **Language:** C / C++ (pure C throughout except `src/main.cpp` and `conn_manager.cpp`)
 - **Repository:** github.com/DominikMWeber/roomie-firmware (renamed from `esp32-intercom`),
-  Git Flow branching strategy. Has a git submodule: `lib/emb_dsp_lib`.
+  Git Flow branching strategy. No git submodules (the `lib/emb_dsp_lib` submodule was removed —
+  nothing in the firmware actually called into it, see TODO below).
 
 ---
 
@@ -129,14 +129,50 @@ there's no app-level CMake project to set `PROJECT_VER` in. Revisit only if the 
     └── release.yml    ← triggers on v* tag push
 ```
 
-Both workflows use `actions/checkout@v4` with `fetch-depth: 0` (required for `git describe`) AND
-`submodules: recursive` (required for `lib/emb_dsp_lib` — easy to forget and silently break the
-build). Both build via `pio run -e roomie` (the actual, only environment — not a generic placeholder).
+Both workflows use `actions/checkout@v4` with `fetch-depth: 0` (required for `git describe`). Both
+build via `pio run -e roomie` (the actual, only environment — not a generic placeholder).
+
+`release.yml`'s job declares `permissions: contents: write` — GitHub defaults new repos'
+`GITHUB_TOKEN` to read-only, and `softprops/action-gh-release` needs write access to create the
+Release and upload assets; without this the checkout/build steps succeed but release creation
+silently fails.
 
 `release.yml` renames the built binary to `dist/roomie-<version>.bin` (product name `roomie`, not
 the old repo name `esp32-intercom`) and publishes it via `softprops/action-gh-release@v2`.
 
 `build.yml`'s dirty-tree check rejects any build where `git describe` reports `-dirty`.
+
+**Gotcha (resolved):** the repo used to have a `lib/emb_dsp_lib` git submodule that was also
+private, which the default `GITHUB_TOKEN` (scoped only to this repo) couldn't authenticate against
+for submodule checkout — this silently broke CI (`v0.2.0`'s release never produced a `.bin`). The
+submodule was removed entirely once it turned out nothing actually called into it (a single unused
+`#include "fir.h"` in `audio_io.c`, left over from planned-but-never-implemented FIR anti-alias
+filtering — see the TODO below). If a real cross-repo dependency is ever needed again, use either
+a public repo or a PAT stored as a secret and passed to `actions/checkout`'s `token:` field —
+`GITHUB_TOKEN` will not reach across to a different private repo on its own.
+
+**Gotcha (resolved):** `platformio.ini` used to say `platform = espressif32` with no version
+pinned. Locally this is a no-op once a platform version is installed and cached — PlatformIO
+doesn't re-check for updates on every build. But CI's `actions/cache` only covers PlatformIO's
+*download* cache (`~/.platformio/.cache`), not the installed platform files themselves, so every CI
+run does a fresh `Platform Manager: Installing espressif32` and always grabs whatever the current
+latest release is at that moment, which can differ from whatever got installed locally at some
+earlier point. Pinned to `platform = espressif32@6.10.0` (the version validated against this board)
+so both environments always resolve identically — good practice, but see below for what was
+actually causing the CI failure.
+
+**Gotcha (resolved) — the real cause of the `UnknownBoard` CI failure:** pinning the platform
+version alone did not fix it; the same error recurred with `espressif32@6.10.0` explicitly pinned.
+`board = esp32-s3-devkitc-1-n16r8v` is a **custom board definition**, not one shipped with the
+official `espressif32` platform package at all. It only existed as a JSON file sitting in the
+*global* PlatformIO install
+(`~/.platformio/platforms/espressif32/boards/esp32-s3-devkitc-1-n16r8v.json`), entirely outside the
+git repo — which is why it always worked locally (already sitting there) and always failed on any
+fresh install, CI included, regardless of platform version. Fixed by copying that JSON to a
+project-local `boards/esp32-s3-devkitc-1-n16r8v.json` — PlatformIO automatically picks up custom
+board definitions from a `boards/` directory at the project root, and unlike the global install
+path, this one is tracked in git and travels with the repo. Verified by temporarily hiding the
+global copy and confirming the build still resolves the board from `boards/` alone.
 
 ---
 
@@ -160,7 +196,10 @@ starts.
 - [x] Set up `develop` branch
 - [x] Add `CHANGELOG.md` to repo root
 - [x] Review and clean up pre-Git-Flow feature/experiment branches (16 merged branches deleted, local + remote)
+- [x] Remove unused `lib/emb_dsp_lib` git submodule (was breaking CI; nothing called into it)
 - [ ] Add OTA-aware partition table before attempting OTA version-check work
+- [ ] Implement FIR anti-alias filtering in `audio_io.c` (mic 48kHz→16kHz decimation currently has
+  no filter applied at all — the TODO at that line predates the emb_dsp_lib removal)
 - Skipped deliberately: branch protection on `main`. Repo is single-author right now, so PR-gating
   buys little; revisit if/when other contributors join. If wanted later:
   `gh api repos/DominikMWeber/roomie-firmware/branches/main/protection` (draft the exact rule set
