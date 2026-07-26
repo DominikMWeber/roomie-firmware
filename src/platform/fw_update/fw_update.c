@@ -133,7 +133,10 @@ static bool fw_update_extract_candidate_version(FILE* f, char* out_buf,
      * chunk. */
     const size_t safety_len = prefix_len + FW_UPDATE_MAX_VERSION_LEN;
 
-    uint8_t buf[FW_UPDATE_CHUNK_SIZE + FW_UPDATE_MAX_VERSION_LEN];
+    /* Sized for a full chunk read plus the max carry-forward (safety_len),
+     * so `buf + carry_len` can never write past the end of buf. */
+    uint8_t buf[FW_UPDATE_CHUNK_SIZE + FW_UPDATE_MAX_VERSION_LEN +
+                (sizeof(FW_VERSION_MARKER_PREFIX) - 1)];
     size_t  carry_len   = 0;
     bool    eof_reached = false;
 
@@ -502,6 +505,20 @@ fw_update_result_t fw_update_loop_update(void)
 
 void fw_update_confirm_boot_ok(void)
 {
+    /* Confirm the currently-running image as valid whenever we reach this
+     * point (system_init() succeeded), independent of the retry bookkeeping
+     * below - safe/idempotent to call repeatedly or on an already-confirmed
+     * image. This must not be gated behind the fw_update-specific check
+     * below: that check is about *our own* retry-block record, which may
+     * refer to a different image than the one actually running now (e.g.
+     * a candidate the bootloader already rolled back away from). */
+    esp_err_t mark_err = esp_ota_mark_app_valid_cancel_rollback();
+    if (mark_err != ESP_OK)
+    {
+        APP_LOGW("esp_ota_mark_app_valid_cancel_rollback failed: %s",
+                 esp_err_to_name(mark_err));
+    }
+
     nvs_handle_t handle;
 
     if (nvs_open(FW_UPDATE_NVS_NAMESPACE, NVS_READWRITE, &handle) != ESP_OK)
@@ -514,8 +531,18 @@ void fw_update_confirm_boot_ok(void)
 
     if (try_ok_u8 == 0)
     {
-        esp_err_t err = esp_ota_mark_app_valid_cancel_rollback();
-        if (err == ESP_OK)
+        char   last_try[FW_UPDATE_MAX_VERSION_LEN] = {0};
+        size_t len         = sizeof(last_try);
+        bool   has_last_try = (nvs_get_str(handle, FW_UPDATE_NVS_KEY_LAST_TRY,
+                                          last_try, &len) == ESP_OK);
+
+        /* Only confirm/rename if the pending record actually matches the
+         * image running right now. If it doesn't, this is a stale record
+         * from an earlier attempt that never became (or no longer is) the
+         * running image - leave it in place so it keeps blocking that
+         * other version. */
+        if (has_last_try &&
+            strncmp(last_try, FW_VERSION_STRING, sizeof(last_try)) == 0)
         {
             nvs_set_u8(handle, FW_UPDATE_NVS_KEY_TRY_OK, 1);
             nvs_commit(handle);
@@ -526,26 +553,20 @@ void fw_update_confirm_boot_ok(void)
              * from the SD card alone which version was applied. Non-fatal
              * if this fails (e.g. file already gone) - nothing further to
              * do either way. */
-            char   applied_version[FW_UPDATE_MAX_VERSION_LEN] = {0};
-            size_t len = sizeof(applied_version);
-            if (nvs_get_str(handle, FW_UPDATE_NVS_KEY_LAST_TRY, applied_version,
-                            &len) == ESP_OK)
-            {
-                char renamed_path[80];
-                snprintf(renamed_path, sizeof(renamed_path),
-                         FW_UPDATE_APPLIED_PATH_FORMAT, applied_version);
+            char renamed_path[80];
+            snprintf(renamed_path, sizeof(renamed_path),
+                     FW_UPDATE_APPLIED_PATH_FORMAT, last_try);
 
-                if (rename(FW_UPDATE_CANDIDATE_PATH, renamed_path) == 0)
-                {
-                    APP_LOGI("Renamed SD card update file to %s.",
-                             renamed_path);
-                }
+            if (rename(FW_UPDATE_CANDIDATE_PATH, renamed_path) == 0)
+            {
+                APP_LOGI("Renamed SD card update file to %s.", renamed_path);
             }
         }
         else
         {
-            APP_LOGW("esp_ota_mark_app_valid_cancel_rollback failed: %s",
-                     esp_err_to_name(err));
+            APP_LOGD("Pending update record (%s) doesn't match running "
+                     "version %s; leaving retry-block in place.",
+                     has_last_try ? last_try : "?", FW_VERSION_STRING);
         }
     }
     else
