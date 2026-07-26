@@ -30,11 +30,11 @@ void setup() // Called by Arduino framework
 }
 
 /**
- * @brief Minimal init before FSM_STATE_FW_UPDATE can run: Serial + logging
- *        only. Everything else is deferred to system_init_late(), so a
- *        broken peripheral there can never block an SD-card update check.
+ * @brief Early boot: Serial + logging only, so a broken peripheral in
+ *        system_init() can never block an SD-card update check. Called from
+ *        FSM_STATE_BOOT's entry action.
  */
-extern "C" void system_init_early()
+extern "C" void system_boot()
 {
     Serial.begin(115200);
     delay(100);
@@ -48,10 +48,12 @@ extern "C" void system_init_early()
 }
 
 /**
- * @brief Rest of system init, run after the firmware-update check concludes
- *        (from fsm_handle_fw_update_to_connect() in fsm_actions.c).
+ * @brief Main system init (LED, buttons, credential storage, audio/SD,
+ *        network) - run after the firmware-update check concludes, from
+ *        FSM_STATE_INIT's entry action (fsm_handle_init_entry() in
+ *        fsm_actions.c).
  */
-extern "C" void system_init_late()
+extern "C" void system_init()
 {
     app_error_t init_error = APP_ERROR_NONE;
 
@@ -145,24 +147,27 @@ void loop()
 
     switch (fsm_state)
     {
-    case FSM_STATE_INIT:
+    case FSM_STATE_BOOT:
     {
-        // Nothing to do - FSM handles init
+        // Nothing to do - FSM handles boot
         break;
     }
 
     case FSM_STATE_FW_UPDATE:
     {
-        /* Drives the chunked flash-write loop if an update is in progress.
-         * No-ops immediately if fw_update_check_and_apply() already
-         * resolved synchronously (the common no-update-available case).
-         * fw_update itself knows nothing about the FSM, so this dispatches
-         * on its behalf when it reports the update phase concluded. */
+        /* Drives the chunked flash-write loop. fw_update knows nothing
+         * about the FSM, so this dispatches on its behalf when done. */
         if (fw_update_loop_update() == FW_UPDATE_RESULT_DONE)
         {
             fsm_event_t evt = {.sig = FW_UPDATE_DONE_SIG, .from_local = true};
             fsm_dispatch(&evt);
         }
+        break;
+    }
+
+    case FSM_STATE_INIT:
+    {
+        // Nothing to do here - work happens synchronously in the entry action
         break;
     }
 

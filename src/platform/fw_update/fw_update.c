@@ -30,9 +30,9 @@
 #include <sys/stat.h>
 
 /* ###### Private defines ###### */
-#define FW_UPDATE_MOUNT_POINT          SD_DRV_MOUNT_POINT
+#define FW_UPDATE_MOUNT_POINT             SD_DRV_MOUNT_POINT
 #define FW_UPDATE_CANDIDATE_RELATIVE_PATH "/firmware.bin"
-#define FW_UPDATE_CANDIDATE_PATH                                              \
+#define FW_UPDATE_CANDIDATE_PATH                                               \
     FW_UPDATE_MOUNT_POINT FW_UPDATE_CANDIDATE_RELATIVE_PATH
 #define FW_UPDATE_APPLIED_PATH_FORMAT                                          \
     FW_UPDATE_MOUNT_POINT "/firmware-%s.bin.applied"
@@ -296,6 +296,8 @@ fw_update_result_t fw_update_check_and_apply(void)
     if (stat(FW_UPDATE_CANDIDATE_PATH, &st) != 0)
     {
         /* No candidate present - the common case on every normal boot. */
+        APP_LOGI("No SD-card firmware candidate found at %s.",
+                 FW_UPDATE_CANDIDATE_PATH);
         return FW_UPDATE_RESULT_DONE;
     }
 
@@ -307,6 +309,9 @@ fw_update_result_t fw_update_check_and_apply(void)
                  (unsigned)candidate_size);
         return FW_UPDATE_RESULT_DONE;
     }
+
+    APP_LOGI("SD candidate found (%u bytes), checking version...",
+             (unsigned)candidate_size);
 
     FILE* f;
     if (sd_drv_open_file(FW_UPDATE_CANDIDATE_RELATIVE_PATH, &f) != SD_DRV_OK)
@@ -514,7 +519,7 @@ void fw_update_confirm_boot_ok(void)
         {
             nvs_set_u8(handle, FW_UPDATE_NVS_KEY_TRY_OK, 1);
             nvs_commit(handle);
-            APP_LOGI("Firmware update confirmed healthy (reached READY).");
+            APP_LOGI("Firmware update confirmed healthy.");
 
             /* Rename the SD card candidate so it's not re-evaluated (and
              * silently skipped) on every future boot, and so it's clear
@@ -543,6 +548,10 @@ void fw_update_confirm_boot_ok(void)
                      esp_err_to_name(err));
         }
     }
+    else
+    {
+        APP_LOGD("No pending firmware update to confirm.");
+    }
 
     nvs_close(handle);
 }
@@ -560,4 +569,6 @@ void fw_update_clear_history(void)
     nvs_erase_key(handle, FW_UPDATE_NVS_KEY_TRY_OK);
     nvs_commit(handle);
     nvs_close(handle);
+
+    APP_LOGI("Cleared firmware-update retry history.");
 }

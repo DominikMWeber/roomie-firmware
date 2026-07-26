@@ -75,9 +75,13 @@ extern "C"
      */
     typedef enum
     {
-        FSM_STATE_INIT,      ///<    Init state, not relevant for user operation
+        FSM_STATE_BOOT, ///<    Early boot state (Serial + logging only), not
+                        ///<    relevant for user operation
         FSM_STATE_FW_UPDATE, ///<    Checking/applying SD-card firmware update,
-                             ///<    before network init
+                             ///<    before the rest of system init
+        FSM_STATE_INIT, ///<    Rest of system init (LED, buttons, credential
+                        ///<    storage, audio/SD, network), after the
+                        ///<    fw-update check
         FSM_STATE_CONNECT,   ///<    Connecting to network services (both after
                              ///<    init or connection loss)
         FSM_STATE_READY,     ///<    Ready for operation, waiting for user
@@ -113,9 +117,11 @@ extern "C"
      */
     typedef struct
     {
-        void (*on_init)(void);
+        void (*on_boot_entry)(void);
         void (*on_fw_update_entry)(void);
-        void (*on_fw_update_to_connect)(void);
+        void (*on_fw_update_to_init)(void);
+        void (*on_init_entry)(void);
+        void (*on_init_to_connect)(void);
         void (*on_incoming_entry)(void);
         void (*on_incoming_exit)(void);
         void (*on_incoming_to_ready)(bool);
