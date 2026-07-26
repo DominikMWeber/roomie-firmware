@@ -11,9 +11,6 @@
 #define __SD_DRV__H__
 
 #include "base_log.h"
-#include "driver/sdspi_host.h"
-#include "esp_vfs_fat.h"
-#include "sdmmc_cmd.h"
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
@@ -46,43 +43,28 @@ extern "C"
 
     } sd_drv_config_t;
 
-    /**
-     * @brief Struct for handling the SD card driver instance.
-     * Represents the SD card mount and SPI bus (card initialization only, not
-     * file storage).
-     */
-    typedef struct
-    {
-        sdmmc_card_t* card;        ///< SD card object returned by ESP-IDF
-        sdmmc_host_t  host;        ///< SPI host configuration
-        base_log_t    log;         ///< Logging handle for driver messages
-        bool          initialized; ///< Initialization state flag
-
-    } sd_drv_t;
-
     /* ###### Header functions ###### */
 
     /**
-     * @brief Initializes SD card with SPI interface.
+     * @brief Initializes the SD card with SPI interface (singleton — one
+     *        instance owned internally by this module).
      *
-     * @param[out] dev  Driver instance
      * @param[in]  cfg  Configuration
      *
      * @return Error code (0 or -1)
      */
-    int sd_drv_open(sd_drv_t* dev, const sd_drv_config_t* cfg);
+    int sd_drv_open(const sd_drv_config_t* cfg);
 
     /**
      * @brief Opens a file on the SD card for reading.
      *
-     * @param[in]  dev  Driver instance (SD card must be initialized)
      * @param[in]  path Path to the file relative to mount point (e.g.,
      * "/file.txt")
      * @param[out] file FILE pointer on success
      *
      * @return Error code (0 or -1)
      */
-    int sd_drv_open_file(sd_drv_t* dev, const char* path, FILE** file);
+    int sd_drv_open_file(const char* path, FILE** file);
 
     /**
      * @brief Reads bytes from an open file.
@@ -117,11 +99,9 @@ extern "C"
     /**
      * @brief Closes SD card and unmounts filesystem.
      *
-     * @param[inout] dev Driver instance
-     *
      * @return Error code (0 or -1)
      */
-    int sd_drv_close(sd_drv_t* dev);
+    int sd_drv_close(void);
 
 #ifdef __cplusplus
 }

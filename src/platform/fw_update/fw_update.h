@@ -4,10 +4,11 @@
  *
  * Checks for a candidate firmware image on the SD card at boot, and if it is
  * a genuinely newer release (a clean `vX.Y.Z` tag, not a dev/dirty build),
- * flashes it to the inactive OTA partition and reboots into it. Relies on
- * the SD card already being mounted (by audio_playback_init()) and on the
- * board's OTA-capable partition table / bootloader rollback support - see
- * CLAUDE.md for the full design rationale.
+ * flashes it to the inactive OTA partition and reboots into it. Opens the SD
+ * card driver itself (sd_drv_open() is idempotent, so this is a no-op if
+ * audio_playback_init() already mounted it) and relies on the board's
+ * OTA-capable partition table / bootloader rollback support - see CLAUDE.md
+ * for the full design rationale.
  */
 #ifndef __FW_UPDATE_H__
 #define __FW_UPDATE_H__

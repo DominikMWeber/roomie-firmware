@@ -9,6 +9,9 @@
 #ifndef __PERIPHERAL_CONFIG_H__
 #define __PERIPHERAL_CONFIG_H__
 
+#include "logging/app_base_log.h"
+#include "sd_drv/sd_drv.h"
+
 #ifdef __cplusplus
 extern "C"
 {
@@ -52,6 +55,23 @@ extern "C"
 #define SD_SPI_SCK_PIN 11
 #define SD_SPI_CS_PIN 10
 #define SD_CARD_DETECT_PIN 14
+
+/* Single source of truth for the sd_drv config - there is exactly one
+ * physical SD card slot on this board, shared by every caller (audio
+ * playback, firmware update, ...). */
+#define SD_DRV_CONFIG                                                        \
+    ((sd_drv_config_t){                                                     \
+        .miso_pin = SD_SPI_MISO_PIN,                                        \
+        .mosi_pin = SD_SPI_MOSI_PIN,                                        \
+        .clk_pin  = SD_SPI_SCK_PIN,                                         \
+        .cs_pin   = SD_SPI_CS_PIN,                                          \
+        .log =                                                              \
+            {                                                               \
+                .fn    = app_base_log,                                      \
+                .tag   = "drv.sd.spi",                                      \
+                .level = BASE_LOG_INFO,                                     \
+            },                                                              \
+    })
 
 /* Configuration for UDP audio stream */
 #define AUDIO_STREAM_UDP_PORT 4210

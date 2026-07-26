@@ -19,6 +19,7 @@
 #include "esp_system.h"
 #include "nvs.h"
 #include "nvs_flash.h"
+#include "peripheral_config.h"
 #include "sd_drv/sd_drv.h"
 
 #include "freertos/FreeRTOS.h"
@@ -30,8 +31,10 @@
 #include <sys/stat.h>
 
 /* ###### Private defines ###### */
-#define FW_UPDATE_MOUNT_POINT    SD_DRV_MOUNT_POINT
-#define FW_UPDATE_CANDIDATE_PATH FW_UPDATE_MOUNT_POINT "/firmware.bin"
+#define FW_UPDATE_MOUNT_POINT          SD_DRV_MOUNT_POINT
+#define FW_UPDATE_CANDIDATE_RELATIVE_PATH "/firmware.bin"
+#define FW_UPDATE_CANDIDATE_PATH                                              \
+    FW_UPDATE_MOUNT_POINT FW_UPDATE_CANDIDATE_RELATIVE_PATH
 #define FW_UPDATE_APPLIED_PATH_FORMAT                                          \
     FW_UPDATE_MOUNT_POINT "/firmware-%s.bin.applied"
 #define FW_UPDATE_CHUNK_SIZE      4096U
@@ -74,7 +77,7 @@ static void fw_update_abort_and_finish(const char* reason)
 
     if (candidate_file != NULL)
     {
-        fclose(candidate_file);
+        sd_drv_close_file(candidate_file);
         candidate_file = NULL;
     }
 
@@ -143,7 +146,7 @@ static bool fw_update_extract_candidate_version(FILE* f, char* out_buf,
     size_t  carry_len   = 0;
     bool    eof_reached = false;
 
-    if (fseek(f, 0, SEEK_SET) != 0)
+    if (sd_drv_seek(f, 0) != SD_DRV_OK)
     {
         return false;
     }
@@ -154,7 +157,13 @@ static bool fw_update_extract_candidate_version(FILE* f, char* out_buf,
 
         if (!eof_reached)
         {
-            bytes_read = fread(buf + carry_len, 1, FW_UPDATE_CHUNK_SIZE, f);
+            int read_ret =
+                sd_drv_read(f, buf + carry_len, FW_UPDATE_CHUNK_SIZE);
+            if (read_ret < 0)
+            {
+                return false;
+            }
+            bytes_read = (size_t)read_ret;
             if (bytes_read < FW_UPDATE_CHUNK_SIZE)
             {
                 eof_reached = true;
@@ -279,6 +288,19 @@ static void fw_update_persist_attempt(const char* version_str)
 /* ###### Public function implementation ###### */
 void fw_update_check_and_apply(void)
 {
+    const sd_drv_config_t sd_cfg = SD_DRV_CONFIG;
+
+    /* This module's own dependency on the SD card being mounted - does not
+     * rely on audio_playback_init() having run first. sd_drv_open() is
+     * idempotent (guards against double-init), so this is a no-op if the
+     * card is already mounted. */
+    if (sd_drv_open(&sd_cfg) != SD_DRV_OK)
+    {
+        APP_LOGE("Failed to open SD card driver.");
+        fw_update_dispatch_done();
+        return;
+    }
+
     struct stat st;
 
     if (stat(FW_UPDATE_CANDIDATE_PATH, &st) != 0)
@@ -298,8 +320,8 @@ void fw_update_check_and_apply(void)
         return;
     }
 
-    FILE* f = fopen(FW_UPDATE_CANDIDATE_PATH, "rb");
-    if (f == NULL)
+    FILE* f;
+    if (sd_drv_open_file(FW_UPDATE_CANDIDATE_RELATIVE_PATH, &f) != SD_DRV_OK)
     {
         APP_LOGE("Failed to open candidate firmware file.");
         fw_update_dispatch_done();
@@ -311,7 +333,7 @@ void fw_update_check_and_apply(void)
                                              sizeof(candidate_version)))
     {
         APP_LOGW("Ignoring SD candidate: no FW_VERSION marker found.");
-        fclose(f);
+        sd_drv_close_file(f);
         fw_update_dispatch_done();
         return;
     }
@@ -323,7 +345,7 @@ void fw_update_check_and_apply(void)
         APP_LOGW("Ignoring SD candidate: version '%s' is not a clean release "
                  "tag.",
                  candidate_version);
-        fclose(f);
+        sd_drv_close_file(f);
         fw_update_dispatch_done();
         return;
     }
@@ -355,7 +377,7 @@ void fw_update_check_and_apply(void)
         APP_LOGI("SD candidate %s is not newer than running version %s, "
                  "skipping.",
                  candidate_version, FW_VERSION_STRING);
-        fclose(f);
+        sd_drv_close_file(f);
         fw_update_dispatch_done();
         return;
     }
@@ -372,7 +394,7 @@ void fw_update_check_and_apply(void)
                      "Replace the SD card image with a different version, or "
                      "factory-reset, to retry.",
                      candidate_version);
-            fclose(f);
+            sd_drv_close_file(f);
             fw_update_dispatch_done();
             return;
         }
@@ -382,7 +404,7 @@ void fw_update_check_and_apply(void)
     if (target_partition == NULL)
     {
         APP_LOGE("No inactive OTA partition available.");
-        fclose(f);
+        sd_drv_close_file(f);
         fw_update_dispatch_done();
         return;
     }
@@ -393,7 +415,7 @@ void fw_update_check_and_apply(void)
     {
         APP_LOGE("esp_ota_begin failed: %s", esp_err_to_name(err));
         ota_handle = 0;
-        fclose(f);
+        sd_drv_close_file(f);
         fw_update_dispatch_done();
         return;
     }
@@ -403,13 +425,13 @@ void fw_update_check_and_apply(void)
      * record. */
     fw_update_persist_attempt(candidate_version);
 
-    if (fseek(f, 0, SEEK_SET) != 0)
+    if (sd_drv_seek(f, 0) != SD_DRV_OK)
     {
         APP_LOGE("Failed to seek candidate file back to start before "
                  "flashing.");
         esp_ota_abort(ota_handle);
         ota_handle = 0;
-        fclose(f);
+        sd_drv_close_file(f);
         fw_update_dispatch_done();
         return;
     }
@@ -437,13 +459,14 @@ void fw_update_loop_update(void)
         to_read = sizeof(buf);
     }
 
-    size_t bytes_read = fread(buf, 1, to_read, candidate_file);
-    if (bytes_read == 0)
+    int read_ret = sd_drv_read(candidate_file, buf, to_read);
+    if (read_ret <= 0)
     {
         fw_update_abort_and_finish(
             "unexpected short read from SD card during flash");
         return;
     }
+    size_t bytes_read = (size_t)read_ret;
 
     esp_err_t err = esp_ota_write(ota_handle, buf, bytes_read);
     if (err != ESP_OK)
@@ -463,7 +486,7 @@ void fw_update_loop_update(void)
     }
 
     /* Full image transferred. */
-    fclose(candidate_file);
+    sd_drv_close_file(candidate_file);
     candidate_file = NULL;
 
     err        = esp_ota_end(ota_handle);

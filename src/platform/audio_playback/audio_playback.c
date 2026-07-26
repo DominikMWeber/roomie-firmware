@@ -16,7 +16,6 @@
 #include "platform/audio_pipeline/audio_frame.h"
 #include "sd_drv/sd_drv.h"
 
-static sd_drv_t sd_card;              // SD card mount (shared)
 static FILE*    file_incoming = NULL; // File handler for incoming call audio
 static FILE*    file_outgoing = NULL; // File handler for outgoing call audio
 static FILE*    file_startup  = NULL; // File handler for startup audio
@@ -25,57 +24,46 @@ static FILE*    file_notify   = NULL; // File handler for notify audio
 
 int audio_playback_init()
 {
-    const sd_drv_config_t sd_cfg = {
-        .miso_pin = SD_SPI_MISO_PIN,
-        .mosi_pin = SD_SPI_MOSI_PIN,
-        .clk_pin  = SD_SPI_SCK_PIN,
-        .cs_pin   = SD_SPI_CS_PIN,
-        .log =
-            {
-                .fn    = app_base_log,
-                .tag   = "drv.sd.spi",
-                .level = BASE_LOG_INFO,
-            },
-    };
+    const sd_drv_config_t sd_cfg = SD_DRV_CONFIG;
 
     APP_LOGD("Attempting to open SD card driver.");
     // Initialize SD card once (shared for both files)
-    if (sd_drv_open(&sd_card, &sd_cfg) != SD_DRV_OK)
+    if (sd_drv_open(&sd_cfg) != SD_DRV_OK)
     {
         APP_LOGE("Error opening SD card driver.");
         return AUDIO_PLAYBACK_ERROR;
     }
 
     // Open both files separately on the same SD card
-    if (sd_drv_open_file(&sd_card, AUDIO_PLAYBACK_FILE_INCOMING,
-                         &file_incoming) != SD_DRV_OK)
+    if (sd_drv_open_file(AUDIO_PLAYBACK_FILE_INCOMING, &file_incoming) !=
+        SD_DRV_OK)
     {
         APP_LOGE("Error opening audio file on SD card for incoming call.");
         return AUDIO_PLAYBACK_ERROR;
     }
 
-    if (sd_drv_open_file(&sd_card, AUDIO_PLAYBACK_FILE_OUTGOING,
-                         &file_outgoing) != SD_DRV_OK)
+    if (sd_drv_open_file(AUDIO_PLAYBACK_FILE_OUTGOING, &file_outgoing) !=
+        SD_DRV_OK)
     {
         APP_LOGE("Error opening audio file on SD card for outgoing call.");
         return AUDIO_PLAYBACK_ERROR;
     }
 
-    if (sd_drv_open_file(&sd_card, AUDIO_PLAYBACK_FILE_STARTUP,
-                         &file_startup) != SD_DRV_OK)
+    if (sd_drv_open_file(AUDIO_PLAYBACK_FILE_STARTUP, &file_startup) !=
+        SD_DRV_OK)
     {
         APP_LOGE("Error opening audio file on SD card for startup tone.");
         return AUDIO_PLAYBACK_ERROR;
     }
 
-    if (sd_drv_open_file(&sd_card, AUDIO_PLAYBACK_FILE_REJECT, &file_reject) !=
+    if (sd_drv_open_file(AUDIO_PLAYBACK_FILE_REJECT, &file_reject) !=
         SD_DRV_OK)
     {
         APP_LOGE("Error opening audio file on SD card for reject tone.");
         return AUDIO_PLAYBACK_ERROR;
     }
 
-    if (sd_drv_open_file(&sd_card, AUDIO_PLAYBACK_FILE_NOTIFY, &file_notify) !=
+    if (sd_drv_open_file(AUDIO_PLAYBACK_FILE_NOTIFY, &file_notify) !=
         SD_DRV_OK)
     {
         APP_LOGE("Error opening audio file on SD card for notify tone.");
