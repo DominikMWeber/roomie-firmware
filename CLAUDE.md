@@ -220,17 +220,28 @@ previously-failed attempt, it's refused — without this, a crash-before-healthy
 auto-rolled-back by the bootloader only to be immediately re-flashed and re-crash, forever. A
 different version string is not blocked by this; `system_factory_reset()` also clears this history.
 
+**Boot ordering: `FSM_STATE_FW_UPDATE` runs before most of system init, not after.** `main.cpp`'s
+old single `system_init()` is split into `system_init_early()` (Serial + logging only — the FSM's
+`on_init` callback) and `system_init_late()` (audio, SD, credential storage, buttons, LED, network —
+run from `fsm_handle_fw_update_to_connect()`, *after* the update check concludes). `fw_update.c`
+owns its own SD dependency (`sd_drv_open()` is idempotent), so it only ever needed
+`system_init_early()` to have run. This ordering means a broken peripheral in `system_init_late()`
+can never prevent an SD-card update from being checked — an update is always given a chance to run
+and potentially fix the very regression that would otherwise strand the device in
+`NON_RECOVERABLE_SIG` before ever reaching the update check.
+
 **Health check = reaching `FSM_STATE_CONNECT`** (the `FW_UPDATE` → `CONNECT` transition), not
 `FSM_STATE_READY`. Deliberately *not* gated on WiFi/CoAP actually coming up: `FSM_STATE_CONNECT`
 handles "provisioning → WiFi → module init → CoAP" (`conn_manager.h`), which can block indefinitely
 on a human completing captive-portal WiFi setup — a human/environment factor with nothing to do
 with whether the update itself succeeded. ESP-IDF's rollback fires on *any* reboot while still
 unconfirmed, not just a crash, so waiting for `READY` risks a false rollback of a perfectly good
-image if anything resets the device while it's sitting in the provisioning portal. By the time
-`FW_UPDATE` transitions to `CONNECT`, `system_init()` has already fully succeeded (audio, SD card,
-credential storage, buttons, LED — none of which depend on WiFi), which is a meaningful enough
-"this firmware boots and works" signal on its own. Hooked into `fsm_handle_fw_update_to_connect()`
-in `fsm_actions.c`.
+image if anything resets the device while it's sitting in the provisioning portal. `system_init_late()`
+runs and must fully succeed (audio, SD card, credential storage, buttons, LED — none of which depend
+on WiFi) immediately before `FW_UPDATE` transitions to `CONNECT`, which is a meaningful enough "this
+firmware boots and works" signal on its own; a `system_init_late()` failure dispatches
+`NON_RECOVERABLE_SIG` itself and skips confirming the image healthy. Hooked into
+`fsm_handle_fw_update_to_connect()` in `fsm_actions.c`.
 
 **No hardware-in-the-loop testing exists** — this was validated by design/code review and a local
 build only; the crash-rollback path in particular needs manual verification on real hardware before

@@ -57,7 +57,8 @@ fsm_handle_coap_on_event_dropped(coap_comm_event_type_t dropped_type);
 static void fsm_reset_peer_ip_lock();
 
 /* ###### Private variables ###### */
-extern void system_init(); // in main.cpp
+extern void system_init_early(); // in main.cpp
+extern void system_init_late();  // in main.cpp
 
 /* Source of truth for current call peer identity within app/FSM context. */
 static bool        peer_ip_locked         = false;
@@ -66,7 +67,7 @@ static bool        startup_tone_requested = false;
 static int64_t     outgoing_started_at_ms = 0;
 
 static fsm_callbacks_t fsm_callbacks = {
-    .on_init                   = system_init,
+    .on_init                   = system_init_early,
     .on_fw_update_entry        = fsm_handle_fw_update_entry,
     .on_fw_update_to_connect   = fsm_handle_fw_update_to_connect,
     .on_incoming_entry         = fsm_handle_incoming_entry,
@@ -130,11 +131,9 @@ static void fsm_handle_fw_update_entry()
 {
     APP_LOGI("Entering state: [FW Update]");
 
-    /* Performs the fast synchronous checks (candidate presence, version
-     * compare, retry-block check). If nothing is warranted, dispatch
-     * FW_UPDATE_DONE_SIG ourselves. If a flash was armed instead,
-     * fw_update_loop_update() (driven from main.cpp's loop()) takes over -
-     * fw_update itself knows nothing about the FSM. */
+    /* If no flash was inserted, dispatch FW_UPDATE_DONE_SIG ourselves -
+     * fw_update knows nothing about the FSM. Otherwise fw_update_loop_update()
+     * (driven from main.cpp's loop()) takes over. */
     if (fw_update_check_and_apply() == FW_UPDATE_RESULT_DONE)
     {
         fsm_event_t evt = {.sig = FW_UPDATE_DONE_SIG, .from_local = true};
@@ -149,17 +148,21 @@ static void fsm_handle_fw_update_to_connect()
 {
     APP_LOGI("Transition: [FW Update] -> [Connect]");
 
-    /* By this point system_init() has already fully succeeded (all
-     * hardware init: audio, SD card, credential storage, buttons, LED -
-     * none of which depend on WiFi) and the update-check logic itself ran
-     * without crashing. Confirm health here rather than waiting for
-     * FSM_STATE_READY, which is gated behind WiFi captive-portal
-     * provisioning - a human/environment factor unrelated to whether the
-     * update itself succeeded. Waiting that long risks a false rollback:
-     * if the device sits waiting for WiFi credentials and anything causes
-     * a reboot in that window, the bootloader sees "still unconfirmed,
-     * just reset" and rolls back a perfectly good image. No-op if already
-     * confirmed for this boot. */
+    /* Rest of system init runs here, after the update check, so a broken
+     * peripheral can never block a rescue update. May dispatch
+     * NON_RECOVERABLE_SIG itself on failure. */
+    system_init_late();
+
+    if (fsm_get_state() == FSM_STATE_NON_RECOVERABLE)
+    {
+        return; /* Already parked - don't confirm a failed image healthy. */
+    }
+
+    /* Confirm health here, not at FSM_STATE_READY: that's gated behind WiFi
+     * captive-portal provisioning, and a reboot while waiting on a human
+     * there would trigger a false bootloader rollback of a good image.
+     * system_init_late() has already fully succeeded by this point. No-op
+     * if already confirmed. */
     fw_update_confirm_boot_ok();
 }
 

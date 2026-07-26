@@ -40,8 +40,7 @@ void fsm_init()
     /* Check that this function is only called after system start up. */
     if (state == &fsm_state_init)
     {
-        (*state)((fsm_event_t*)0); // Call function for initial state
-        (*state)(&entry_event);    // Enter ready state
+        fsm_dispatch(&entry_event);
     }
 }
 
@@ -70,8 +69,9 @@ fsm_state_id_t fsm_get_state() { return current_state_id; }
 /* ###### Private functions implementation ###### */
 static fsm_state_t fsm_state_init(fsm_event_t const * const e)
 {
-    /* On entry to init state */
-    if (e == (fsm_event_t const * const)0)
+    switch (e->sig)
+    {
+    case ENTRY_SIG:
     {
         if (fsm_cb && fsm_cb->on_init)
         {
@@ -91,15 +91,10 @@ static fsm_state_t fsm_state_init(fsm_event_t const * const e)
                     FSM_STATE_FW_UPDATE); // Automatic transition to fw update
                                           // check, before connecting
     }
-
-    /* Handle further signals while in init state */
-    switch (e->sig)
-    {
     case NON_RECOVERABLE_SIG:
     {
         return TRAN(fsm_state_non_recoverable, FSM_STATE_NON_RECOVERABLE);
     }
-    case ENTRY_SIG:
     case EXIT_SIG:
     {
         return HANDLED_STATE;
@@ -132,6 +127,17 @@ static fsm_state_t fsm_state_fw_update(fsm_event_t const * const e)
         {
             fsm_cb->on_fw_update_to_connect();
         }
+
+        /*
+         * on_fw_update_to_connect() may dispatch NON_RECOVERABLE_SIG and
+         * change the current state. If so, do not overwrite it here.
+         */
+        if (state != &fsm_state_fw_update)
+        {
+            status = HANDLED_STATE;
+            break;
+        }
+
         status = TRAN(fsm_state_connect, FSM_STATE_CONNECT);
         break;
     }

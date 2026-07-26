@@ -15,11 +15,12 @@
  * caller (fsm_actions.c / main.cpp) is responsible for dispatching
  * FW_UPDATE_DONE_SIG when a result indicates the update phase has concluded.
  *
- * No failure here ever leads to NON_RECOVERABLE_SIG. By the time this module
- * runs, system_init() has already proven the running firmware boots and
- * works - every failure below (bad/missing candidate, SD/OTA errors) is
- * about the optional update attempt, never about the already-working image,
- * so it always just falls back to continuing on the current firmware.
+ * Runs right after system_init_early() (Serial + logging only), before the
+ * rest of system init (system_init_late()) - so an update can rescue a
+ * device even if a later peripheral's init is broken. No failure here ever
+ * leads to NON_RECOVERABLE_SIG itself: it's always about the optional
+ * update attempt, never the running image, so boot just continues on the
+ * current firmware.
  */
 #ifndef __FW_UPDATE_H__
 #define __FW_UPDATE_H__

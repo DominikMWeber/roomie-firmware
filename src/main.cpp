@@ -29,10 +29,13 @@ void setup() // Called by Arduino framework
     fsm_init();                     // Initialize system and kick off FSM.
 }
 
-extern "C" void system_init()
+/**
+ * @brief Minimal init before FSM_STATE_FW_UPDATE can run: Serial + logging
+ *        only. Everything else is deferred to system_init_late(), so a
+ *        broken peripheral there can never block an SD-card update check.
+ */
+extern "C" void system_init_early()
 {
-    app_error_t init_error = APP_ERROR_NONE;
-
     Serial.begin(115200);
     delay(100);
 
@@ -42,6 +45,15 @@ extern "C" void system_init()
 
     /* First of all, log firmware version (if nothing else works). */
     APP_LOGI("Firmware version: %s", FW_VERSION_STRING);
+}
+
+/**
+ * @brief Rest of system init, run after the firmware-update check concludes
+ *        (from fsm_handle_fw_update_to_connect() in fsm_actions.c).
+ */
+extern "C" void system_init_late()
+{
+    app_error_t init_error = APP_ERROR_NONE;
 
     /* Initialize user feedback with RGB LED. */
     if (user_feedback_init() != USER_FEEDBACK_OK)
