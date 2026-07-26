@@ -131,10 +131,15 @@ static void fsm_handle_fw_update_entry()
     APP_LOGI("Entering state: [FW Update]");
 
     /* Performs the fast synchronous checks (candidate presence, version
-     * compare, retry-block check) and, if nothing is warranted, dispatches
-     * FW_UPDATE_DONE_SIG itself before returning. If a flash is warranted,
-     * fw_update_loop_update() (driven from main.cpp's loop()) takes over. */
-    fw_update_check_and_apply();
+     * compare, retry-block check). If nothing is warranted, dispatch
+     * FW_UPDATE_DONE_SIG ourselves. If a flash was armed instead,
+     * fw_update_loop_update() (driven from main.cpp's loop()) takes over -
+     * fw_update itself knows nothing about the FSM. */
+    if (fw_update_check_and_apply() == FW_UPDATE_RESULT_DONE)
+    {
+        fsm_event_t evt = {.sig = FW_UPDATE_DONE_SIG, .from_local = true};
+        fsm_dispatch(&evt);
+    }
 }
 
 /**

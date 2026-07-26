@@ -9,6 +9,17 @@
  * audio_playback_init() already mounted it) and relies on the board's
  * OTA-capable partition table / bootloader rollback support - see CLAUDE.md
  * for the full design rationale.
+ *
+ * This module sits below the application layer and knows nothing about the
+ * FSM: its public functions report outcome via return status only. The
+ * caller (fsm_actions.c / main.cpp) is responsible for dispatching
+ * FW_UPDATE_DONE_SIG when a result indicates the update phase has concluded.
+ *
+ * No failure here ever leads to NON_RECOVERABLE_SIG. By the time this module
+ * runs, system_init() has already proven the running firmware boots and
+ * works - every failure below (bad/missing candidate, SD/OTA errors) is
+ * about the optional update attempt, never about the already-working image,
+ * so it always just falls back to continuing on the current firmware.
  */
 #ifndef __FW_UPDATE_H__
 #define __FW_UPDATE_H__
@@ -19,33 +30,49 @@ extern "C"
 #endif
 
     /**
+     * @brief   Outcome of a fw_update_check_and_apply() /
+     *          fw_update_loop_update() call.
+     */
+    typedef enum
+    {
+        FW_UPDATE_RESULT_IDLE,        ///< Nothing to do - no dispatch needed.
+        FW_UPDATE_RESULT_IN_PROGRESS, ///< Flash in progress - keep calling
+                                       ///< fw_update_loop_update().
+        FW_UPDATE_RESULT_DONE, ///< Update phase concluded (no candidate,
+                                ///< ineligible, or failed) - caller should
+                                ///< dispatch FW_UPDATE_DONE_SIG.
+    } fw_update_result_t;
+
+    /**
      * @brief   Check the SD card for a candidate firmware image and, if
      *          eligible, begin flashing it.
      *
      * Called once, from fsm_handle_fw_update_entry() on entering
      * FSM_STATE_FW_UPDATE. Performs the fast synchronous checks (candidate
-     * presence, version extraction/comparison, retry-block check). If no
-     * flash is warranted, dispatches FW_UPDATE_DONE_SIG itself before
-     * returning. If a flash is warranted, arms internal state and returns
-     * without dispatching anything - fw_update_loop_update() takes over.
+     * presence, version extraction/comparison, retry-block check).
      *
-     * @return  void
+     * @return  FW_UPDATE_RESULT_DONE if no flash is warranted (caller should
+     *          dispatch FW_UPDATE_DONE_SIG), or FW_UPDATE_RESULT_IN_PROGRESS
+     *          if a flash was armed and fw_update_loop_update() should now
+     *          be driven.
      */
-    void fw_update_check_and_apply(void);
+    fw_update_result_t fw_update_check_and_apply(void);
 
     /**
      * @brief   Drive the chunked flash-write process, one bounded step at a
      *          time.
      *
      * Called every iteration of main.cpp's loop() while
-     * fsm_get_state() == FSM_STATE_FW_UPDATE. No-op if no flash is in
-     * progress. On completion: reboots directly (never returns) on success,
-     * or dispatches FW_UPDATE_DONE_SIG on a recoverable failure to let boot
-     * continue on the current firmware.
+     * fsm_get_state() == FSM_STATE_FW_UPDATE.
      *
-     * @return  void
+     * @return  FW_UPDATE_RESULT_IDLE if no flash is in progress,
+     *          FW_UPDATE_RESULT_IN_PROGRESS if more chunks remain, or
+     *          FW_UPDATE_RESULT_DONE on a recoverable failure (caller should
+     *          dispatch FW_UPDATE_DONE_SIG to let boot continue on the
+     *          current firmware). On success this reboots directly and never
+     *          returns.
      */
-    void fw_update_loop_update(void);
+    fw_update_result_t fw_update_loop_update(void);
 
     /**
      * @brief   Confirm the running image is healthy, cancelling any pending

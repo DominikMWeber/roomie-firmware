@@ -12,7 +12,6 @@
 #include "logging/app_base_log.h"
 #include "logging/app_log.h"
 
-#include "app/fsm/fsm.h" // TODO: Remove dependency on FSM from this module, make it generic and reusable
 #include "version.h"
 
 #include "esp_ota_ops.h"
@@ -54,18 +53,11 @@ static size_t                 bytes_written     = 0;
 static bool                   flash_in_progress = false;
 
 /* ###### Private functions ###### */
-static void fw_update_dispatch_done(void)
-{
-    fsm_event_t evt = {.sig = FW_UPDATE_DONE_SIG,
-                       .from_local =
-                           true}; // TODO: Remove dependency on FSM from this
-                                  // module, make it generic and reusable
-    fsm_dispatch(&evt);
-}
 
 /**
- * @brief   Abort any in-progress flash attempt and hand control back to the
- *          FSM (continue booting on the current firmware).
+ * @brief   Abort any in-progress flash attempt and reset internal state so
+ *          boot can continue on the current firmware. Caller is responsible
+ *          for reporting FW_UPDATE_RESULT_DONE to the application layer.
  */
 static void fw_update_abort_and_finish(const char* reason)
 {
@@ -84,7 +76,6 @@ static void fw_update_abort_and_finish(const char* reason)
     flash_in_progress = false;
 
     APP_LOGE("Firmware update aborted: %s", reason);
-    fw_update_dispatch_done();
 }
 
 /**
@@ -286,7 +277,7 @@ static void fw_update_persist_attempt(const char* version_str)
 }
 
 /* ###### Public function implementation ###### */
-void fw_update_check_and_apply(void)
+fw_update_result_t fw_update_check_and_apply(void)
 {
     const sd_drv_config_t sd_cfg = SD_DRV_CONFIG;
 
@@ -297,8 +288,7 @@ void fw_update_check_and_apply(void)
     if (sd_drv_open(&sd_cfg) != SD_DRV_OK)
     {
         APP_LOGE("Failed to open SD card driver.");
-        fw_update_dispatch_done();
-        return;
+        return FW_UPDATE_RESULT_DONE;
     }
 
     struct stat st;
@@ -306,8 +296,7 @@ void fw_update_check_and_apply(void)
     if (stat(FW_UPDATE_CANDIDATE_PATH, &st) != 0)
     {
         /* No candidate present - the common case on every normal boot. */
-        fw_update_dispatch_done();
-        return;
+        return FW_UPDATE_RESULT_DONE;
     }
 
     candidate_size = (size_t)st.st_size;
@@ -316,16 +305,14 @@ void fw_update_check_and_apply(void)
     {
         APP_LOGW("Ignoring SD candidate: implausibly small (%u bytes).",
                  (unsigned)candidate_size);
-        fw_update_dispatch_done();
-        return;
+        return FW_UPDATE_RESULT_DONE;
     }
 
     FILE* f;
     if (sd_drv_open_file(FW_UPDATE_CANDIDATE_RELATIVE_PATH, &f) != SD_DRV_OK)
     {
         APP_LOGE("Failed to open candidate firmware file.");
-        fw_update_dispatch_done();
-        return;
+        return FW_UPDATE_RESULT_DONE;
     }
 
     char candidate_version[FW_UPDATE_MAX_VERSION_LEN] = {0};
@@ -334,8 +321,7 @@ void fw_update_check_and_apply(void)
     {
         APP_LOGW("Ignoring SD candidate: no FW_VERSION marker found.");
         sd_drv_close_file(f);
-        fw_update_dispatch_done();
-        return;
+        return FW_UPDATE_RESULT_DONE;
     }
 
     int cand_major, cand_minor, cand_patch;
@@ -346,8 +332,7 @@ void fw_update_check_and_apply(void)
                  "tag.",
                  candidate_version);
         sd_drv_close_file(f);
-        fw_update_dispatch_done();
-        return;
+        return FW_UPDATE_RESULT_DONE;
     }
 
     int  run_major, run_minor, run_patch;
@@ -378,8 +363,7 @@ void fw_update_check_and_apply(void)
                  "skipping.",
                  candidate_version, FW_VERSION_STRING);
         sd_drv_close_file(f);
-        fw_update_dispatch_done();
-        return;
+        return FW_UPDATE_RESULT_DONE;
     }
 
     char last_try[FW_UPDATE_MAX_VERSION_LEN] = {0};
@@ -395,8 +379,7 @@ void fw_update_check_and_apply(void)
                      "factory-reset, to retry.",
                      candidate_version);
             sd_drv_close_file(f);
-            fw_update_dispatch_done();
-            return;
+            return FW_UPDATE_RESULT_DONE;
         }
     }
 
@@ -405,8 +388,7 @@ void fw_update_check_and_apply(void)
     {
         APP_LOGE("No inactive OTA partition available.");
         sd_drv_close_file(f);
-        fw_update_dispatch_done();
-        return;
+        return FW_UPDATE_RESULT_DONE;
     }
 
     esp_err_t err =
@@ -416,8 +398,7 @@ void fw_update_check_and_apply(void)
         APP_LOGE("esp_ota_begin failed: %s", esp_err_to_name(err));
         ota_handle = 0;
         sd_drv_close_file(f);
-        fw_update_dispatch_done();
-        return;
+        return FW_UPDATE_RESULT_DONE;
     }
 
     /* Persist retry-guard BEFORE writing any flash data, so a mid-flash
@@ -432,8 +413,7 @@ void fw_update_check_and_apply(void)
         esp_ota_abort(ota_handle);
         ota_handle = 0;
         sd_drv_close_file(f);
-        fw_update_dispatch_done();
-        return;
+        return FW_UPDATE_RESULT_DONE;
     }
 
     candidate_file    = f;
@@ -443,13 +423,14 @@ void fw_update_check_and_apply(void)
     APP_LOGI("Flashing firmware update %s -> %s (%u bytes)...",
              FW_VERSION_STRING, candidate_version, (unsigned)candidate_size);
     /* fw_update_loop_update() takes over from here. */
+    return FW_UPDATE_RESULT_IN_PROGRESS;
 }
 
-void fw_update_loop_update(void)
+fw_update_result_t fw_update_loop_update(void)
 {
     if (flash_in_progress == false)
     {
-        return;
+        return FW_UPDATE_RESULT_IDLE;
     }
 
     uint8_t buf[FW_UPDATE_CHUNK_SIZE];
@@ -464,7 +445,7 @@ void fw_update_loop_update(void)
     {
         fw_update_abort_and_finish(
             "unexpected short read from SD card during flash");
-        return;
+        return FW_UPDATE_RESULT_DONE;
     }
     size_t bytes_read = (size_t)read_ret;
 
@@ -475,14 +456,15 @@ void fw_update_loop_update(void)
         snprintf(reason, sizeof(reason), "esp_ota_write failed: %s",
                  esp_err_to_name(err));
         fw_update_abort_and_finish(reason);
-        return;
+        return FW_UPDATE_RESULT_DONE;
     }
 
     bytes_written += bytes_read;
 
     if (bytes_written < candidate_size)
     {
-        return; /* more chunks needed on subsequent loop() calls */
+        return FW_UPDATE_RESULT_IN_PROGRESS; /* more chunks needed on
+                                                 subsequent loop() calls */
     }
 
     /* Full image transferred. */
@@ -496,8 +478,7 @@ void fw_update_loop_update(void)
         flash_in_progress = false;
         APP_LOGE("esp_ota_end failed (image validation failed): %s",
                  esp_err_to_name(err));
-        fw_update_dispatch_done();
-        return;
+        return FW_UPDATE_RESULT_DONE;
     }
 
     err = esp_ota_set_boot_partition(target_partition);
@@ -505,8 +486,7 @@ void fw_update_loop_update(void)
     {
         flash_in_progress = false;
         APP_LOGE("esp_ota_set_boot_partition failed: %s", esp_err_to_name(err));
-        fw_update_dispatch_done();
-        return;
+        return FW_UPDATE_RESULT_DONE;
     }
 
     APP_LOGI(

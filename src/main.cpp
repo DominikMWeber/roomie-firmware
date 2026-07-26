@@ -143,8 +143,14 @@ void loop()
     {
         /* Drives the chunked flash-write loop if an update is in progress.
          * No-ops immediately if fw_update_check_and_apply() already
-         * resolved synchronously (the common no-update-available case). */
-        fw_update_loop_update();
+         * resolved synchronously (the common no-update-available case).
+         * fw_update itself knows nothing about the FSM, so this dispatches
+         * on its behalf when it reports the update phase concluded. */
+        if (fw_update_loop_update() == FW_UPDATE_RESULT_DONE)
+        {
+            fsm_event_t evt = {.sig = FW_UPDATE_DONE_SIG, .from_local = true};
+            fsm_dispatch(&evt);
+        }
         break;
     }
 
