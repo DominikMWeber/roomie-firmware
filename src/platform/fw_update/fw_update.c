@@ -12,13 +12,14 @@
 #include "logging/app_base_log.h"
 #include "logging/app_log.h"
 
-#include "app/fsm/fsm.h"
+#include "app/fsm/fsm.h" // TODO: Remove dependency on FSM from this module, make it generic and reusable
 #include "version.h"
 
 #include "esp_ota_ops.h"
 #include "esp_system.h"
 #include "nvs.h"
 #include "nvs_flash.h"
+#include "sd_drv/sd_drv.h"
 
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
@@ -29,9 +30,10 @@
 #include <sys/stat.h>
 
 /* ###### Private defines ###### */
-#define FW_UPDATE_MOUNT_POINT           "/sdcard"
-#define FW_UPDATE_CANDIDATE_PATH        FW_UPDATE_MOUNT_POINT "/firmware.bin"
-#define FW_UPDATE_APPLIED_PATH_FORMAT   FW_UPDATE_MOUNT_POINT "/firmware-%s.bin.applied"
+#define FW_UPDATE_MOUNT_POINT    SD_DRV_MOUNT_POINT
+#define FW_UPDATE_CANDIDATE_PATH FW_UPDATE_MOUNT_POINT "/firmware.bin"
+#define FW_UPDATE_APPLIED_PATH_FORMAT                                          \
+    FW_UPDATE_MOUNT_POINT "/firmware-%s.bin.applied"
 #define FW_UPDATE_CHUNK_SIZE      4096U
 #define FW_UPDATE_MIN_IMAGE_SIZE  (64U * 1024U)
 #define FW_UPDATE_MAX_VERSION_LEN 32U
@@ -51,7 +53,10 @@ static bool                   flash_in_progress = false;
 /* ###### Private functions ###### */
 static void fw_update_dispatch_done(void)
 {
-    fsm_event_t evt = {.sig = FW_UPDATE_DONE_SIG, .from_local = true};
+    fsm_event_t evt = {.sig = FW_UPDATE_DONE_SIG,
+                       .from_local =
+                           true}; // TODO: Remove dependency on FSM from this
+                                  // module, make it generic and reusable
     fsm_dispatch(&evt);
 }
 
@@ -513,10 +518,10 @@ void fw_update_confirm_boot_ok(void)
              * from the SD card alone which version was applied. Non-fatal
              * if this fails (e.g. file already gone) - nothing further to
              * do either way. */
-            char applied_version[FW_UPDATE_MAX_VERSION_LEN] = {0};
+            char   applied_version[FW_UPDATE_MAX_VERSION_LEN] = {0};
             size_t len = sizeof(applied_version);
-            if (nvs_get_str(handle, FW_UPDATE_NVS_KEY_LAST_TRY,
-                             applied_version, &len) == ESP_OK)
+            if (nvs_get_str(handle, FW_UPDATE_NVS_KEY_LAST_TRY, applied_version,
+                            &len) == ESP_OK)
             {
                 char renamed_path[80];
                 snprintf(renamed_path, sizeof(renamed_path),
