@@ -37,10 +37,10 @@ extern "C"
     {
         FW_UPDATE_RESULT_IDLE,        ///< Nothing to do - no dispatch needed.
         FW_UPDATE_RESULT_IN_PROGRESS, ///< Flash in progress - keep calling
-                                       ///< fw_update_loop_update().
-        FW_UPDATE_RESULT_DONE, ///< Update phase concluded (no candidate,
-                                ///< ineligible, or failed) - caller should
-                                ///< dispatch FW_UPDATE_DONE_SIG.
+                                      ///< fw_update_loop_update().
+        FW_UPDATE_RESULT_DONE,        ///< Update phase concluded (no candidate,
+                               ///< ineligible, or failed) - caller should
+                               ///< dispatch FW_UPDATE_DONE_SIG.
     } fw_update_result_t;
 
     /**

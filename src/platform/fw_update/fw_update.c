@@ -34,8 +34,6 @@
 #define FW_UPDATE_CANDIDATE_RELATIVE_PATH "/firmware.bin"
 #define FW_UPDATE_CANDIDATE_PATH                                               \
     FW_UPDATE_MOUNT_POINT FW_UPDATE_CANDIDATE_RELATIVE_PATH
-#define FW_UPDATE_APPLIED_PATH_FORMAT                                          \
-    FW_UPDATE_MOUNT_POINT "/firmware-%s.bin.applied"
 #define FW_UPDATE_CHUNK_SIZE      4096U
 #define FW_UPDATE_MIN_IMAGE_SIZE  (64U * 1024U)
 #define FW_UPDATE_MAX_VERSION_LEN 32U
@@ -200,9 +198,18 @@ static bool fw_update_extract_candidate_version(FILE* f, char* out_buf,
                     out_buf[copy_len] = c;
                     copy_len++;
                 }
-                out_buf[copy_len] = '\0';
 
-                return (copy_len > 0);
+                if (copy_len > 0)
+                {
+                    out_buf[copy_len] = '\0';
+                    return true;
+                }
+
+                /* Empty match - e.g. the bare FW_VERSION_MARKER_PREFIX
+                 * literal this module itself uses (with nothing after it),
+                 * also present somewhere else in this binary. Not a real
+                 * marker; keep searching for one that actually has a
+                 * version attached. */
             }
         }
 
@@ -225,6 +232,11 @@ static bool fw_update_extract_candidate_version(FILE* f, char* out_buf,
 
 /**
  * @brief   Read the persisted last-attempted-version + its outcome.
+ *
+ * Retry-loop prevention: paired with fw_update_persist_attempt() and
+ * fw_update_confirm_boot_ok() so a candidate that flashes but crashes
+ * before reaching CONNECT (rolled back by the bootloader) doesn't get
+ * re-flashed and re-crash forever.
  *
  * @return  true if a "last_try" value exists (out_version/out_try_ok are
  *          only meaningful if this returns true).
@@ -260,8 +272,10 @@ static bool fw_update_get_last_try(char* out_version, size_t out_version_len,
 /**
  * @brief   Persist "we are about to attempt this version, outcome unknown".
  *
- * Must be called before any flash data is written, so a mid-flash power
- * loss still leaves a correct, conservative "treat as blocked" record.
+ * Write half of the retry-loop-prevention record read by
+ * fw_update_get_last_try() - see its doc comment. Must be called before any
+ * flash data is written, so a mid-flash power loss still leaves a correct,
+ * conservative "treat as blocked" record.
  */
 static void fw_update_persist_attempt(const char* version_str)
 {
@@ -505,13 +519,9 @@ fw_update_result_t fw_update_loop_update(void)
 
 void fw_update_confirm_boot_ok(void)
 {
-    /* Confirm the currently-running image as valid whenever we reach this
-     * point (system_init() succeeded), independent of the retry bookkeeping
-     * below - safe/idempotent to call repeatedly or on an already-confirmed
-     * image. This must not be gated behind the fw_update-specific check
-     * below: that check is about *our own* retry-block record, which may
-     * refer to a different image than the one actually running now (e.g.
-     * a candidate the bootloader already rolled back away from). */
+    /* Always mark the image we're running right now as good. Do this every
+     * time, not just below when the retry-block record matches - that
+     * record might be about a different (older) image, not this one. */
     esp_err_t mark_err = esp_ota_mark_app_valid_cancel_rollback();
     if (mark_err != ESP_OK)
     {
@@ -532,15 +542,15 @@ void fw_update_confirm_boot_ok(void)
     if (try_ok_u8 == 0)
     {
         char   last_try[FW_UPDATE_MAX_VERSION_LEN] = {0};
-        size_t len         = sizeof(last_try);
+        size_t len                                 = sizeof(last_try);
         bool   has_last_try = (nvs_get_str(handle, FW_UPDATE_NVS_KEY_LAST_TRY,
-                                          last_try, &len) == ESP_OK);
+                                           last_try, &len) == ESP_OK);
 
-        /* Only confirm/rename if the pending record actually matches the
-         * image running right now. If it doesn't, this is a stale record
-         * from an earlier attempt that never became (or no longer is) the
-         * running image - leave it in place so it keeps blocking that
-         * other version. */
+        /* Only confirm if the pending record actually matches the image
+         * running right now. If it doesn't, this is a stale record from an
+         * earlier attempt that never became (or no longer is) the running
+         * image - leave it in place so it keeps blocking that other
+         * version. */
         if (has_last_try &&
             strncmp(last_try, FW_VERSION_STRING, sizeof(last_try)) == 0)
         {
@@ -548,18 +558,13 @@ void fw_update_confirm_boot_ok(void)
             nvs_commit(handle);
             APP_LOGI("Firmware update confirmed healthy.");
 
-            /* Rename the SD card candidate so it's not re-evaluated (and
-             * silently skipped) on every future boot, and so it's clear
-             * from the SD card alone which version was applied. Non-fatal
-             * if this fails (e.g. file already gone) - nothing further to
-             * do either way. */
-            char renamed_path[80];
-            snprintf(renamed_path, sizeof(renamed_path),
-                     FW_UPDATE_APPLIED_PATH_FORMAT, last_try);
-
-            if (rename(FW_UPDATE_CANDIDATE_PATH, renamed_path) == 0)
+            /* Remove the SD card candidate so it's not re-evaluated (and
+             * silently skipped) on every future boot. Non-fatal if this
+             * fails (e.g. file already gone) - nothing further to do
+             * either way. */
+            if (remove(FW_UPDATE_CANDIDATE_PATH) == 0)
             {
-                APP_LOGI("Renamed SD card update file to %s.", renamed_path);
+                APP_LOGI("Removed applied SD card update file.");
             }
         }
         else

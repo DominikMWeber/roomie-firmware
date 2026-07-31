@@ -246,6 +246,19 @@ a meaningful enough "this firmware boots and works" signal on its own; a `system
 dispatches `NON_RECOVERABLE_SIG` itself and skips confirming the image healthy. Hooked into
 `fsm_handle_init_entry()`/`fsm_handle_init_to_connect()` in `fsm_actions.c`.
 
+**SD-card content beyond `firmware.bin` is not versioned or migrated by this mechanism.** If a new
+firmware version changes what other SD-card content it expects (e.g. renamed/reformatted audio
+files consumed by `audio_playback_init()`), that mismatch surfaces as an ordinary `system_init()`
+failure (`APP_ERROR_CALL_RUNTIME_INIT`) → `NON_RECOVERABLE_SIG`, indistinguishable from any other
+init failure. The bootloader rolls back to the previous firmware, and the retry-loop-prevention
+guard then permanently blocks that exact version string — even after the SD card content is fixed
+- it has no way to tell "this firmware is broken" apart from "this firmware's SD-card content
+wasn't updated to match." This is accepted as-is, not a bug to fix: a firmware update that changes
+the SD-card content contract must ship the matching content in the same manual update pass (the
+user is already touching the SD card to place the new `.bin`), and a retry after fixing a missed
+content update needs a newly tagged version - same as any other blocked version, per the
+"Retry-loop prevention" note above.
+
 **No hardware-in-the-loop testing exists** — this was validated by design/code review and a local
 build only; the crash-rollback path in particular needs manual verification on real hardware before
 being trusted (build a deliberately-broken test image, confirm the bootloader rollback + retry
