@@ -15,40 +15,47 @@
 #include "network/coap_comm/coap_comm.h"
 #include "network/conn_manager/conn_manager.h"
 #include "platform/credential_storage/credential_storage.h"
+#include "platform/fw_update/fw_update.h"
 #include "platform/user_input/user_input.h"
 #include "version.h"
 
-// TODO: ++ Check driver lib modules for interoperability, refactor them if
-// neccessary
-// TODO: ++ Check drivers for thread safety
-// TODO: + Rebranding from 'Intercom' to 'roomie' (MQTT messages, HA, ...)
-// TODO: + Add ressource dependencies to driver modules
-// TODO: ++ Streamline code: Check for unneccessary includes, check coding
-// guidelines according to BARR2018 etc., check size_t and datatypes.
-
 /* FSM */
 static fsm_state_id_t fsm_state;
-
-void system_post();
 
 void setup() // Called by Arduino framework
 {
     /* Initialize FSM and its callbacks. */
     fsm_actions_register_actions(); // Register FSM callbacks.
     fsm_init();                     // Initialize system and kick off FSM.
-    system_post();                  // Post-init housekeeping (version log, ...)
 }
 
-extern "C" void system_init()
+/**
+ * @brief Early boot: Serial + logging only, so a broken peripheral in
+ *        system_init() can never block an SD-card update check. Called from
+ *        FSM_STATE_BOOT's entry action.
+ */
+extern "C" void system_boot()
 {
-    app_error_t init_error = APP_ERROR_NONE;
-
     Serial.begin(115200);
     delay(100);
 
     /* Initialize application and base (libs/driver) logging modules. */
     app_log_init();
     app_base_log_init();
+
+    /* First of all, log firmware version (if nothing else works). */
+    APP_LOGI("Firmware version: %s", FW_VERSION_STRING);
+}
+
+/**
+ * @brief Main system init (LED, buttons, credential storage, audio/SD,
+ *        network) - run after the firmware-update check concludes, from
+ *        FSM_STATE_INIT's entry action (fsm_handle_init_entry() in
+ *        fsm_actions.c).
+ */
+extern "C" void system_init()
+{
+    app_error_t init_error = APP_ERROR_NONE;
 
     /* Initialize user feedback with RGB LED. */
     if (user_feedback_init() != USER_FEEDBACK_OK)
@@ -109,17 +116,13 @@ extern "C" void system_init()
     APP_LOGI("System initialized");
 }
 
-void system_post()
-{
-    APP_LOGI("Firmware version: %s", FW_VERSION_STRING);
-}
-
 /**
  * @brief Reset the system. Called by the FSM after manual user reset.
  */
 extern "C" void system_factory_reset()
 {
     credential_storage_clear_wifi();
+    fw_update_clear_history();
 
     delay(1000);
     APP_LOGI("Factory Reset triggered: Restarting device...");
@@ -144,9 +147,27 @@ void loop()
 
     switch (fsm_state)
     {
+    case FSM_STATE_BOOT:
+    {
+        // Nothing to do - FSM handles boot
+        break;
+    }
+
+    case FSM_STATE_FW_UPDATE:
+    {
+        /* Drives the chunked flash-write loop. fw_update knows nothing
+         * about the FSM, so this dispatches on its behalf when done. */
+        if (fw_update_loop_update() == FW_UPDATE_RESULT_DONE)
+        {
+            fsm_event_t evt = {.sig = FW_UPDATE_DONE_SIG, .from_local = true};
+            fsm_dispatch(&evt);
+        }
+        break;
+    }
+
     case FSM_STATE_INIT:
     {
-        // Nothing to do - FSM handles init
+        // Nothing to do here - work happens synchronously in the entry action
         break;
     }
 

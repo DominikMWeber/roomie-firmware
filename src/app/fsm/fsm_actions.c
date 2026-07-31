@@ -10,6 +10,7 @@
 #include "fsm.h"
 #include "network/coap_comm/coap_comm.h"
 #include "network/conn_manager/conn_manager.h"
+#include "platform/fw_update/fw_update.h"
 #include "platform/user_input/user_input.h"
 
 #include <esp_timer.h> // For measuring timeouts in outgoing call state
@@ -22,6 +23,11 @@
 /* ###### Private functions ###### */
 
 /* Internal transition functions. */
+static void fsm_handle_boot_entry();
+static void fsm_handle_fw_update_entry();
+static void fsm_handle_fw_update_to_init();
+static void fsm_handle_init_entry();
+static void fsm_handle_init_to_connect();
 static void fsm_handle_incoming_entry();
 static void fsm_handle_incoming_exit();
 static void fsm_handle_incoming_to_ready(bool);
@@ -54,6 +60,7 @@ fsm_handle_coap_on_event_dropped(coap_comm_event_type_t dropped_type);
 static void fsm_reset_peer_ip_lock();
 
 /* ###### Private variables ###### */
+extern void system_boot(); // in main.cpp
 extern void system_init(); // in main.cpp
 
 /* Source of truth for current call peer identity within app/FSM context. */
@@ -63,7 +70,11 @@ static bool        startup_tone_requested = false;
 static int64_t     outgoing_started_at_ms = 0;
 
 static fsm_callbacks_t fsm_callbacks = {
-    .on_init                   = system_init,
+    .on_boot_entry             = fsm_handle_boot_entry,
+    .on_fw_update_entry        = fsm_handle_fw_update_entry,
+    .on_fw_update_to_init      = fsm_handle_fw_update_to_init,
+    .on_init_entry             = fsm_handle_init_entry,
+    .on_init_to_connect        = fsm_handle_init_to_connect,
     .on_incoming_entry         = fsm_handle_incoming_entry,
     .on_incoming_exit          = fsm_handle_incoming_exit,
     .on_incoming_to_ready      = fsm_handle_incoming_to_ready,
@@ -118,6 +129,75 @@ void fsm_actions_register_actions()
 }
 
 /* ###### Private functions implementation ###### */
+/**
+ * @brief   Entry handler for boot FSM state.
+ */
+static void fsm_handle_boot_entry()
+{
+    APP_LOGI("Entering state: [Boot]");
+
+    system_boot();
+}
+
+/**
+ * @brief   Entry handler for firmware-update FSM state.
+ */
+static void fsm_handle_fw_update_entry()
+{
+    APP_LOGI("Entering state: [FW Update]");
+
+    /* If no flash was inserted, dispatch FW_UPDATE_DONE_SIG ourselves -
+     * fw_update knows nothing about the FSM. Otherwise fw_update_loop_update()
+     * (driven from main.cpp's loop()) takes over. */
+    if (fw_update_check_and_apply() == FW_UPDATE_RESULT_DONE)
+    {
+        fsm_event_t evt = {.sig = FW_UPDATE_DONE_SIG, .from_local = true};
+        fsm_dispatch(&evt);
+    }
+}
+
+/**
+ * @brief   Transition action from firmware-update state to init state.
+ */
+static void fsm_handle_fw_update_to_init()
+{
+    APP_LOGI("Transition: [FW Update] -> [Init]");
+}
+
+/**
+ * @brief   Entry handler for init FSM state.
+ */
+static void fsm_handle_init_entry()
+{
+    APP_LOGI("Entering state: [Init]");
+
+    /* Rest of system init runs here, after the update check, so a broken
+     * peripheral can never block a rescue update. May dispatch
+     * NON_RECOVERABLE_SIG itself on failure. */
+    system_init();
+
+    if (fsm_get_state() == FSM_STATE_NON_RECOVERABLE)
+    {
+        return; /* Already parked - don't confirm a failed image healthy. */
+    }
+
+    fsm_event_t evt = {.sig = INIT_DONE_SIG, .from_local = true};
+    fsm_dispatch(&evt);
+}
+
+/**
+ * @brief   Transition action from init state to connect state.
+ */
+static void fsm_handle_init_to_connect()
+{
+    APP_LOGI("Transition: [Init] -> [Connect]");
+
+    /* Confirm health here, not at FSM_STATE_READY - that's gated behind WiFi
+     * provisioning, and a reboot while waiting on a human there would
+     * trigger a false bootloader rollback of a good image. */
+    fw_update_confirm_boot_ok();
+}
+
 /**
  * @brief   Entry handler for incoming-call FSM state.
  */
@@ -457,11 +537,10 @@ static void fsm_handle_notify_entry()
 {
     APP_LOGI("Entering state: [Notify]");
 
+    /* On failure, call_runtime_start_notify_tone() already dispatches
+     * NON_RECOVERABLE_SIG itself - nothing further to do here. */
     if (call_runtime_start_notify_tone() != CALL_RUNTIME_OK)
     {
-        APP_LOGE("Failed to start notify tone playback.");
-        fsm_event_t evt = {.sig = NOTIFY_FINISHED_SIG, .from_local = true};
-        fsm_dispatch(&evt);
         return;
     }
 
@@ -585,8 +664,10 @@ void fsm_actions_loop_update()
     {
         int notify_status = call_runtime_notify_loop_update();
 
-        if (notify_status == AUDIO_PLAYBACK_EOF ||
-            notify_status == AUDIO_PLAYBACK_ERROR)
+        /* AUDIO_PLAYBACK_ERROR already dispatches NON_RECOVERABLE_SIG inside
+         * call_runtime_notify_loop_update() - only EOF (normal completion)
+         * needs handling here. */
+        if (notify_status == AUDIO_PLAYBACK_EOF)
         {
             fsm_event_t evt = {.sig = NOTIFY_FINISHED_SIG, .from_local = true};
             fsm_dispatch(&evt);

@@ -8,4 +8,4 @@
 
 #include "version.h"
 
-const char fw_version_marker[] = "@(#)FW_VERSION:" FW_VERSION_STRING;
+const char fw_version_marker[] = FW_VERSION_MARKER_PREFIX FW_VERSION_STRING;

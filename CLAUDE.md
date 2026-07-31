@@ -176,13 +176,93 @@ global copy and confirming the build still resolves the board from `boards/` alo
 
 ---
 
-## OTA — deferred
+## Firmware Updates (SD-card OTA)
 
-No OTA-aware partition table exists yet (`platformio.ini` has no `board_build.partitions`, so the
-board's default partition table is used, which is not OTA-capable with `ota_0`/`ota_1`/`otadata`).
-OTA version-checking via `esp_app_get_description()` is not actionable until this is set up. This
-is an explicitly deferred follow-up, not forgotten — needs its own scoped task before OTA work
-starts.
+Implemented in `src/platform/fw_update/` (pure C, no Arduino dependency — only ESP-IDF headers,
+deliberately, so it needs no changes if the project ever ports off `framework = arduino`). On boot,
+a new `FSM_STATE_FW_UPDATE` (entered between `FSM_STATE_INIT` and `FSM_STATE_CONNECT`, before any
+network activity) checks the SD card root for `firmware.bin`; if it's eligible, flashes it to the
+inactive OTA partition and reboots.
+
+**The partition table needed no changes.** The board's implicit default
+(`~/.platformio/packages/framework-arduinoespressif32/tools/partitions/default_16MB.csv`, referenced
+by `boards/esp32-s3-devkitc-1-n16r8v.json`) already defines `otadata`/`app0`(`ota_0`)/`app1`(`ota_1`)
+alongside the existing `nvs` partition — this repo's earlier assumption that OTA needed its own
+partition table work (see the old TODO this replaced) was wrong; it was never checked against what
+the board's default actually contained.
+
+**Bootloader-level automatic rollback is already enabled**
+(`CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE=1`/`CONFIG_APP_ROLLBACK_ENABLE=y` in the bundled sdkconfig).
+If a freshly-flashed image crashes/resets before the app calls
+`esp_ota_mark_app_valid_cancel_rollback()`, the bootloader itself reboots back into the previous
+good image — no app-level "which image do I boot" logic needed for that part.
+
+**Version comes from `FW_VERSION_STRING`/`fw_version_marker`, not `esp_app_desc_t`.** Confirmed
+`esp_ota_get_partition_description()` returns Espressif's generic precompiled
+`arduino-lib-builder`/`v4.4.7-dirty` banner under this Arduino/PlatformIO build, not anything about
+this project — this project's own version marker (already built for `strings`-based extraction) is
+the only correct source of truth. A candidate `.bin` on the SD card carries the same embedded
+`FW_VERSION_MARKER_PREFIX` (`"@(#)FW_VERSION:"`, `include/version.h`) marker; `fw_update.c` scans
+the raw file bytes for it (chunked, with an overlap window across chunk boundaries) rather than
+executing or trusting the file's name.
+
+**Eligibility policy:** only an exact clean `vMAJOR.MINOR.PATCH` tag (no `-N-gHASH`/`-dirty`
+suffix) is ever auto-flashed, and only if numerically newer than the running version — except if
+the *running* firmware is itself a dev build (no valid number to compare), in which case any
+clean-tagged candidate is accepted unconditionally, since a dev build was never meant to stay on
+production hardware.
+
+**Retry-loop prevention:** a separate NVS namespace (`"fwupdate"`, via raw `nvs.h` — not Arduino's
+`Preferences`, kept pure C on purpose) persists the last-attempted version string and whether it
+was confirmed healthy, written *before* any flash data is written (so a mid-flash power loss still
+leaves a safely conservative "treat as blocked" record). If a candidate's version exactly matches a
+previously-failed attempt, it's refused — without this, a crash-before-healthy image would get
+auto-rolled-back by the bootloader only to be immediately re-flashed and re-crash, forever. A
+different version string is not blocked by this; `system_factory_reset()` also clears this history.
+
+**Boot ordering: three FSM states — `BOOT` → `FW_UPDATE` → `INIT` → `CONNECT`.** `main.cpp`'s old
+single `system_init()` is split into `system_boot()` (Serial + logging only — `FSM_STATE_BOOT`'s
+`on_boot_entry` callback) and `system_init()` (audio, SD, credential storage, buttons, LED,
+network — `FSM_STATE_INIT`'s `on_init_entry` callback, dispatching the (previously unused)
+`INIT_DONE_SIG` on success). `fw_update.c` owns its own SD dependency (`sd_drv_open()` is
+idempotent), so it only ever needed `system_boot()` to have run. This ordering means a broken
+peripheral in `system_init()` can never prevent an SD-card update from being checked — an
+update is always given a chance to run and potentially fix the very regression that would otherwise
+strand the device in `NON_RECOVERABLE_SIG` before ever reaching the update check. `FSM_STATE_INIT`
+was introduced as its own proper state (rather than folding `system_init()` into a transition
+action) so init logic lives in an entry action, not hidden inside a same-named `_to_connect`
+transition function.
+
+**Health check = reaching `FSM_STATE_CONNECT`** (the `INIT` → `CONNECT` transition), not
+`FSM_STATE_READY`. Deliberately *not* gated on WiFi/CoAP actually coming up: `FSM_STATE_CONNECT`
+handles "provisioning → WiFi → module init → CoAP" (`conn_manager.h`), which can block indefinitely
+on a human completing captive-portal WiFi setup — a human/environment factor with nothing to do
+with whether the update itself succeeded. ESP-IDF's rollback fires on *any* reboot while still
+unconfirmed, not just a crash, so waiting for `READY` risks a false rollback of a perfectly good
+image if anything resets the device while it's sitting in the provisioning portal. `system_init()`
+runs and must fully succeed (audio, SD card, credential storage, buttons, LED — none of which depend
+on WiFi) as `FSM_STATE_INIT`'s entry action, immediately before transitioning to `CONNECT`, which is
+a meaningful enough "this firmware boots and works" signal on its own; a `system_init()` failure
+dispatches `NON_RECOVERABLE_SIG` itself and skips confirming the image healthy. Hooked into
+`fsm_handle_init_entry()`/`fsm_handle_init_to_connect()` in `fsm_actions.c`.
+
+**SD-card content beyond `firmware.bin` is not versioned or migrated by this mechanism.** If a new
+firmware version changes what other SD-card content it expects (e.g. renamed/reformatted audio
+files consumed by `audio_playback_init()`), that mismatch surfaces as an ordinary `system_init()`
+failure (`APP_ERROR_CALL_RUNTIME_INIT`) → `NON_RECOVERABLE_SIG`, indistinguishable from any other
+init failure. The bootloader rolls back to the previous firmware, and the retry-loop-prevention
+guard then permanently blocks that exact version string — even after the SD card content is fixed
+- it has no way to tell "this firmware is broken" apart from "this firmware's SD-card content
+wasn't updated to match." This is accepted as-is, not a bug to fix: a firmware update that changes
+the SD-card content contract must ship the matching content in the same manual update pass (the
+user is already touching the SD card to place the new `.bin`), and a retry after fixing a missed
+content update needs a newly tagged version - same as any other blocked version, per the
+"Retry-loop prevention" note above.
+
+**No hardware-in-the-loop testing exists** — this was validated by design/code review and a local
+build only; the crash-rollback path in particular needs manual verification on real hardware before
+being trusted (build a deliberately-broken test image, confirm the bootloader rollback + retry
+block both fire as expected — see the plan's verification section for the full test sequence).
 
 ---
 
@@ -194,10 +274,11 @@ starts.
 - [x] Create initial `v0.1.0` tag to bootstrap `git describe`
 - [x] Add generated version header to `.gitignore` (`/include/generated/`)
 - [x] Set up `develop` branch
-- [x] Add `CHANGELOG.md` to repo root
 - [x] Review and clean up pre-Git-Flow feature/experiment branches (16 merged branches deleted, local + remote)
 - [x] Remove unused `lib/emb_dsp_lib` git submodule (was breaking CI; nothing called into it)
-- [ ] Add OTA-aware partition table before attempting OTA version-check work
+- [x] SD-card firmware updater (`src/platform/fw_update/`) — see "Firmware Updates (SD-card OTA)"
+  above. **Needs manual hardware testing before it can be trusted** (no HIL CI exists) — in
+  particular the crash-rollback + retry-block path.
 - [ ] Implement FIR anti-alias filtering in `audio_io.c` (mic 48kHz→16kHz decimation currently has
   no filter applied at all — the TODO at that line predates the emb_dsp_lib removal)
 - Skipped deliberately: branch protection on `main`. Repo is single-author right now, so PR-gating

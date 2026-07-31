@@ -50,6 +50,10 @@ extern "C"
         HOST_NOTIFY_SIG,     ///<    Signal for this device is notifying
         PEER_NOTIFY_SIG,     ///<    Signal for peer device is notifying
         NOTIFY_FINISHED_SIG, ///<    Signal for notification finished
+        // Firmware update
+        FW_UPDATE_DONE_SIG, ///<    Signal for fw update check/apply finished
+                            ///<    (no-op or handled failure), proceed to
+                            ///<    connect
 
     } fsm_signal_t;
 
@@ -71,12 +75,18 @@ extern "C"
      */
     typedef enum
     {
-        FSM_STATE_INIT,     ///<    Init state, not relevant for user operation
-        FSM_STATE_CONNECT,  ///<    Connecting to network services (both after
-                            ///<    init or connection loss)
-        FSM_STATE_READY,    ///<    Ready for operation, waiting for user
-                            ///<    interaction
-        FSM_STATE_INCOMING, ///<    Incoming call
+        FSM_STATE_BOOT, ///<    Early boot state (Serial + logging only), not
+                        ///<    relevant for user operation
+        FSM_STATE_FW_UPDATE, ///<    Checking/applying SD-card firmware update,
+                             ///<    before the rest of system init
+        FSM_STATE_INIT, ///<    Rest of system init (LED, buttons, credential
+                        ///<    storage, audio/SD, network), after the
+                        ///<    fw-update check
+        FSM_STATE_CONNECT,   ///<    Connecting to network services (both after
+                             ///<    init or connection loss)
+        FSM_STATE_READY,     ///<    Ready for operation, waiting for user
+                             ///<    interaction
+        FSM_STATE_INCOMING,  ///<    Incoming call
         FSM_STATE_DURING_CALL,     ///<    In a call
         FSM_STATE_OUTGOING,        ///<    Requesting a call
         FSM_STATE_NON_RECOVERABLE, ///<    Non-recoverable error state, system
@@ -107,7 +117,11 @@ extern "C"
      */
     typedef struct
     {
-        void (*on_init)(void);
+        void (*on_boot_entry)(void);
+        void (*on_fw_update_entry)(void);
+        void (*on_fw_update_to_init)(void);
+        void (*on_init_entry)(void);
+        void (*on_init_to_connect)(void);
         void (*on_incoming_entry)(void);
         void (*on_incoming_exit)(void);
         void (*on_incoming_to_ready)(bool);
