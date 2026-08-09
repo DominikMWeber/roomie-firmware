@@ -49,6 +49,7 @@ static void fsm_handle_notify_exit();
 /* Callback functions linked to external modules. */
 static void fsm_handle_conn_manager_on_connected();
 static void fsm_handle_conn_manager_on_disconnected();
+static void fsm_handle_conn_manager_on_init_call_runtime();
 static void fsm_handle_user_input_on_positive_pressed();
 static void fsm_handle_user_input_on_positive_released(bool);
 static void fsm_handle_user_input_on_positive_long();
@@ -103,8 +104,9 @@ static user_input_callbacks_t user_input_callbacks = {
 };
 
 static conn_manager_callbacks_t conn_manager_callbacks = {
-    .on_connected    = fsm_handle_conn_manager_on_connected,
-    .on_disconnected = fsm_handle_conn_manager_on_disconnected,
+    .on_connected         = fsm_handle_conn_manager_on_connected,
+    .on_disconnected      = fsm_handle_conn_manager_on_disconnected,
+    .on_init_call_runtime = fsm_handle_conn_manager_on_init_call_runtime,
 };
 
 static coap_comm_callbacks_t coap_comm_callbacks = {
@@ -426,6 +428,20 @@ static void fsm_handle_conn_manager_on_connected()
 
     fsm_event_t evt = {.sig = CONN_ESTABLISHED_SIG, .from_local = true};
     fsm_dispatch(&evt);
+}
+
+/**
+ * @brief   Connection manager callback: network modules finished
+ * initialization.
+ */
+static void fsm_handle_conn_manager_on_init_call_runtime()
+{
+    APP_LOGI("\"Module Init Complete\" callback received");
+
+    if (call_runtime_init_stream() != CALL_RUNTIME_OK)
+    {
+        APP_LOGE("Failed to initialize call runtime stream");
+    }
 }
 
 /**

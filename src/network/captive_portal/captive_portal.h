@@ -2,9 +2,10 @@
  *
  * @brief Captive portal for WiFi credential provisioning.
  *
- * Provides an HTTP-based captive portal that allows users to input WiFi credentials
- * when the device has no stored WiFi configuration. The device enters AP mode,
- * hosts a web server, and redirects all HTTP requests to a credential input form.
+ * Provides an HTTP-based captive portal that allows users to input WiFi
+ * credentials when the device has no stored WiFi configuration. The device
+ * enters AP mode, hosts a web server, and redirects all HTTP requests to a
+ * credential input form.
  *
  * @par
  * COPYRIGHT NOTICE: (c) 2025 Dominik Weber. All rights reserved.
@@ -13,6 +14,7 @@
 #define __CAPTIVE_PORTAL_H__
 
 #include <stdbool.h>
+#include <stddef.h>
 
 #ifdef __cplusplus
 extern "C"
@@ -20,8 +22,8 @@ extern "C"
 #endif
 
 /* ###### Global defines and switches ###### */
-#define CAPTIVE_PORTAL_OK 0
-#define CAPTIVE_PORTAL_ERROR -1
+#define CAPTIVE_PORTAL_OK              0
+#define CAPTIVE_PORTAL_ERROR           -1
 #define CAPTIVE_PORTAL_ALREADY_RUNNING -2
 
     /* ###### Global variables and structs ###### */
@@ -62,8 +64,8 @@ extern "C"
     /**
      * @brief   Process captive portal events and requests.
      *
-     * Must be called periodically from the main loop while the portal is active.
-     * Handles HTTP requests and credential submissions.
+     * Must be called periodically from the main loop while the portal is
+     * active. Handles HTTP requests and credential submissions.
      *
      * @return  void
      */
@@ -86,7 +88,8 @@ extern "C"
     bool captive_portal_is_running();
 
     /**
-     * @brief   Confirm that WiFi connection with provided credentials succeeded.
+     * @brief   Confirm that WiFi connection with provided credentials
+     * succeeded.
      *
      * Called by conn_manager after successful WiFi connection to notify
      * the portal that the credentials are valid and the portal can be stopped.
@@ -108,13 +111,24 @@ extern "C"
     /**
      * @brief   Notify portal that WiFi connection failed.
      *
-     * Called by conn_manager after connection timeout or authentication failure.
-     * Allows user to re-enter credentials.
+     * Called by conn_manager after connection timeout or authentication
+     * failure. Allows user to re-enter credentials.
      *
      * @return  void
      */
     void captive_portal_notify_connection_failed();
 
+    /**
+     * @brief   Retrieve pending credentials submitted through the captive
+     * portal.
+     *
+     * These are used for the next WiFi connection attempt before they are
+     * committed to NVS on successful connection.
+     *
+     * @return  true if pending credentials are available, false otherwise
+     */
+    bool captive_portal_get_pending_credentials(char* ssid, size_t ssid_len,
+                                                char* password, size_t pwd_len);
 
 #ifdef __cplusplus
 }

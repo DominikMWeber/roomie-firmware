@@ -94,10 +94,7 @@ extern "C" void system_init()
      */
     if (init_error == APP_ERROR_NONE)
     {
-        if (conn_manager_init() != CONN_MANAGER_OK)
-        {
-            init_error = APP_ERROR_CONN_MANAGER_INIT;
-        }
+        conn_manager_init(); // cannot fail, no return code
     }
 
     if (init_error != APP_ERROR_NONE)
@@ -188,10 +185,9 @@ void loop()
     case FSM_STATE_OUTGOING:
     case FSM_STATE_NOTIFY:
     {
-        /* Check if WiFi and CoAP are still up, if not notify FSM and change to
+        /* Check if WiFi is still up, if not notify FSM and change to
          * FSM_STATE_CONNECT. */
-        conn_manager_watchdog_loop_update(); // TODO: Implement app error
-                                             // handling
+        conn_manager_wifi_watchdog_loop_update();
 
         // TODO: +++ Check if system is failsafe after connection loss in this
         // loop (state is not updated here after connection loss and preceeding

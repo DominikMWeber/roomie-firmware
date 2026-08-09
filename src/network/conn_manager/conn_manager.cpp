@@ -13,7 +13,6 @@
 #include <stdbool.h>
 
 #define APP_LOG_TAG "app.conn.manager"
-#include "app/call_runtime/call_runtime.h" // TODO: dependency is wrong here!
 #include "logging/app_log.h"
 #include "network/captive_portal/captive_portal.h"
 #include "network/coap_comm/coap_comm.h"
@@ -22,30 +21,33 @@
 
 /* ###### Private defines ###### */
 
-#define WIFI_MAX_RETRY_ATTEMPTS  3
-#define WIFI_RETRY_DELAY_MS      6000  /* Must be longer than WIFI_CONNECT_TIMEOUT_MS (5s) */
-#define PORTAL_SHUTDOWN_DELAY_MS 5000  /* Time for browser to read success popup before AP shuts down */
+#define WIFI_MAX_RETRY_ATTEMPTS 3
+#define WIFI_RETRY_DELAY_MS                                                    \
+    6000 /* Must be longer than WIFI_CONNECT_TIMEOUT_MS (5s) */
+#define PORTAL_SHUTDOWN_DELAY_MS                                               \
+    5000 /* Time for browser to read success popup before AP shuts down */
 
 /**
  * @brief Connection sequence steps.
  *
- * Connection order: Provisioning → WiFi → ModuleInit → Done.
+ * Connection order: Provisioning -> WiFi -> ModuleInit -> Done.
  */
 typedef enum
 {
-    CONN_STEP_PROVISION,    ///< Load or provision WiFi credentials
-    CONN_STEP_WIFI,         ///< Connect to WiFi network
-    CONN_STEP_INIT_MODULES, ///< Initialize network-dependent modules
-    CONN_STEP_DONE          ///< Connection sequence complete
+    CONN_STEP_0_PROVISION,    ///< Load or provision WiFi credentials
+    CONN_STEP_1_WIFI,         ///< Connect to WiFi network
+    CONN_STEP_2_INIT_MODULES, ///< Initialize network-dependent modules
+    CONN_STEP_3_DONE          ///< Connection sequence complete
+
 } conn_step_t;
 
 /* ###### Private variables ###### */
-static conn_step_t    conn_step                   = CONN_STEP_PROVISION;
-static bool           network_modules_initialized = false;
-static bool           provisioning_portal_started = false;
-static uint8_t        wifi_retry_count            = 0;
-static unsigned long  last_wifi_attempt           = 0;
-static unsigned long  portal_connected_at_ms      = 0;
+static conn_step_t   conn_step                   = CONN_STEP_0_PROVISION;
+static bool          network_modules_initialized = false;
+static bool          provisioning_portal_started = false;
+static uint8_t       wifi_retry_count            = 0;
+static unsigned long last_wifi_attempt           = 0;
+static unsigned long portal_connected_at_ms      = 0;
 
 /* Registered callbacks. */
 static const conn_manager_callbacks_t* callbacks = NULL;
@@ -60,13 +62,24 @@ static void conn_handle_provisioning_step()
     char ssid[32]     = {0};
     char password[64] = {0};
 
-    if (CRED_STORAGE_OK == credential_storage_load_wifi(ssid, sizeof(ssid), password, sizeof(password)))
+    bool has_pending_credentials = captive_portal_get_pending_credentials(
+        ssid, sizeof(ssid), password, sizeof(password));
+
+    if (has_pending_credentials == true ||
+        credential_storage_has_wifi() == CRED_STORAGE_OK)
     {
-        conn_step = CONN_STEP_WIFI;
+        /* Continue to the WiFi connection step once credentials are either
+         * pending from the portal or already persisted in NVS.
+         * Credentials are only stored in NVS after a successful connection.
+         */
+        conn_step = CONN_STEP_1_WIFI;
         return;
     }
 
-    if (false == provisioning_portal_started)
+    /* If no credentials have been stored yet and provisioning portal not
+    started: Start captive portal. Since this function is called in a loop, it
+    will only start once. */
+    if (provisioning_portal_started == false)
     {
         APP_LOGI("No WiFi credentials found. Starting captive portal...");
 
@@ -90,25 +103,6 @@ static void conn_handle_provisioning_step()
 }
 
 /**
- * @brief   Stop the captive portal after a short delay once the connection is
- *          confirmed. Called every loop tick; exits early if not applicable.
- */
-static void conn_handle_portal_shutdown()
-{
-    if (portal_connected_at_ms == 0 || !captive_portal_is_running())
-    {
-        return;
-    }
-    if (millis() - portal_connected_at_ms >= PORTAL_SHUTDOWN_DELAY_MS)
-    {
-        APP_LOGI("Stopping captive portal");
-        captive_portal_stop();
-        provisioning_portal_started = false;
-        portal_connected_at_ms     = 0;
-    }
-}
-
-/**
  * @brief   Handle WiFi connection.
  *
  * On first connect advances to module init; on reconnect fires on_connected
@@ -116,52 +110,69 @@ static void conn_handle_portal_shutdown()
  */
 static void conn_handle_wifi_step()
 {
-    if (wifi_connect() == true)
+    bool wifi_connected = wifi_connect();
+
+    if (wifi_connected == true)
     {
         wifi_retry_count = 0;
 
-        if (provisioning_portal_started)
+        if (provisioning_portal_started == true)
         {
             captive_portal_confirm_connection();
+
+            /* Save the time when the connection is confirmed to shut down the
+             * captive portal after shutdown delay, see
+             * conn_handle_portal_shutdown(). */
             portal_connected_at_ms = millis();
         }
 
-        if (true == network_modules_initialized)
+        /* This is only true for a reconnect. */
+        if (network_modules_initialized == true)
         {
             APP_LOGI("WiFi reconnected");
             coap_comm_connect();
-            conn_step = CONN_STEP_DONE;
+            conn_step = CONN_STEP_3_DONE;
 
-            if (NULL != callbacks && NULL != callbacks->on_connected)
+            if (callbacks != NULL && callbacks->on_connected != NULL)
             {
                 callbacks->on_connected();
             }
         }
         else
         {
-            conn_step = CONN_STEP_INIT_MODULES;
+            conn_step = CONN_STEP_2_INIT_MODULES;
         }
     }
     else
     {
-        if (provisioning_portal_started)
+        /* If WiFi is not connected (yet), retry for WIFI_MAX_RETRY_ATTEMPTS
+        times. If that fails, go back to provisioning without storing WiFi
+        credentials. */
+        if (provisioning_portal_started == true)
         {
             unsigned long current_time = millis();
+
             if (current_time - last_wifi_attempt >= WIFI_RETRY_DELAY_MS)
             {
                 wifi_retry_count++;
                 last_wifi_attempt = current_time;
-                APP_LOGW("WiFi attempt %d/%d failed", wifi_retry_count, WIFI_MAX_RETRY_ATTEMPTS);
+
+                APP_LOGW("WiFi attempt %d/%d failed", wifi_retry_count,
+                         WIFI_MAX_RETRY_ATTEMPTS);
+
                 if (wifi_retry_count >= WIFI_MAX_RETRY_ATTEMPTS)
                 {
                     APP_LOGE("WiFi connection failed after %d attempts",
                              WIFI_MAX_RETRY_ATTEMPTS);
+
                     captive_portal_notify_connection_failed();
                     wifi_retry_count = 0;
-                    conn_step        = CONN_STEP_PROVISION;
+                    conn_step        = CONN_STEP_0_PROVISION;
                 }
             }
         }
+        /* else: Reconnect, triggered by watchdog. Try connected for an
+         * indefinite period. */
     }
 }
 
@@ -170,58 +181,90 @@ static void conn_handle_wifi_step()
  *
  * Called once after initial WiFi connection.
  */
+// TODO: check error handling for module init (CoAP, etc.)
 static void conn_handle_module_init_step()
 {
     coap_comm_init();
     coap_comm_connect();
-    call_runtime_init_stream();
+
+    /* Initialize call runtime via callback since it's on the application layer
+     * and this module should not call higher layers directly. */
+    if (callbacks != NULL && callbacks->on_init_call_runtime != NULL)
+    {
+        callbacks->on_init_call_runtime();
+    }
+
     network_modules_initialized = true;
-    conn_step = CONN_STEP_DONE;
+    conn_step                   = CONN_STEP_3_DONE;
 
     APP_LOGI("Network modules initialized");
 
-    if (NULL != callbacks && NULL != callbacks->on_connected)
+    if (callbacks != NULL && callbacks->on_connected != NULL)
     {
         callbacks->on_connected();
     }
 }
 
+/**
+ * @brief   Stop the captive portal after a short delay once the connection is
+ *          confirmed. Called every loop tick; exits early if not applicable.
+ */
+static void conn_handle_portal_shutdown()
+{
+    if (portal_connected_at_ms == 0 || captive_portal_is_running() == false)
+    {
+        return;
+    }
+
+    if (millis() - portal_connected_at_ms >= PORTAL_SHUTDOWN_DELAY_MS)
+    {
+        APP_LOGI("Stopping captive portal");
+
+        captive_portal_stop();
+        provisioning_portal_started = false;
+        portal_connected_at_ms      = 0;
+    }
+}
+
 /* ###### Public functions ###### */
 
-int conn_manager_init()
+void conn_manager_init()
 {
-    conn_step                   = CONN_STEP_PROVISION;
+    conn_step                   = CONN_STEP_0_PROVISION;
     network_modules_initialized = false;
     provisioning_portal_started = false;
-
-    return CONN_MANAGER_OK;
 }
 
 void conn_manager_loop_update()
 {
+    /* Close captive portal after shutdown delay. Actually, this call is not
+     * strictly necessary here since the device will move to the ready state
+     * shortly and then conn_manager_watchdog_loop_update will handle it. */
     conn_handle_portal_shutdown();
 
     switch (conn_step)
     {
-    case CONN_STEP_PROVISION:
+    case CONN_STEP_0_PROVISION:
         conn_handle_provisioning_step();
         break;
 
-    case CONN_STEP_WIFI:
+    case CONN_STEP_1_WIFI:
         conn_handle_wifi_step();
         break;
 
-    case CONN_STEP_INIT_MODULES:
+    case CONN_STEP_2_INIT_MODULES:
         conn_handle_module_init_step();
         break;
 
-    case CONN_STEP_DONE:
+    case CONN_STEP_3_DONE:
         break;
     }
 }
 
-void conn_manager_watchdog_loop_update()
+// TODO: Check watchdog code
+void conn_manager_wifi_watchdog_loop_update()
 {
+    /* Close captive portal after shutdown delay. */
     conn_handle_portal_shutdown();
 
     static bool          was_connected   = true;
@@ -237,12 +280,13 @@ void conn_manager_watchdog_loop_update()
     {
         APP_LOGW("Watchdog: WiFi status changed (ok=%d, status=%d)", wifi_ok,
                  (int)wifi_status);
+
         last_wifi_ok = wifi_ok;
     }
 
-    if (false == wifi_ok)
+    if (wifi_ok == false)
     {
-        if (0 == not_ok_since_ms)
+        if (not_ok_since_ms == 0)
         {
             not_ok_since_ms = millis();
         }
@@ -252,13 +296,13 @@ void conn_manager_watchdog_loop_update()
         not_ok_since_ms = 0;
     }
 
-    if (false == wifi_ok && true == was_connected &&
-        0 != not_ok_since_ms &&
+    if (wifi_ok == false && was_connected == true && not_ok_since_ms != 0 &&
         millis() - not_ok_since_ms >= WATCHDOG_DEBOUNCE_MS)
     {
-        APP_LOGW("Watchdog: WiFi connection lost (status=%d)", (int)wifi_status);
+        APP_LOGW("Watchdog: WiFi connection lost (status=%d)",
+                 (int)wifi_status);
 
-        if (NULL != callbacks && NULL != callbacks->on_disconnected)
+        if (callbacks != NULL && callbacks->on_disconnected != NULL)
         {
             callbacks->on_disconnected();
         }
@@ -266,7 +310,7 @@ void conn_manager_watchdog_loop_update()
         was_connected = false;
     }
 
-    if (true == wifi_ok)
+    if (wifi_ok == true)
     {
         was_connected = true;
     }
@@ -274,7 +318,7 @@ void conn_manager_watchdog_loop_update()
 
 void conn_manager_reset()
 {
-    conn_step                   = CONN_STEP_PROVISION;
+    conn_step                   = CONN_STEP_0_PROVISION;
     provisioning_portal_started = false;
 }
 
