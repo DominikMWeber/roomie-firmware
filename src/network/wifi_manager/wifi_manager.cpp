@@ -8,6 +8,7 @@
 
 #include "wifi_manager.h"
 #include <WiFi.h>
+#include <esp_timer.h>
 
 #define APP_LOG_TAG "app.wifi.manager"
 #include "logging/app_log.h"
@@ -53,10 +54,10 @@ static void wifi_event_handler(WiFiEvent_t event, WiFiEventInfo_t info)
 
 bool wifi_connect()
 {
-    static bool          connection_started = false;
-    static unsigned long start_time         = 0;
+    static bool    connection_started = false;
+    static int64_t start_time_us      = 0;
 
-    wl_status_t status = WiFi.status();
+    int status = wifi_get_status();
 
     // Already connected
     if (WL_CONNECTED == status)
@@ -73,8 +74,8 @@ bool wifi_connect()
     }
 
     // Reset and retry on timeout
-    if (true == connection_started &&
-        (millis() - start_time > WIFI_CONNECT_TIMEOUT_MS))
+    if (true == connection_started && (esp_timer_get_time() - start_time_us >
+                                       WIFI_CONNECT_TIMEOUT_MS * 1000LL))
     {
         APP_LOGE("Connection timeout, retrying...");
         connection_started = false;
@@ -122,13 +123,15 @@ bool wifi_connect()
         WiFi.begin(ssid, password);
         APP_LOGI("WiFi connecting to SSID: %s", ssid);
         connection_started = true;
-        start_time         = millis(); // Record when we started
+        start_time_us      = esp_timer_get_time(); // Record when we started
     }
 
     return false;
 }
 
-bool wifi_is_connected() { return (WL_CONNECTED == WiFi.status()); }
+int wifi_get_status() { return static_cast<int>(WiFi.status()); }
+
+bool wifi_is_connected() { return (WL_CONNECTED == wifi_get_status()); }
 
 void wifi_disconnect()
 {

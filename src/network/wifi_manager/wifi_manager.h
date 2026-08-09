@@ -9,8 +9,11 @@
 #ifndef __WIFI_MANAGER_H__
 #define __WIFI_MANAGER_H__
 
-#include <Arduino.h>
 #include <stdbool.h>
+
+#ifdef __cplusplus
+#include <Arduino.h>
+#endif
 
 #ifdef __cplusplus
 extern "C"
@@ -21,11 +24,19 @@ extern "C"
 #define WIFI_CONNECT_TIMEOUT_MS 5000
 
     /**
-     * @brief   Attempt to connect to WiFi network. Single attempt, non-blocking.
+     * @brief   Attempt to connect to WiFi network. Single attempt,
+     * non-blocking.
      *
      * @return  bool: True if already connected, else false.
      */
     bool wifi_connect();
+
+    /**
+     * @brief   Get the raw WiFi status value.
+     *
+     * @return  int: Current WiFi status value.
+     */
+    int wifi_get_status();
 
     /**
      * @brief   Check if WiFi is currently connected.
@@ -41,6 +52,7 @@ extern "C"
      */
     void wifi_disconnect();
 
+#ifdef __cplusplus
     /**
      * @brief Get the local IP address of the device.
      *
@@ -61,6 +73,7 @@ extern "C"
      * @return String: Device ID (e.g., "esp32-intercom-AABBCCDDEEFF").
      */
     String wifi_get_device_id();
+#endif
 
 #ifdef __cplusplus
 }

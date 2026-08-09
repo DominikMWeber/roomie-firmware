@@ -8,8 +8,7 @@
 
 /* ###### Includes ###### */
 #include "conn_manager.h"
-#include <Arduino.h>
-#include <WiFi.h>
+#include <esp_timer.h>
 #include <stdbool.h>
 
 #define APP_LOG_TAG "app.conn.manager"
@@ -42,17 +41,22 @@ typedef enum
 } conn_step_t;
 
 /* ###### Private variables ###### */
-static conn_step_t   conn_step                   = CONN_STEP_0_PROVISION;
-static bool          network_modules_initialized = false;
-static bool          provisioning_portal_started = false;
-static uint8_t       wifi_retry_count            = 0;
-static unsigned long last_wifi_attempt           = 0;
-static unsigned long portal_connected_at_ms      = 0;
+static conn_step_t conn_step                   = CONN_STEP_0_PROVISION;
+static bool        network_modules_initialized = false;
+static bool        provisioning_portal_started = false;
+static uint8_t     wifi_retry_count            = 0;
+static uint32_t    last_wifi_attempt           = 0;
+static uint32_t    portal_connected_at_ms      = 0;
 
 /* Registered callbacks. */
 static const conn_manager_callbacks_t* callbacks = NULL;
 
 /* ###### Private functions ###### */
+
+static uint32_t conn_now_ms()
+{
+    return (uint32_t)(esp_timer_get_time() / 1000ULL);
+}
 
 /**
  * @brief   Handle WiFi provisioning through captive portal.
@@ -123,7 +127,7 @@ static void conn_handle_wifi_step()
             /* Save the time when the connection is confirmed to shut down the
              * captive portal after shutdown delay, see
              * conn_handle_portal_shutdown(). */
-            portal_connected_at_ms = millis();
+            portal_connected_at_ms = conn_now_ms();
         }
 
         /* This is only true for a reconnect. */
@@ -150,7 +154,7 @@ static void conn_handle_wifi_step()
         credentials. */
         if (provisioning_portal_started == true)
         {
-            unsigned long current_time = millis();
+            uint32_t current_time = conn_now_ms();
 
             if (current_time - last_wifi_attempt >= WIFI_RETRY_DELAY_MS)
             {
@@ -216,7 +220,7 @@ static void conn_handle_portal_shutdown()
         return;
     }
 
-    if (millis() - portal_connected_at_ms >= PORTAL_SHUTDOWN_DELAY_MS)
+    if (conn_now_ms() - portal_connected_at_ms >= PORTAL_SHUTDOWN_DELAY_MS)
     {
         APP_LOGI("Stopping captive portal");
 
@@ -267,14 +271,14 @@ void conn_manager_wifi_watchdog_loop_update()
     /* Close captive portal after shutdown delay. */
     conn_handle_portal_shutdown();
 
-    static bool          was_connected   = true;
-    static bool          last_wifi_ok    = true;
-    static unsigned long not_ok_since_ms = 0;
+    static bool     was_connected   = true;
+    static bool     last_wifi_ok    = true;
+    static uint32_t not_ok_since_ms = 0;
 
     static const unsigned long WATCHDOG_DEBOUNCE_MS = 1500;
 
-    wl_status_t wifi_status = WiFi.status();
-    bool        wifi_ok     = (wifi_status == WL_CONNECTED);
+    int  wifi_status = wifi_get_status();
+    bool wifi_ok     = wifi_is_connected();
 
     if (wifi_ok != last_wifi_ok)
     {
@@ -288,7 +292,7 @@ void conn_manager_wifi_watchdog_loop_update()
     {
         if (not_ok_since_ms == 0)
         {
-            not_ok_since_ms = millis();
+            not_ok_since_ms = conn_now_ms();
         }
     }
     else
@@ -297,7 +301,7 @@ void conn_manager_wifi_watchdog_loop_update()
     }
 
     if (wifi_ok == false && was_connected == true && not_ok_since_ms != 0 &&
-        millis() - not_ok_since_ms >= WATCHDOG_DEBOUNCE_MS)
+        conn_now_ms() - not_ok_since_ms >= WATCHDOG_DEBOUNCE_MS)
     {
         APP_LOGW("Watchdog: WiFi connection lost (status=%d)",
                  (int)wifi_status);
