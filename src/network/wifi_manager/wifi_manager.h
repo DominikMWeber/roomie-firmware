@@ -10,9 +10,11 @@
 #define __WIFI_MANAGER_H__
 
 #include <stdbool.h>
+#include <stdint.h>
 
 #ifdef __cplusplus
-#include <Arduino.h>
+class IPAddress;
+class String;
 #endif
 
 #ifdef __cplusplus
@@ -51,6 +53,40 @@ extern "C"
      * @return  void
      */
     void wifi_disconnect();
+
+    /**
+     * @brief   Start the WiFi access point with the provided SSID.
+     *
+     * @param ssid      SSID to advertise for the AP.
+     * @param channel   WiFi channel to use.
+     * @param max_clients Maximum number of clients allowed.
+     *
+     * @return  true on success, false otherwise.
+     */
+    bool wifi_start_ap(const char* ssid, uint8_t channel, uint8_t max_clients);
+
+    /**
+     * @brief   Stop the WiFi access point and return to station mode.
+     *
+     * @return  true on success, false otherwise.
+     */
+    bool wifi_stop_ap();
+
+    /**
+     * @brief   Get the MAC address of the access point interface.
+     *
+     * @param mac_out Buffer to receive the 6-byte MAC address.
+     *
+     * @return  true on success, false otherwise.
+     */
+    bool wifi_get_ap_mac_address(uint8_t mac_out[6]);
+
+    /**
+     * @brief   Wait for a specified amount of time using ESP timer functions.
+     *
+     * @param ms Milliseconds to wait.
+     */
+    void wifi_delay_ms(uint32_t ms);
 
 #ifdef __cplusplus
     /**

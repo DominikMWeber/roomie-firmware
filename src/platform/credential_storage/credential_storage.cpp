@@ -58,10 +58,10 @@ int credential_storage_save_wifi(const char* ssid, const char* password)
 
 int credential_storage_has_wifi()
 {
-    String ssid     = prefs.getString("wifi_ssid");
-    String password = prefs.getString("wifi_pwd");
+    bool ssid_present     = prefs.isKey("wifi_ssid");
+    bool password_present = prefs.isKey("wifi_pwd");
 
-    if (ssid.length() == 0U || password.length() == 0U)
+    if (ssid_present == false || password_present == false)
     {
         return CRED_STORAGE_ERROR;
     }

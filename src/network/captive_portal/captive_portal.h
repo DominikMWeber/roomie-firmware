@@ -62,16 +62,6 @@ extern "C"
     bool captive_portal_is_configured();
 
     /**
-     * @brief   Process captive portal events and requests.
-     *
-     * Must be called periodically from the main loop while the portal is
-     * active. Handles HTTP requests and credential submissions.
-     *
-     * @return  void
-     */
-    void captive_portal_loop();
-
-    /**
      * @brief   Stop the captive portal and cleanup resources.
      *
      * Disables AP mode and stops the HTTP web server.

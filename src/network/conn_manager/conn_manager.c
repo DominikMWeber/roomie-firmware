@@ -11,7 +11,7 @@
 #include <esp_timer.h>
 #include <stdbool.h>
 
-#define APP_LOG_TAG "app.conn.manager"
+#define APP_LOG_TAG "network.conn.manager"
 #include "logging/app_log.h"
 #include "network/captive_portal/captive_portal.h"
 #include "network/coap_comm/coap_comm.h"
@@ -76,7 +76,8 @@ static void conn_handle_provisioning_step()
          * pending from the portal or already persisted in NVS.
          * Credentials are only stored in NVS after a successful connection.
          */
-        conn_step = CONN_STEP_1_WIFI;
+        conn_step         = CONN_STEP_1_WIFI;
+        last_wifi_attempt = 0U;
         return;
     }
 
@@ -156,12 +157,18 @@ static void conn_handle_wifi_step()
         {
             uint32_t current_time = conn_now_ms();
 
+            if (last_wifi_attempt == 0U)
+            {
+                last_wifi_attempt = current_time;
+                return;
+            }
+
             if (current_time - last_wifi_attempt >= WIFI_RETRY_DELAY_MS)
             {
                 wifi_retry_count++;
                 last_wifi_attempt = current_time;
 
-                APP_LOGW("WiFi attempt %d/%d failed", wifi_retry_count,
+                APP_LOGW("WiFi attempt %d/%d timed out", wifi_retry_count,
                          WIFI_MAX_RETRY_ATTEMPTS);
 
                 if (wifi_retry_count >= WIFI_MAX_RETRY_ATTEMPTS)
@@ -265,7 +272,6 @@ void conn_manager_loop_update()
     }
 }
 
-// TODO: Check watchdog code
 void conn_manager_wifi_watchdog_loop_update()
 {
     /* Close captive portal after shutdown delay. */

@@ -8,7 +8,10 @@
 
 #include "wifi_manager.h"
 #include <WiFi.h>
+#include <cstring>
+#include <esp_system.h>
 #include <esp_timer.h>
+#include <esp_wifi.h>
 
 #define APP_LOG_TAG "app.wifi.manager"
 #include "logging/app_log.h"
@@ -16,6 +19,17 @@
 #include "platform/credential_storage/credential_storage.h"
 
 static bool wifi_event_handler_registered = false;
+
+static void wifi_wait_ms_internal(uint32_t ms)
+{
+    int64_t start_us  = esp_timer_get_time();
+    int64_t target_us = start_us + (int64_t)ms * 1000LL;
+
+    while (esp_timer_get_time() < target_us)
+    {
+        /* Busy wait until the requested delay has elapsed. */
+    }
+}
 
 static void wifi_event_handler(WiFiEvent_t event, WiFiEventInfo_t info)
 {
@@ -119,7 +133,7 @@ bool wifi_connect()
         WiFi.setSleep(false);
         WiFi.disconnect();
 
-        delay(100);
+        wifi_wait_ms_internal(100);
         WiFi.begin(ssid, password);
         APP_LOGI("WiFi connecting to SSID: %s", ssid);
         connection_started = true;
@@ -138,6 +152,68 @@ void wifi_disconnect()
     WiFi.disconnect();
     APP_LOGI("WiFi disconnected");
 }
+
+bool wifi_start_ap(const char* ssid, uint8_t channel, uint8_t max_clients)
+{
+    if (ssid == nullptr || ssid[0] == '\0')
+    {
+        return false;
+    }
+
+    wifi_config_t ap_config = {};
+    strncpy((char*)ap_config.ap.ssid, ssid, sizeof(ap_config.ap.ssid) - 1);
+
+    ap_config.ap.ssid_len        = strlen(ssid);
+    ap_config.ap.channel         = channel;
+    ap_config.ap.max_connection  = max_clients;
+    ap_config.ap.authmode        = WIFI_AUTH_OPEN;
+    ap_config.ap.beacon_interval = 100;
+
+    WiFi.disconnect();
+    wifi_wait_ms_internal(100);
+    WiFi.mode(WIFI_AP);
+
+    if (esp_wifi_set_config(WIFI_IF_AP, &ap_config) != ESP_OK)
+    {
+        APP_LOGE("Failed to configure AP mode");
+        return false;
+    }
+
+    WiFi.enableAP(true);
+    return true;
+}
+
+bool wifi_stop_ap()
+{
+    WiFi.mode(WIFI_STA);
+    return true;
+}
+
+bool wifi_get_ap_mac_address(uint8_t mac_out[6])
+{
+    if (mac_out == nullptr)
+    {
+        return false;
+    }
+
+    if (esp_wifi_get_mac(WIFI_IF_AP, mac_out) == ESP_OK)
+    {
+        return true;
+    }
+
+    uint8_t   fallback_mac[6] = {0};
+    esp_err_t err             = esp_read_mac(fallback_mac, ESP_MAC_WIFI_SOFTAP);
+
+    if (err == ESP_OK)
+    {
+        memcpy(mac_out, fallback_mac, sizeof(fallback_mac));
+        return true;
+    }
+
+    return false;
+}
+
+void wifi_delay_ms(uint32_t ms) { wifi_wait_ms_internal(ms); }
 
 IPAddress wifi_get_local_ip() { return WiFi.localIP(); }
 
