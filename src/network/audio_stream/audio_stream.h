@@ -1,12 +1,12 @@
 /** @file audio_stream.h
  *
- * @brief Half-duplex UDP PCM audio stream API (sender/receiver).
+ * @brief Full-duplex UDP PCM audio stream API.
  *
  * @details
  * Provides a small streaming interface for real-time audio over UDP.
- * The module supports two roles:
- * - Sender: capture microphone audio frames and transmit them.
- * - Receiver: receive audio frames, buffer to smooth jitter, and play them out.
+ * Both directions run unconditionally, concurrently:
+ * - TX: capture microphone audio frames and transmit them.
+ * - RX: receive audio frames, buffer to smooth jitter, and play them out.
  *
  * The wire format is defined in `audio_stream_protocol.h` (protocol v2 header + one PCM frame per datagram).
  * A per-frame sequence number is transported in the packet header to detect missing frames.
@@ -41,16 +41,6 @@ extern "C"
      * @brief Flush UDP buffer and flush RX and TF audio frame FIFOs.
      */
     void audio_stream_flush_all();
-
-    /**
-     * @brief Set device role to sender (transmit mic audio).
-     */
-    void audio_stream_set_role_sender();
-
-    /**
-     * @brief Set device role to receiver (play incoming audio).
-     */
-    void audio_stream_set_role_receiver();
 
     /**
      * @brief Periodic streaming loop; call from main/session loop.

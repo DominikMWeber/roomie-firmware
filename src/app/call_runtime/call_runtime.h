@@ -149,20 +149,6 @@ extern "C"
      */
     void call_runtime_request_one_shot_tone(audio_playback_tone_t tone);
 
-    /**
-     * @brief   Sets the device role to sender (can transmit audio).
-     *
-     * @return  void
-     */
-    void call_runtime_set_role_sender();
-
-    /**
-     * @brief   Sets the device role to receiver (can receive audio).
-     *
-     * @return  void
-     */
-    void call_runtime_set_role_receiver();
-
 #ifdef __cplusplus
 }
 #endif

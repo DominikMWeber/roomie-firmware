@@ -242,18 +242,12 @@ static void fsm_handle_incoming_to_ready(bool from_local)
 
 /**
  * @brief   Transition action from incoming-call state to during-call state.
- *
- * Callee accepted the call: callee becomes sender, caller becomes receiver.
  */
 static void fsm_handle_incoming_to_duringcall()
 {
     APP_LOGI("Transition: [Incoming] -> [During Call]");
 
     coap_comm_publish(COAP_COMM_TX_ACCEPT);
-
-    /* Callee starts as sender — they speak first. Role is set here rather
-     * than in duringcall_entry so it is not overridden by the entry default. */
-    call_runtime_set_role_sender();
 }
 
 /**
@@ -304,23 +298,14 @@ static void fsm_handle_outgoing_to_ready(bool from_local)
 
 /**
  * @brief   Transition action from outgoing-call state to during-call state.
- *
- * Caller's call was accepted: caller becomes receiver, callee becomes sender.
  */
 static void fsm_handle_outgoing_to_duringcall()
 {
     APP_LOGI("Transition: [Outgoing] -> [During Call]");
-
-    /* Caller starts as receiver — the callee speaks first. */
-    call_runtime_set_role_receiver();
 }
 
 /**
  * @brief   Entry handler for during-call FSM state.
- *
- * Role is NOT set here — it is set in the transition actions
- * (incoming_to_duringcall / outgoing_to_duringcall) to reflect
- * the correct initial role for each call direction.
  */
 static void fsm_handle_duringcall_entry()
 {
@@ -347,7 +332,6 @@ static void fsm_handle_duringcall_exit()
 
     call_runtime_clear_audio_buffers();
     user_feedback_set_state(USER_FEEDBACK_OFF);
-    call_runtime_set_role_receiver();
 }
 
 /**
@@ -458,8 +442,7 @@ static void fsm_handle_conn_manager_on_disconnected()
 /**
  * @brief   User input callback: positive button pressed.
  *
- * Accepts an incoming call, triggers an outgoing call, or activates
- * push-to-talk sender role during a call.
+ * Accepts an incoming call, or triggers an outgoing call.
  */
 static void fsm_handle_user_input_on_positive_pressed()
 {
@@ -468,11 +451,6 @@ static void fsm_handle_user_input_on_positive_pressed()
 
     fsm_event_t acc = {.sig = HOST_ACCEPT_SIG, .from_local = true};
     fsm_dispatch(&acc);
-
-    if (fsm_get_state() == FSM_STATE_DURING_CALL)
-    {
-        call_runtime_set_role_sender();
-    }
 }
 
 /**
@@ -480,8 +458,6 @@ static void fsm_handle_user_input_on_positive_pressed()
  *
  * @param[in]   short_press  True if the button press was short (used for
  * notification trigger).
- *
- * Releases push-to-talk sender role during a call.
  */
 static void fsm_handle_user_input_on_positive_released(bool short_press)
 {
@@ -489,12 +465,6 @@ static void fsm_handle_user_input_on_positive_released(bool short_press)
         "User positive input (released, triggered on edge) callback received: "
         "short_press=%s",
         short_press ? "true" : "false");
-
-    /* Push-to-talk logic during call. */
-    if (fsm_get_state() == FSM_STATE_DURING_CALL)
-    {
-        call_runtime_set_role_receiver();
-    }
 
     /* Short button press triggers notification signal in ready state. */
     if (short_press == true &&

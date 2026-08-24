@@ -232,15 +232,3 @@ void call_runtime_request_one_shot_tone(audio_playback_tone_t tone)
         one_shot_tone_pending = true;
     }
 }
-
-void call_runtime_set_role_sender()
-{
-    call_runtime_clear_audio_buffers();
-    audio_stream_set_role_sender();
-}
-
-void call_runtime_set_role_receiver()
-{
-    call_runtime_clear_audio_buffers();
-    audio_stream_set_role_receiver();
-}
