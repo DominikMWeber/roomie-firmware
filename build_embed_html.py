@@ -5,8 +5,6 @@ Converts data/portal.html to a C string in PROGMEM format.
 """
 
 import os
-import gzip
-import base64
 
 
 def embed_html():
@@ -44,5 +42,4 @@ const char PORTAL_HTML[] = R"rawliteral(
     print(f"✓ Embedded {html_file} -> {output_file}")
 
 
-if __name__ == "__main__":
-    embed_html()
+embed_html()
