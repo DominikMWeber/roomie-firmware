@@ -26,6 +26,9 @@
 #include <Arduino.h>
 #include <WiFi.h>
 #include <WiFiUdp.h>
+#if ROOMIE_AUDIO_TIMING_DEBUG
+#include <esp_timer.h>
+#endif
 #include <string.h>
 // Logging includes
 #define APP_LOG_TAG "network.audiostream"
@@ -44,6 +47,17 @@ static WiFiUDP   udp;
 static const int UDP_PORT = AUDIO_STREAM_UDP_PORT;
 /* Active call peer IP used for outgoing UDP packets. */
 static IPAddress active_call_remote_ip;
+
+/* Cooldown after a failed UDP send (e.g. WiFi TX queue full during a radio
+ * hiccup/dropout): skip attempting further sends for this long instead of
+ * retrying every single pass. The frame is still drained from tx_fifo either
+ * way (it's lost either way while the link is down) -- this only stops
+ * wasting time on repeated doomed sendto() calls, which otherwise directly
+ * eats into the per-frame CPU budget right when the system can least afford
+ * it. ~9 frame periods: long enough to stop hammering a genuinely down link,
+ * short enough to resume quickly once it recovers. */
+#define AUDIO_STREAM_SEND_FAIL_COOLDOWN_US (150 * 1000)
+static int64_t last_send_failure_us = -AUDIO_STREAM_SEND_FAIL_COOLDOWN_US;
 
 /* Tick catch-up policy */
 #define AUDIO_STREAM_TICK_MAX_DUE    8
@@ -92,6 +106,33 @@ static bool     aec_ready = false;
 static int16_t  aec_ref_ring[AEC_REF_DELAY_FRAMES][AUDIO_FRAME_SAMPLES];
 static uint16_t aec_ref_ring_write_idx = 0;
 static int16_t  aec_out_buffer[AUDIO_FRAME_SAMPLES];
+
+#if ROOMIE_AUDIO_TIMING_DEBUG
+/* Temporary bring-up instrumentation: aec_process() CPU cost per call, logged
+ * as a min/avg/max summary every AEC_TIMING_LOG_INTERVAL_CALLS calls instead
+ * of every frame, to avoid both spamming the console and having the logging
+ * itself perturb the very budget being measured. Compiled out entirely when
+ * ROOMIE_AUDIO_TIMING_DEBUG=0; remove for good once the CPU-budget question
+ * from the AEC bring-up plan is answered on real hardware. */
+#define AEC_TIMING_LOG_INTERVAL_CALLS 100 // ~1.6s @ 16ms/frame
+static uint32_t aec_timing_call_count = 0;
+static int64_t  aec_timing_sum_us     = 0;
+static int64_t  aec_timing_min_us     = INT64_MAX;
+static int64_t  aec_timing_max_us     = 0;
+
+/* Temporary bring-up instrumentation: total time (us) spent blocked inside
+ * audio_io_read_frame()/audio_io_write_frame() during the most recently
+ * completed audio_stream_loop() pass -- i.e. waiting on the mic/speaker's
+ * natural DMA sample rate, not real CPU work. Reset at the top of every pass,
+ * accumulated across the mic read and any speaker writes that pass (RX
+ * catch-up can write more than once per pass), exposed via
+ * audio_stream_get_last_pass_dma_us() so main.cpp can separate that from
+ * everything else when judging the loop's actual work budget. Compiled out
+ * entirely when ROOMIE_AUDIO_TIMING_DEBUG=0; remove for good once answered
+ * on hardware. */
+static int64_t audio_stream_last_pass_dma_us = 0;
+#endif /* ROOMIE_AUDIO_TIMING_DEBUG */
+
 /* NOTE on tx_seq:
 tx_seq counts every audio frame created on the sender side (mic frames pushed
 into the TX FIFO + generated silence frames on FIFO underrun). It does not count
@@ -242,10 +283,17 @@ int audio_stream_init()
     _audio_stream_tx_init_once();
 
     const aec_config_t aec_cfg = {
-        .frame_size                  = AUDIO_FRAME_SAMPLES,
-        .sample_rate_hz              = AUDIO_FRAME_SAMPLE_RATE_HZ,
-        .filter_length               = AEC_FILTER_LENGTH_SAMPLES,
-        .enable_residual_suppression = true,
+        .frame_size     = AUDIO_FRAME_SAMPLES,
+        .sample_rate_hz = AUDIO_FRAME_SAMPLE_RATE_HZ,
+        .filter_length  = AEC_FILTER_LENGTH_SAMPLES,
+        /* Disabled: speex_preprocess_run() was estimated to cost roughly 40% of
+         * aec_process()'s total CPU time, and measurement showed a release
+         * build still spends ~12.7ms/16ms frame budget in aec_process() alone
+         * -- too tight to keep. MDF-only cancellation loses cleanup of
+         * residual/ nonlinear echo the linear filter can't model, but stays
+         * correct; re-enable only after the CPU budget has real headroom to
+         * spare. */
+        .enable_residual_suppression = false,
         .log =
             {
                 .fn    = app_base_log,
@@ -286,12 +334,25 @@ void audio_stream_loop()
     static int16_t silence[AUDIO_FRAME_SAMPLES] = {0};
     static int16_t mic_udp_buffer[AUDIO_FRAME_SAMPLES];
 
+#if ROOMIE_AUDIO_TIMING_DEBUG
+    audio_stream_last_pass_dma_us = 0;
+#endif
+
     /* ============== TX: mic capture -> tx_fifo -> UDP send (runs every pass,
      * full-duplex) ============== */
     {
         _audio_stream_tx_init_once();
 
-        if (audio_io_read_frame(mic_udp_buffer) == AUDIO_IO_OK)
+#if ROOMIE_AUDIO_TIMING_DEBUG
+        const int64_t read_frame_start_us = esp_timer_get_time();
+#endif
+        const int read_frame_result = audio_io_read_frame(mic_udp_buffer);
+#if ROOMIE_AUDIO_TIMING_DEBUG
+        audio_stream_last_pass_dma_us +=
+            esp_timer_get_time() - read_frame_start_us;
+#endif
+
+        if (read_frame_result == AUDIO_IO_OK)
         {
             audio_frame_t  frame_in_fifo_tx;
             const int16_t* tx_samples =
@@ -304,8 +365,44 @@ void audio_stream_loop()
                 const int16_t* far_end_ref =
                     aec_ref_ring[aec_ref_ring_write_idx];
 
-                if (aec_process(&aec_dev, mic_udp_buffer, far_end_ref,
-                                aec_out_buffer) == AEC_OK)
+#if ROOMIE_AUDIO_TIMING_DEBUG
+                const int64_t aec_call_start_us = esp_timer_get_time();
+#endif
+                const int aec_call_result = aec_process(
+                    &aec_dev, mic_udp_buffer, far_end_ref, aec_out_buffer);
+#if ROOMIE_AUDIO_TIMING_DEBUG
+                const int64_t aec_call_us =
+                    esp_timer_get_time() - aec_call_start_us;
+
+                aec_timing_call_count++;
+                aec_timing_sum_us += aec_call_us;
+                if (aec_call_us < aec_timing_min_us)
+                {
+                    aec_timing_min_us = aec_call_us;
+                }
+                if (aec_call_us > aec_timing_max_us)
+                {
+                    aec_timing_max_us = aec_call_us;
+                }
+
+                if (aec_timing_call_count >= AEC_TIMING_LOG_INTERVAL_CALLS)
+                {
+                    APP_LOGD(
+                        "aec_process() timing over %lu calls: "
+                        "min=%lldus avg=%lldus max=%lldus",
+                        (unsigned long)aec_timing_call_count,
+                        (long long)aec_timing_min_us,
+                        (long long)(aec_timing_sum_us / aec_timing_call_count),
+                        (long long)aec_timing_max_us);
+
+                    aec_timing_call_count = 0;
+                    aec_timing_sum_us     = 0;
+                    aec_timing_min_us     = INT64_MAX;
+                    aec_timing_max_us     = 0;
+                }
+#endif /* ROOMIE_AUDIO_TIMING_DEBUG */
+
+                if (aec_call_result == AEC_OK)
                 {
                     tx_samples = aec_out_buffer;
                 }
@@ -387,13 +484,27 @@ void audio_stream_loop()
 
                 header.seq = frame_out_fifo_tx.seq;
 
-                /* Blocking (at least briefly) WiFi/UDP sending. */
-                udp.beginPacket(active_call_remote_ip, UDP_PORT);
-                udp.write((const uint8_t*)&header, sizeof(header));
-                udp.write((uint8_t*)frame_out_fifo_tx.samples,
-                          sizeof(frame_out_fifo_tx.samples));
-                udp.endPacket();
-                // TODO: check return codes of UDP for dropped frames
+                const int64_t now_us = esp_timer_get_time();
+
+                if (now_us - last_send_failure_us >=
+                    AUDIO_STREAM_SEND_FAIL_COOLDOWN_US)
+                {
+                    /* Blocking (at least briefly) WiFi/UDP sending. */
+                    udp.beginPacket(active_call_remote_ip, UDP_PORT);
+                    udp.write((const uint8_t*)&header, sizeof(header));
+                    udp.write((uint8_t*)frame_out_fifo_tx.samples,
+                              sizeof(frame_out_fifo_tx.samples));
+
+                    if (udp.endPacket() == 0)
+                    {
+                        last_send_failure_us = now_us;
+                    }
+                }
+                /* else:
+                 * Still within the post-failure cooldown.
+                 * Frame is dropped (already popped/consumed above) without
+                 * attempting to send, to avoid hammering a down link every
+                 * pass. */
             }
 
             due--;
@@ -548,7 +659,14 @@ void audio_stream_loop()
                 }
             }
 
+#if ROOMIE_AUDIO_TIMING_DEBUG
+            const int64_t write_frame_start_us = esp_timer_get_time();
+#endif
             write_result = audio_io_write_frame(spk_frame_out);
+#if ROOMIE_AUDIO_TIMING_DEBUG
+            audio_stream_last_pass_dma_us +=
+                esp_timer_get_time() - write_frame_start_us;
+#endif
 
             /* AEC reference capture: record exactly what was just sent to the
              * speaker (including synthesized silence), so the TX path can pull
@@ -576,3 +694,10 @@ void audio_stream_loop()
         }
     }
 }
+
+#if ROOMIE_AUDIO_TIMING_DEBUG
+int64_t audio_stream_get_last_pass_dma_us()
+{
+    return audio_stream_last_pass_dma_us;
+}
+#endif

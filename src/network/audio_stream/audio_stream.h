@@ -8,8 +8,9 @@
  * - TX: capture microphone audio frames and transmit them.
  * - RX: receive audio frames, buffer to smooth jitter, and play them out.
  *
- * The wire format is defined in `audio_stream_protocol.h` (protocol v2 header + one PCM frame per datagram).
- * A per-frame sequence number is transported in the packet header to detect missing frames.
+ * The wire format is defined in `audio_stream_protocol.h` (protocol v2 header +
+ * one PCM frame per datagram). A per-frame sequence number is transported in
+ * the packet header to detect missing frames.
  */
 #ifndef __AUDIO_STREAM_H__
 #define __AUDIO_STREAM_H__
@@ -23,7 +24,7 @@ extern "C"
 #endif
 
 /* ###### Global defines and switches ###### */
-#define AUDIO_STREAM_OK 0
+#define AUDIO_STREAM_OK    0
 #define AUDIO_STREAM_ERROR -1
 
     /**
@@ -46,6 +47,17 @@ extern "C"
      * @brief Periodic streaming loop; call from main/session loop.
      */
     void audio_stream_loop();
+
+#if ROOMIE_AUDIO_TIMING_DEBUG
+    /**
+     * @brief Temporary bring-up instrumentation: DMA-blocking time in the last
+     * pass. Compiled out when ROOMIE_AUDIO_TIMING_DEBUG=0.
+     *
+     * @return Microseconds spent blocked in audio_io_read_frame()/write_frame()
+     *         during the most recently completed audio_stream_loop() pass.
+     */
+    int64_t audio_stream_get_last_pass_dma_us();
+#endif
 
 #ifdef __cplusplus
 }

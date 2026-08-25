@@ -86,6 +86,13 @@ int call_runtime_init_stream()
 
 void call_runtime_stream_loop_update() { audio_stream_loop(); }
 
+#if ROOMIE_AUDIO_TIMING_DEBUG
+int64_t call_runtime_get_last_stream_dma_us()
+{
+    return audio_stream_get_last_pass_dma_us();
+}
+#endif
+
 void call_runtime_incoming_loop_update()
 {
     if (audio_playback_play(AUDIO_PLAYBACK_INCOMING) == AUDIO_PLAYBACK_ERROR)
