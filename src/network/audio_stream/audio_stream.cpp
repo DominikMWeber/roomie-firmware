@@ -1,14 +1,14 @@
 /** @file audio_stream.cpp
  *
- * @brief Half-duplex UDP PCM audio stream (sender/receiver).
+ * @brief Full-duplex UDP PCM audio stream.
  *
  * @details
- * Implements a small real-time audio pipeline on top of UDP:
- * - Sender role: reads PCM frames from the microphone
- * (`audio_io_read_frame()`), buffers them in a FIFO, and transmits one UDP
- * datagram per audio frame.
- * - Receiver role: parses incoming datagrams, buffers frames in an RX FIFO, and
- * plays them out on a tick.
+ * Implements a small real-time audio pipeline on top of UDP. Both directions
+ * run unconditionally, every pass of audio_stream_loop():
+ * - TX: reads PCM frames from the microphone (`audio_io_read_frame()`),
+ * buffers them in a FIFO, and transmits one UDP datagram per audio frame.
+ * - RX: parses incoming datagrams, buffers frames in an RX FIFO, and plays
+ * them out on a tick.
  *
  * Packet format: protocol v2 (see `audio_stream_protocol.h`) with a fixed
  * header (magic/version/flags/seq) followed by one PCM frame payload. The `seq`
@@ -26,11 +26,15 @@
 #include <Arduino.h>
 #include <WiFi.h>
 #include <WiFiUdp.h>
+#include <esp_timer.h>
 #include <string.h>
 // Logging includes
 #define APP_LOG_TAG "network.audiostream"
 #include "logging/app_log.h"
 // Application includes
+#include "aec/aec.h"
+#include "logging/app_base_log.h"
+#include "logging/timing_debug.h"
 #include "peripheral_config.h"
 #include "platform/audio_io/audio_io.h"
 #include "platform/audio_pipeline/audio_frame.h"
@@ -43,8 +47,16 @@ static const int UDP_PORT = AUDIO_STREAM_UDP_PORT;
 /* Active call peer IP used for outgoing UDP packets. */
 static IPAddress active_call_remote_ip;
 
-/* Half-duplex sender / receiver role management */
-static volatile bool role_sender = false;
+/* Cooldown after a failed UDP send (e.g. WiFi TX queue full during a radio
+ * hiccup/dropout): skip attempting further sends for this long instead of
+ * retrying every single pass. The frame is still drained from tx_fifo either
+ * way (it's lost either way while the link is down) -- this only stops
+ * wasting time on repeated doomed sendto() calls, which otherwise directly
+ * eats into the per-frame CPU budget right when the system can least afford
+ * it. ~9 frame periods: long enough to stop hammering a genuinely down link,
+ * short enough to resume quickly once it recovers. */
+#define AUDIO_STREAM_SEND_FAIL_COOLDOWN_US (150 * 1000)
+static int64_t last_send_failure_us = -AUDIO_STREAM_SEND_FAIL_COOLDOWN_US;
 
 /* Tick catch-up policy */
 #define AUDIO_STREAM_TICK_MAX_DUE    8
@@ -76,6 +88,33 @@ static audio_frame_fifo_t tx_fifo;
 static audio_tick_t       tx_tick;
 static bool               tx_initialized = false;
 static uint32_t           tx_seq         = 0;
+
+/* ###### AEC (acoustic echo cancellation) ###### */
+#define AEC_FILTER_LENGTH_SAMPLES                                              \
+    2048 // 128 ms @ 16 kHz; starting point, needs hardware tuning.
+#define AEC_REF_DELAY_FRAMES                                                   \
+    2 // ~32 ms: the hardware floor (16 ms mic DMA capture time + 16 ms minimum
+      // speaker DMA write-ahead) - real delay can only be longer than this.
+      // Deliberately kept at the low end: the adaptive filter
+      // (AEC_FILTER_LENGTH_SAMPLES) can only extend its reach to LONGER delays
+      // than this reference, never shorter, so underestimating here is safe
+      // while overestimating silently loses coverage.
+
+static aec_t    aec_dev;
+static bool     aec_ready = false;
+static int16_t  aec_ref_ring[AEC_REF_DELAY_FRAMES][AUDIO_FRAME_SAMPLES];
+static uint16_t aec_ref_ring_write_idx = 0;
+static int16_t  aec_out_buffer[AUDIO_FRAME_SAMPLES];
+
+/* Bring-up instrumentation: aec_process() CPU cost, see timing_debug.h. */
+#define AEC_TIMING_LOG_INTERVAL_CALLS 100 // ~1.6s @ 16ms/frame
+static timing_stat_t aec_timing = TIMING_STAT_INIT;
+
+/* Time spent blocked in audio_io_read_frame()/write_frame() this pass
+ * (mic/speaker DMA wait, not CPU work); read by main.cpp via
+ * audio_stream_get_last_pass_dma_us(). */
+static int64_t audio_stream_last_pass_dma_us = 0;
+
 /* NOTE on tx_seq:
 tx_seq counts every audio frame created on the sender side (mic frames pushed
 into the TX FIFO + generated silence frames on FIFO underrun). It does not count
@@ -146,6 +185,11 @@ static void _audio_stream_rx_reset()
     rx_seq_valid = false;
 
     audio_tick_reset(&rx_tick, get_audio_tick_now_us());
+
+    /* Avoid feeding a stale far-end reference into aec_process() after a flush.
+     */
+    memset(aec_ref_ring, 0, sizeof(aec_ref_ring));
+    aec_ref_ring_write_idx = 0;
 }
 
 /**
@@ -219,6 +263,36 @@ int audio_stream_init()
 
     _audio_stream_rx_init_once();
     _audio_stream_tx_init_once();
+
+    const aec_config_t aec_cfg = {
+        .frame_size     = AUDIO_FRAME_SAMPLES,
+        .sample_rate_hz = AUDIO_FRAME_SAMPLE_RATE_HZ,
+        .filter_length  = AEC_FILTER_LENGTH_SAMPLES,
+        /* Disabled: speex_preprocess_run() was estimated to cost roughly 40% of
+         * aec_process()'s total CPU time, and measurement showed a release
+         * build still spends ~12.7ms/16ms frame budget in aec_process() alone
+         * -- too tight to keep. MDF-only cancellation loses cleanup of
+         * residual/ nonlinear echo the linear filter can't model, but stays
+         * correct; re-enable only after the CPU budget has real headroom to
+         * spare. */
+        .enable_residual_suppression = false,
+        .log =
+            {
+                .fn    = app_base_log,
+                .tag   = "dsp.aec",
+                .level = BASE_LOG_INFO,
+            },
+    };
+
+    aec_ready = (aec_open(&aec_dev, &aec_cfg) == AEC_OK);
+
+    if (aec_ready == false)
+    {
+        /* Non-fatal: AEC is an enhancement, not a call-blocking dependency.
+         * The TX path falls back to raw-mic passthrough below. */
+        APP_LOGE("Failed to open AEC - continuing without echo cancellation");
+    }
+
     return AUDIO_STREAM_OK;
 }
 
@@ -237,36 +311,57 @@ void audio_stream_flush_all()
     _audio_stream_flush_tx(); // Flushes TX FIFO and resets TX state
 }
 
-void audio_stream_set_role_sender()
-{
-    role_sender = true; // Flushing FIFO buffers is done in call_session
-    write_frame_error_latched = false;
-}
-
-void audio_stream_set_role_receiver()
-{
-    role_sender = false; // Flushing FIFO buffers is done in call_session
-    write_frame_error_latched = false;
-}
-
 void audio_stream_loop()
 {
     static int16_t silence[AUDIO_FRAME_SAMPLES] = {0};
     static int16_t mic_udp_buffer[AUDIO_FRAME_SAMPLES];
 
-    /* ============== ROLE: SENDER ============== */
-    if (role_sender == true)
+    audio_stream_last_pass_dma_us = 0;
+
+    /* ============== TX: mic capture -> tx_fifo -> UDP send (runs every pass,
+     * full-duplex) ============== */
     {
-        /* Start with fresh TX buffer when role switched to sender. */
         _audio_stream_tx_init_once();
 
-        if (audio_io_read_frame(mic_udp_buffer) == AUDIO_IO_OK)
+        const int64_t read_frame_start_us = timing_now_us();
+        const int     read_frame_result   = audio_io_read_frame(mic_udp_buffer);
+        audio_stream_last_pass_dma_us += timing_now_us() - read_frame_start_us;
+
+        if (read_frame_result == AUDIO_IO_OK)
         {
-            audio_frame_t frame_in_fifo_tx;
+            audio_frame_t  frame_in_fifo_tx;
+            const int16_t* tx_samples =
+                mic_udp_buffer; // default: raw mic passthrough
+
+            if (aec_ready == true)
+            {
+                /* Oldest/about-to-be-overwritten ring slot = time-aligned
+                 * far-end reference. */
+                const int16_t* far_end_ref =
+                    aec_ref_ring[aec_ref_ring_write_idx];
+
+                const int64_t aec_call_start_us = timing_now_us();
+                const int     aec_call_result   = aec_process(
+                    &aec_dev, mic_udp_buffer, far_end_ref, aec_out_buffer);
+
+                timing_stat_sample(&aec_timing,
+                                    timing_now_us() - aec_call_start_us);
+                if (timing_stat_due(&aec_timing, AEC_TIMING_LOG_INTERVAL_CALLS))
+                {
+                    TIMING_LOG_AND_RESET(&aec_timing, "aec_process()");
+                }
+
+                if (aec_call_result == AEC_OK)
+                {
+                    tx_samples = aec_out_buffer;
+                }
+                // else: aec_process failed for this frame -> tx_samples stays
+                // as raw mic passthrough.
+            }
 
             /* Directly copy samples from mic buffer to audio frame since they
              * have the same sample rate. */
-            memcpy(frame_in_fifo_tx.samples, mic_udp_buffer,
+            memcpy(frame_in_fifo_tx.samples, tx_samples,
                    sizeof(frame_in_fifo_tx.samples));
             frame_in_fifo_tx.seq = tx_seq;
             tx_seq++; // sequence number counts the audio frames, not samples.
@@ -338,32 +433,34 @@ void audio_stream_loop()
 
                 header.seq = frame_out_fifo_tx.seq;
 
-                /* Blocking (at least briefly) WiFi/UDP sending. */
-                udp.beginPacket(active_call_remote_ip, UDP_PORT);
-                udp.write((const uint8_t*)&header, sizeof(header));
-                udp.write((uint8_t*)frame_out_fifo_tx.samples,
-                          sizeof(frame_out_fifo_tx.samples));
-                udp.endPacket();
-                // TODO: check return codes of UDP for dropped frames
+                const int64_t now_us = esp_timer_get_time();
+
+                if (now_us - last_send_failure_us >=
+                    AUDIO_STREAM_SEND_FAIL_COOLDOWN_US)
+                {
+                    /* Blocking (at least briefly) WiFi/UDP sending. */
+                    udp.beginPacket(active_call_remote_ip, UDP_PORT);
+                    udp.write((const uint8_t*)&header, sizeof(header));
+                    udp.write((uint8_t*)frame_out_fifo_tx.samples,
+                              sizeof(frame_out_fifo_tx.samples));
+
+                    if (udp.endPacket() == 0)
+                    {
+                        last_send_failure_us = now_us;
+                    }
+                }
+                /* else:
+                 * Still within the post-failure cooldown.
+                 * Frame is dropped (already popped/consumed above) without
+                 * attempting to send, to avoid hammering a down link every
+                 * pass. */
             }
 
-            if (audio_io_write_frame(silence) != AUDIO_IO_OK)
-            {
-                if (write_frame_error_latched == false)
-                {
-                    APP_LOGE("audio_io_write_frame failed (sender silence)");
-                    write_frame_error_latched = true;
-                }
-            }
-            else
-            {
-                write_frame_error_latched = false;
-            }
             due--;
         }
     }
-    /* ============== ROLE: RECEIVER ============== */
-    else
+    /* ============== RX: UDP receive -> rx_fifo -> speaker write (runs every
+     * pass, full-duplex) ============== */
     {
         _audio_stream_rx_init_once();
 
@@ -498,27 +595,32 @@ void audio_stream_loop()
                 }
             }
 
-            int write_result = AUDIO_IO_OK;
+            int            write_result = AUDIO_IO_OK;
+            audio_frame_t  frame_out_fifo_rx;
+            const int16_t* spk_frame_out = silence; // default: nothing to play
 
             if (rx_started == true)
             {
-                audio_frame_t frame_out_fifo_rx;
-
                 if (audio_frame_fifo_pop(&rx_fifo, &frame_out_fifo_rx) ==
                     AUDIO_FRAME_FIFO_OK)
                 {
-                    write_result =
-                        audio_io_write_frame(frame_out_fifo_rx.samples);
-                }
-                else
-                {
-                    write_result = audio_io_write_frame(silence);
+                    spk_frame_out = frame_out_fifo_rx.samples;
                 }
             }
-            else
-            {
-                write_result = audio_io_write_frame(silence);
-            }
+
+            const int64_t write_frame_start_us = timing_now_us();
+            write_result = audio_io_write_frame(spk_frame_out);
+            audio_stream_last_pass_dma_us +=
+                timing_now_us() - write_frame_start_us;
+
+            /* AEC reference capture: record exactly what was just sent to the
+             * speaker (including synthesized silence), so the TX path can pull
+             * a time-aligned far-end reference for aec_process(). */
+            memcpy(aec_ref_ring[aec_ref_ring_write_idx], spk_frame_out,
+                   sizeof(aec_ref_ring[aec_ref_ring_write_idx]));
+
+            aec_ref_ring_write_idx =
+                (uint16_t)((aec_ref_ring_write_idx + 1) % AEC_REF_DELAY_FRAMES);
 
             if (write_result != AUDIO_IO_OK)
             {
@@ -536,4 +638,9 @@ void audio_stream_loop()
             due--;
         }
     }
+}
+
+int64_t audio_stream_get_last_pass_dma_us()
+{
+    return audio_stream_last_pass_dma_us;
 }

@@ -35,7 +35,7 @@ int credential_storage_init()
     return CRED_STORAGE_OK;
 }
 
-int credential_storage_save_wifi(const char *ssid, const char *password)
+int credential_storage_save_wifi(const char* ssid, const char* password)
 {
     if (ssid == NULL || password == NULL)
     {
@@ -45,7 +45,7 @@ int credential_storage_save_wifi(const char *ssid, const char *password)
 
     /* Store Wi-Fi credentials. */
     size_t ssid_written = prefs.putString("wifi_ssid", ssid);
-    size_t pwd_written = prefs.putString("wifi_pwd", password);
+    size_t pwd_written  = prefs.putString("wifi_pwd", password);
 
     if (ssid_written == 0U || pwd_written == 0U)
     {
@@ -56,8 +56,21 @@ int credential_storage_save_wifi(const char *ssid, const char *password)
     return CRED_STORAGE_OK;
 }
 
-int credential_storage_load_wifi(char *ssid, size_t ssid_len,
-                                 char *password, size_t pwd_len)
+int credential_storage_has_wifi()
+{
+    bool ssid_present     = prefs.isKey("wifi_ssid");
+    bool password_present = prefs.isKey("wifi_pwd");
+
+    if (ssid_present == false || password_present == false)
+    {
+        return CRED_STORAGE_ERROR;
+    }
+
+    return CRED_STORAGE_OK;
+}
+
+int credential_storage_load_wifi(char* ssid, size_t ssid_len, char* password,
+                                 size_t pwd_len)
 {
     if (ssid == NULL || password == NULL || ssid_len == 0U || pwd_len == 0U)
     {
@@ -66,7 +79,7 @@ int credential_storage_load_wifi(char *ssid, size_t ssid_len,
     }
 
     size_t ssid_read = prefs.getString("wifi_ssid", ssid, ssid_len);
-    size_t pwd_read = prefs.getString("wifi_pwd", password, pwd_len);
+    size_t pwd_read  = prefs.getString("wifi_pwd", password, pwd_len);
 
     if (ssid_read == 0U || pwd_read == 0U)
     {
@@ -80,7 +93,7 @@ int credential_storage_load_wifi(char *ssid, size_t ssid_len,
 int credential_storage_clear_wifi()
 {
     bool ssid_removed = prefs.remove("wifi_ssid");
-    bool pwd_removed = prefs.remove("wifi_pwd");
+    bool pwd_removed  = prefs.remove("wifi_pwd");
 
     if (ssid_removed == false || pwd_removed == false)
     {

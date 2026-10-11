@@ -543,7 +543,6 @@ static fsm_state_t fsm_state_notify(fsm_event_t const * const e)
         status = HANDLED_STATE;
         break;
     }
-    case HOST_REJECT_SIG:
     case NOTIFY_FINISHED_SIG:
     {
         status = TRAN(fsm_state_ready, FSM_STATE_READY);

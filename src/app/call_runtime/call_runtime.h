@@ -48,6 +48,14 @@ extern "C"
     void call_runtime_stream_loop_update();
 
     /**
+     * @brief   Bring-up instrumentation: DMA-wait time (us) in the last
+     * call_runtime_stream_loop_update() pass. See timing_debug.h.
+     *
+     * @return  Microseconds spent in DMA-blocking calls during the last pass.
+     */
+    int64_t call_runtime_get_last_stream_dma_us();
+
+    /**
      * @brief   Call this function periodically in the main loop to expose an
      * incoming call.
      *
@@ -148,20 +156,6 @@ extern "C"
      * @return  void
      */
     void call_runtime_request_one_shot_tone(audio_playback_tone_t tone);
-
-    /**
-     * @brief   Sets the device role to sender (can transmit audio).
-     *
-     * @return  void
-     */
-    void call_runtime_set_role_sender();
-
-    /**
-     * @brief   Sets the device role to receiver (can receive audio).
-     *
-     * @return  void
-     */
-    void call_runtime_set_role_receiver();
 
 #ifdef __cplusplus
 }

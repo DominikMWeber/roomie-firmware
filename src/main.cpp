@@ -12,6 +12,7 @@
 #include "error_handling/error_handling.h"
 #include "logging/app_base_log.h"
 #include "logging/app_log.h"
+#include "logging/timing_debug.h"
 #include "network/coap_comm/coap_comm.h"
 #include "network/conn_manager/conn_manager.h"
 #include "platform/credential_storage/credential_storage.h"
@@ -21,6 +22,51 @@
 
 /* FSM */
 static fsm_state_id_t fsm_state;
+
+/* Bring-up instrumentation: loop() duration during a call, split into
+ * DMA-wait vs. work time, see timing_debug.h. */
+#define APP_LOOP_TIMING_LOG_INTERVAL_CALLS 100 // ~1.6s @ 16ms/frame
+static timing_stat_t app_loop_timing      = TIMING_STAT_INIT;
+static timing_stat_t app_loop_dma_timing  = TIMING_STAT_INIT;
+static timing_stat_t app_loop_work_timing = TIMING_STAT_INIT;
+
+/**
+ * @brief Samples loop()'s total/DMA-wait/work time for this pass and logs a
+ * min/avg/max summary every APP_LOOP_TIMING_LOG_INTERVAL_CALLS calls.
+ */
+static void _app_loop_timing_record(int64_t loop_start_us, int64_t loop_dma_us)
+{
+    const int64_t loop_us = timing_now_us() - loop_start_us;
+    const int64_t work_us = loop_us - loop_dma_us;
+
+    timing_stat_sample(&app_loop_timing, loop_us);
+    timing_stat_sample(&app_loop_dma_timing, loop_dma_us);
+    timing_stat_sample(&app_loop_work_timing, work_us);
+
+    if (!timing_stat_due(&app_loop_timing, APP_LOOP_TIMING_LOG_INTERVAL_CALLS))
+    {
+        return;
+    }
+
+    APP_LOGD("loop() timing during call over %lu passes: "
+             "total(min=%lldus avg=%lldus max=%lldus) "
+             "dma-wait(min=%lldus avg=%lldus max=%lldus) "
+             "work(min=%lldus avg=%lldus max=%lldus)",
+             (unsigned long)app_loop_timing.count,
+             (long long)app_loop_timing.min_us,
+             (long long)(app_loop_timing.sum_us / app_loop_timing.count),
+             (long long)app_loop_timing.max_us,
+             (long long)app_loop_dma_timing.min_us,
+             (long long)(app_loop_dma_timing.sum_us / app_loop_timing.count),
+             (long long)app_loop_dma_timing.max_us,
+             (long long)app_loop_work_timing.min_us,
+             (long long)(app_loop_work_timing.sum_us / app_loop_timing.count),
+             (long long)app_loop_work_timing.max_us);
+
+    timing_stat_reset(&app_loop_timing);
+    timing_stat_reset(&app_loop_dma_timing);
+    timing_stat_reset(&app_loop_work_timing);
+}
 
 void setup() // Called by Arduino framework
 {
@@ -94,10 +140,7 @@ extern "C" void system_init()
      */
     if (init_error == APP_ERROR_NONE)
     {
-        if (conn_manager_init() != CONN_MANAGER_OK)
-        {
-            init_error = APP_ERROR_CONN_MANAGER_INIT;
-        }
+        conn_manager_init(); // cannot fail, no return code
     }
 
     if (init_error != APP_ERROR_NONE)
@@ -136,6 +179,9 @@ extern "C" void system_factory_reset()
  */
 void loop()
 {
+    const int64_t loop_start_us = timing_now_us();
+    int64_t       loop_dma_us   = 0; // set below, only during FSM_STATE_DURING_CALL
+
     /* Execute actions according to current system state. */
     fsm_state = fsm_get_state();
 
@@ -188,10 +234,9 @@ void loop()
     case FSM_STATE_OUTGOING:
     case FSM_STATE_NOTIFY:
     {
-        /* Check if WiFi and CoAP are still up, if not notify FSM and change to
+        /* Check if WiFi is still up, if not notify FSM and change to
          * FSM_STATE_CONNECT. */
-        conn_manager_watchdog_loop_update(); // TODO: Implement app error
-                                             // handling
+        conn_manager_wifi_watchdog_loop_update();
 
         // TODO: +++ Check if system is failsafe after connection loss in this
         // loop (state is not updated here after connection loss and preceeding
@@ -221,6 +266,7 @@ void loop()
         {
             /* Stream audio during call. */
             call_runtime_stream_loop_update();
+            loop_dma_us = call_runtime_get_last_stream_dma_us();
             break;
         }
         case FSM_STATE_OUTGOING:
@@ -238,6 +284,11 @@ void loop()
         }
         break;
     }
+    }
+
+    if (fsm_state == FSM_STATE_DURING_CALL)
+    {
+        _app_loop_timing_record(loop_start_us, loop_dma_us);
     }
 
     taskYIELD(); // yield CPU to WiFi stack
