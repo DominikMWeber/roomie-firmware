@@ -13,7 +13,7 @@
 #include <lwip/sockets.h>
 #include <nvs.h>
 
-#define APP_LOG_TAG "network.captiveportal"
+#define APP_LOG_TAG "network.captive.portal"
 #include "logging/app_log.h"
 #include "network/wifi_manager/wifi_manager.h"
 #include "platform/credential_storage/credential_storage.h"

@@ -28,7 +28,7 @@
 #include <lwip/sockets.h>
 #include <string.h>
 // Logging includes
-#define APP_LOG_TAG "network.audiostream"
+#define APP_LOG_TAG "network.audio.stream"
 #include "logging/app_log.h"
 // Application includes
 #include "aec/aec.h"

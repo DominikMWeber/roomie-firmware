@@ -17,7 +17,7 @@
 #include <esp_wifi.h>
 #include <esp_wifi_default.h>
 
-#define APP_LOG_TAG "app.wifi.manager"
+#define APP_LOG_TAG "network.wifi.manager"
 #include "logging/app_log.h"
 #include "network/captive_portal/captive_portal.h"
 #include "platform/credential_storage/credential_storage.h"
