@@ -1,0 +1,20 @@
+# Matches boards/esp32-s3-devkitc-1-n16r8v.json's build.{flash_mode,f_flash,
+# psram_type,f_cpu} (qio/80MHz/opi/240MHz) -- nothing here is auto-populated
+# from that board JSON under framework=espidf, unlike framework=arduino.
+
+# --- Flash: 16MB, QIO, 80MHz ---
+CONFIG_ESPTOOLPY_FLASHMODE_QIO=y
+CONFIG_ESPTOOLPY_FLASHFREQ_80M=y
+CONFIG_ESPTOOLPY_FLASHSIZE_16MB=y
+
+# --- PSRAM: octal (8MB) ---
+CONFIG_SPIRAM=y
+CONFIG_SPIRAM_MODE_OCT=y
+
+# --- Console: USB-Serial-JTAG, matches the Arduino core's ARDUINO_USB_MODE=1
+# peripheral wiring on this board -- no new driver code needed. ---
+CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG=y
+
+# --- OTA rollback: explicit here, unlike Arduino's bundled default
+# sdkconfig. fw_update.c's crash-rollback/retry-block logic depends on this. ---
+CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE=y

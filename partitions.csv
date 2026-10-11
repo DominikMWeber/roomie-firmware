@@ -1,0 +1,12 @@
+# Vendored copy of the Arduino-ESP32 core's bundled default_16MB.csv
+# (framework-arduinoespressif32/tools/partitions/default_16MB.csv), so the
+# OTA-capable partition layout (otadata/app0/app1) stays byte-identical
+# across the framework=arduino -> framework=espidf switch. fw_update.c
+# depends on this exact ota_0/ota_1 layout.
+# Name,   Type, SubType, Offset,  Size, Flags
+nvs,      data, nvs,     0x9000,  0x5000,
+otadata,  data, ota,     0xe000,  0x2000,
+app0,     app,  ota_0,   0x10000, 0x640000,
+app1,     app,  ota_1,   0x650000,0x640000,
+spiffs,   data, spiffs,  0xc90000,0x360000,
+coredump, data, coredump,0xFF0000,0x10000,

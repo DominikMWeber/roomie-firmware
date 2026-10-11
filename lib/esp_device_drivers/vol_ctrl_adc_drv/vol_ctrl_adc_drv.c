@@ -47,14 +47,11 @@ int vol_ctrl_adc_drv_open(vol_ctrl_adc_drv_t *dev, const vol_ctrl_adc_drv_config
         return VOL_CTRL_ADC_DRV_ERROR;
     }
 
-    adc_power_acquire();
-
     if (adc1_config_width(VOL_CTRL_ADC_DRV_BITWIDTH) != ESP_OK)
     {
         BASE_LOG(cfg->log, BASE_LOG_ERROR,
                  "open: Failed configuring ADC width");
 
-        adc_power_release();
         return VOL_CTRL_ADC_DRV_ERROR;
     }
 
@@ -63,7 +60,6 @@ int vol_ctrl_adc_drv_open(vol_ctrl_adc_drv_t *dev, const vol_ctrl_adc_drv_config
         BASE_LOG(cfg->log, BASE_LOG_ERROR,
                  "open: Failed configuring ADC channel for GPIO pin %d", cfg->gpio_pin);
 
-        adc_power_release();
         return VOL_CTRL_ADC_DRV_ERROR;
     }
 
@@ -97,7 +93,6 @@ int vol_ctrl_adc_drv_close(vol_ctrl_adc_drv_t *dev)
 
     dev->initialized = false;
     vol_ctrl_adc_instance = NULL;
-    adc_power_release();
 
     BASE_LOG(dev->log, BASE_LOG_INFO,
              "close: GPIO pin %d closed", dev->gpio_pin);
