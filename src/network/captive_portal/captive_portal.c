@@ -8,9 +8,8 @@
 #include "captive_portal.h"
 
 #include <esp_http_server.h>
-#include <esp_wifi.h>
-#include <lwip/sockets.h>
-#include <nvs.h>
+#include <stdint.h>
+#include <stdio.h>
 #include <string.h>
 
 #define APP_LOG_TAG "network.captive.portal"

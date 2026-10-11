@@ -55,10 +55,10 @@ int credential_storage_save_wifi(const char* ssid, const char* password)
         return CRED_STORAGE_ERROR;
     }
 
-    bool ssid_ok = nvs_set_str(handle, CREDENTIAL_STORAGE_NVS_KEY_SSID, ssid) ==
-                   ESP_OK;
-    bool pwd_ok = nvs_set_str(handle, CREDENTIAL_STORAGE_NVS_KEY_PWD,
-                              password) == ESP_OK;
+    bool ssid_ok =
+        nvs_set_str(handle, CREDENTIAL_STORAGE_NVS_KEY_SSID, ssid) == ESP_OK;
+    bool pwd_ok =
+        nvs_set_str(handle, CREDENTIAL_STORAGE_NVS_KEY_PWD, password) == ESP_OK;
     bool committed = nvs_commit(handle) == ESP_OK;
 
     nvs_close(handle);
@@ -83,14 +83,12 @@ int credential_storage_has_wifi()
 
     /* NULL out_value -> nvs_get_str() just reports whether the key exists
      * (via its return code) without copying anything. */
-    size_t ssid_len = 0;
-    size_t pwd_len  = 0;
-    bool   ssid_present =
-        nvs_get_str(handle, CREDENTIAL_STORAGE_NVS_KEY_SSID, NULL,
-                    &ssid_len) == ESP_OK;
-    bool password_present =
-        nvs_get_str(handle, CREDENTIAL_STORAGE_NVS_KEY_PWD, NULL, &pwd_len) ==
-        ESP_OK;
+    size_t ssid_len       = 0;
+    size_t pwd_len        = 0;
+    bool   ssid_present   = nvs_get_str(handle, CREDENTIAL_STORAGE_NVS_KEY_SSID,
+                                        NULL, &ssid_len) == ESP_OK;
+    bool password_present = nvs_get_str(handle, CREDENTIAL_STORAGE_NVS_KEY_PWD,
+                                        NULL, &pwd_len) == ESP_OK;
 
     nvs_close(handle);
 
@@ -123,8 +121,8 @@ int credential_storage_load_wifi(char* ssid, size_t ssid_len, char* password,
      * capacity in, actual bytes written (incl. NUL) out. */
     bool ssid_ok = nvs_get_str(handle, CREDENTIAL_STORAGE_NVS_KEY_SSID, ssid,
                                &ssid_len) == ESP_OK;
-    bool pwd_ok = nvs_get_str(handle, CREDENTIAL_STORAGE_NVS_KEY_PWD, password,
-                              &pwd_len) == ESP_OK;
+    bool pwd_ok  = nvs_get_str(handle, CREDENTIAL_STORAGE_NVS_KEY_PWD, password,
+                               &pwd_len) == ESP_OK;
 
     nvs_close(handle);
 

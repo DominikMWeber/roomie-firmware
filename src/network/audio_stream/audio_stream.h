@@ -15,50 +15,40 @@
 #ifndef __AUDIO_STREAM_H__
 #define __AUDIO_STREAM_H__
 
-#include <stdbool.h>
 #include <stdint.h>
-
-#ifdef __cplusplus
-extern "C"
-{
-#endif
 
 /* ###### Global defines and switches ###### */
 #define AUDIO_STREAM_OK    0
 #define AUDIO_STREAM_ERROR -1
 
-    /**
-     * @brief Initialize UDP socket for audio streaming.
-     * @return AUDIO_STREAM_OK on success, AUDIO_STREAM_ERROR otherwise.
-     */
-    int audio_stream_init();
+/**
+ * @brief Initialize UDP socket for audio streaming.
+ * @return AUDIO_STREAM_OK on success, AUDIO_STREAM_ERROR otherwise.
+ */
+int audio_stream_init();
 
-    /**
-     * @brief Set remote peer IP for outgoing UDP packets.
-     */
-    void audio_stream_set_remote_ip(uint32_t ip);
+/**
+ * @brief Set remote peer IP for outgoing UDP packets.
+ */
+void audio_stream_set_remote_ip(uint32_t ip);
 
-    /**
-     * @brief Flush UDP buffer and flush RX and TF audio frame FIFOs.
-     */
-    void audio_stream_flush_all();
+/**
+ * @brief Flush UDP buffer and flush RX and TF audio frame FIFOs.
+ */
+void audio_stream_flush_all();
 
-    /**
-     * @brief Periodic streaming loop; call from main/session loop.
-     */
-    void audio_stream_loop();
+/**
+ * @brief Periodic streaming loop; call from main/session loop.
+ */
+void audio_stream_loop();
 
-    /**
-     * @brief Bring-up instrumentation: DMA-wait time in the last pass. See
-     * timing_debug.h.
-     *
-     * @return Microseconds spent blocked in audio_io_read_frame()/write_frame()
-     *         during the most recently completed audio_stream_loop() pass.
-     */
-    int64_t audio_stream_get_last_pass_dma_us();
-
-#ifdef __cplusplus
-}
-#endif
+/**
+ * @brief Bring-up instrumentation: DMA-wait time in the last pass. See
+ * timing_debug.h.
+ *
+ * @return Microseconds spent blocked in audio_io_read_frame()/write_frame()
+ *         during the most recently completed audio_stream_loop() pass.
+ */
+int64_t audio_stream_get_last_pass_dma_us();
 
 #endif /* __AUDIO_STREAM_H__ */

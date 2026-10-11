@@ -12,7 +12,6 @@
 #include <esp_event.h>
 #include <esp_mac.h>
 #include <esp_netif.h>
-#include <esp_system.h>
 #include <esp_timer.h>
 #include <esp_wifi.h>
 #include <esp_wifi_default.h>
@@ -22,10 +21,10 @@
 #include "network/captive_portal/captive_portal.h"
 #include "platform/credential_storage/credential_storage.h"
 
-static bool wifi_started   = false;
-static bool sta_connected  = false;
-static bool initialized    = false;
-static esp_netif_t* sta_netif = NULL;
+static bool         wifi_started  = false;
+static bool         sta_connected = false;
+static bool         initialized   = false;
+static esp_netif_t* sta_netif     = NULL;
 
 static void wifi_wait_ms_internal(uint32_t ms)
 {
@@ -50,8 +49,7 @@ static void wifi_event_handler(void* arg, esp_event_base_t event_base,
             wifi_event_sta_disconnected_t* disconnected =
                 (wifi_event_sta_disconnected_t*)event_data;
             sta_connected = false;
-            APP_LOGW("WiFi STA disconnected (reason=%d)",
-                     disconnected->reason);
+            APP_LOGW("WiFi STA disconnected (reason=%d)", disconnected->reason);
         }
         else if (event_id == WIFI_EVENT_STA_CONNECTED)
         {
@@ -89,10 +87,10 @@ static void wifi_manager_init_once(void)
     wifi_init_config_t cfg = WIFI_INIT_CONFIG_DEFAULT();
     ESP_ERROR_CHECK(esp_wifi_init(&cfg));
 
-    ESP_ERROR_CHECK(esp_event_handler_register(
-        WIFI_EVENT, ESP_EVENT_ANY_ID, &wifi_event_handler, NULL));
-    ESP_ERROR_CHECK(esp_event_handler_register(
-        IP_EVENT, IP_EVENT_STA_GOT_IP, &wifi_event_handler, NULL));
+    ESP_ERROR_CHECK(esp_event_handler_register(WIFI_EVENT, ESP_EVENT_ANY_ID,
+                                               &wifi_event_handler, NULL));
+    ESP_ERROR_CHECK(esp_event_handler_register(IP_EVENT, IP_EVENT_STA_GOT_IP,
+                                               &wifi_event_handler, NULL));
 
     /* Equivalent of WiFi.persistent(false) -- credential_storage already
      * persists what's needed deliberately, don't duplicate it in WiFi's own
@@ -170,9 +168,9 @@ bool wifi_connect()
 
         wifi_config_t sta_config = {0};
         strncpy((char*)sta_config.sta.ssid, ssid,
-               sizeof(sta_config.sta.ssid) - 1);
+                sizeof(sta_config.sta.ssid) - 1);
         strncpy((char*)sta_config.sta.password, password,
-               sizeof(sta_config.sta.password) - 1);
+                sizeof(sta_config.sta.password) - 1);
         esp_wifi_set_config(WIFI_IF_STA, &sta_config);
 
         if (wifi_started == true)

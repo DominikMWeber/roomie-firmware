@@ -27,6 +27,7 @@
 #include <esp_timer.h>
 #include <lwip/sockets.h>
 #include <string.h>
+#include <unistd.h>
 // Logging includes
 #define APP_LOG_TAG "network.audio.stream"
 #include "logging/app_log.h"
@@ -44,12 +45,12 @@
 /* UDP socket. Non-blocking RX polling is done per-call via MSG_DONTWAIT
  * (matching coap_comm.c's pattern), not via a non-blocking socket -- sendto()
  * on a UDP socket doesn't block in practice either way. */
-static int        udp_sock = -1;
-static const int  UDP_PORT = AUDIO_STREAM_UDP_PORT;
+static int       udp_sock = -1;
+static const int UDP_PORT = AUDIO_STREAM_UDP_PORT;
 /* Active call peer address used for outgoing UDP packets; remote_ip_set
  * is false until a call sets one. */
 static struct sockaddr_in active_call_remote_addr = {0};
-static bool               remote_ip_set            = false;
+static bool               remote_ip_set           = false;
 
 /* Max expected datagram size plus a margin, so a legitimately-sized v2
  * packet is never mistaken for a truncated oversized one (recvfrom() with a
@@ -351,7 +352,7 @@ void audio_stream_loop()
                     &aec_dev, mic_udp_buffer, far_end_ref, aec_out_buffer);
 
                 timing_stat_sample(&aec_timing,
-                                    timing_now_us() - aec_call_start_us);
+                                   timing_now_us() - aec_call_start_us);
                 if (timing_stat_due(&aec_timing, AEC_TIMING_LOG_INTERVAL_CALLS))
                 {
                     TIMING_LOG_AND_RESET(&aec_timing, "aec_process()");
@@ -453,10 +454,10 @@ void audio_stream_loop()
                            frame_out_fifo_tx.samples,
                            sizeof(frame_out_fifo_tx.samples));
 
-                    int sent = sendto(udp_sock, packet_buf, sizeof(packet_buf),
-                                      0,
-                                      (struct sockaddr*)&active_call_remote_addr,
-                                      sizeof(active_call_remote_addr));
+                    int sent =
+                        sendto(udp_sock, packet_buf, sizeof(packet_buf), 0,
+                               (struct sockaddr*)&active_call_remote_addr,
+                               sizeof(active_call_remote_addr));
 
                     if (sent < 0)
                     {
@@ -487,8 +488,8 @@ void audio_stream_loop()
             socklen_t          from_len = sizeof(from_addr);
 
             int recv_len =
-                recvfrom(udp_sock, packet_buf, sizeof(packet_buf),
-                        MSG_DONTWAIT, (struct sockaddr*)&from_addr, &from_len);
+                recvfrom(udp_sock, packet_buf, sizeof(packet_buf), MSG_DONTWAIT,
+                         (struct sockaddr*)&from_addr, &from_len);
 
             if (recv_len < 0)
             {
@@ -514,7 +515,8 @@ void audio_stream_loop()
                 continue;
             }
 
-            /* Parse the v2 header (same layout as the sendto() buffer above). */
+            /* Parse the v2 header (same layout as the sendto() buffer above).
+             */
             audio_stream_v2_header_t header;
             memcpy(&header, packet_buf, sizeof(header));
 
@@ -529,7 +531,7 @@ void audio_stream_loop()
              * one audio frame. */
             audio_frame_t frame_in_fifo_rx;
             memcpy(frame_in_fifo_rx.samples, packet_buf + sizeof(header),
-                  sizeof(frame_in_fifo_rx.samples));
+                   sizeof(frame_in_fifo_rx.samples));
             frame_in_fifo_rx.seq = header.seq;
 
             if (rx_seq_valid == false)
@@ -543,8 +545,8 @@ void audio_stream_loop()
                 {
                     const uint32_t missing = header.seq - rx_seq;
                     APP_LOGD("RX missing %lu frame(s): expected %lu got %lu",
-                            (unsigned long)missing, (unsigned long)rx_seq,
-                            (unsigned long)header.seq);
+                             (unsigned long)missing, (unsigned long)rx_seq,
+                             (unsigned long)header.seq);
 
                     rx_seq = header.seq + 1U;
                 }

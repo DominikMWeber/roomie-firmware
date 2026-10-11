@@ -99,7 +99,7 @@ not automatically per-build. Worth fixing there too if it's revisited.)
 ### Version marker in source
 
 - `include/version.h` — `#include "generated/fw_version.h"` (with an `"unknown"` fallback define),
-  declares `extern const char fw_version_marker[];` (wrapped in `extern "C"` for C++ callers).
+  declares `extern const char fw_version_marker[];`.
 - `src/version.c` — defines `const char fw_version_marker[] = "@(#)FW_VERSION:" FW_VERSION_STRING;`
 
 ```bash

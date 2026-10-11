@@ -4,9 +4,6 @@
 #include "driver/spi_common.h"
 #include "esp_vfs_fat.h"
 #include "sdmmc_cmd.h"
-#include <string.h>
-#include <sys/stat.h>
-#include <sys/unistd.h>
 
 /* ###### Private types ###### */
 

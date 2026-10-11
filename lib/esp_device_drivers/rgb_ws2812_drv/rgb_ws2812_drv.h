@@ -30,11 +30,6 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-#ifdef __cplusplus
-extern "C"
-{
-#endif
-
 #define RGB_WS2812_DRV_OK    0
 #define RGB_WS2812_DRV_ERROR -1
 
@@ -51,124 +46,118 @@ extern "C"
 #define RGB_WS2812_COLOR_WHITE  255, 255, 255
 #define RGB_WS2812_COLOR_YELLOW 255, 255, 0
 
-    typedef struct
-    {
-        int        data_pin; ///< GPIO connected to WS2812 DIN
-        base_log_t log; ///< Logging interface, provided by application code
+typedef struct
+{
+    int        data_pin; ///< GPIO connected to WS2812 DIN
+    base_log_t log;      ///< Logging interface, provided by application code
 
-    } rgb_ws2812_drv_config_t;
+} rgb_ws2812_drv_config_t;
 
-    typedef struct
-    {
-        bool initialized;
-        int  data_pin;
+typedef struct
+{
+    bool initialized;
+    int  data_pin;
 
-        int rmt_channel;
+    int rmt_channel;
 
-        esp_timer_handle_t timer_handle;
+    esp_timer_handle_t timer_handle;
 
-        /* Animation state */
-        bool animation_enabled;
+    /* Animation state */
+    bool animation_enabled;
 
-        volatile int16_t pulse_brightness;
-        volatile int16_t pulse_increment;
+    volatile int16_t pulse_brightness;
+    volatile int16_t pulse_increment;
 
-        /* Pulse color */
-        volatile uint8_t pulse_color_r;
-        volatile uint8_t pulse_color_g;
-        volatile uint8_t pulse_color_b;
+    /* Pulse color */
+    volatile uint8_t pulse_color_r;
+    volatile uint8_t pulse_color_g;
+    volatile uint8_t pulse_color_b;
 
-        /* Output update flag (set by timer / setters, consumed by loop) */
-        volatile bool output_dirty;
+    /* Output update flag (set by timer / setters, consumed by loop) */
+    volatile bool output_dirty;
 
-        /* Remember last transmitted value to avoid redundant frames */
-        uint8_t last_r;
-        uint8_t last_g;
-        uint8_t last_b;
+    /* Remember last transmitted value to avoid redundant frames */
+    uint8_t last_r;
+    uint8_t last_g;
+    uint8_t last_b;
 
-        portMUX_TYPE mutex;
-        base_log_t   log;
+    portMUX_TYPE mutex;
+    base_log_t   log;
 
-    } rgb_ws2812_drv_t;
+} rgb_ws2812_drv_t;
 
-    /**
-     * @brief   Opens and configures the WS2812 LED driver instance (singleton).
-     *
-     * @note Only one instance can be active. Attempting to initialize multiple
-     * instances will result in an error.
-     *
-     * @param[out]  dev     Driver instance struct to be initialized
-     * @param[in]   cfg     Configuration struct
-     *
-     * @return  RGB_WS2812_DRV_OK on success, RGB_WS2812_DRV_ERROR otherwise
-     */
-    int rgb_ws2812_open(rgb_ws2812_drv_t*              dev,
-                        const rgb_ws2812_drv_config_t* cfg);
+/**
+ * @brief   Opens and configures the WS2812 LED driver instance (singleton).
+ *
+ * @note Only one instance can be active. Attempting to initialize multiple
+ * instances will result in an error.
+ *
+ * @param[out]  dev     Driver instance struct to be initialized
+ * @param[in]   cfg     Configuration struct
+ *
+ * @return  RGB_WS2812_DRV_OK on success, RGB_WS2812_DRV_ERROR otherwise
+ */
+int rgb_ws2812_open(rgb_ws2812_drv_t* dev, const rgb_ws2812_drv_config_t* cfg);
 
-    /**
-     * @brief   Closes the WS2812 LED driver singleton instance and releases all
-     * resources.
-     *
-     * @param[in, out]  dev Driver instance struct
-     *
-     * @return  RGB_WS2812_DRV_OK on success, RGB_WS2812_DRV_ERROR otherwise
-     */
-    int rgb_ws2812_close(rgb_ws2812_drv_t* dev);
+/**
+ * @brief   Closes the WS2812 LED driver singleton instance and releases all
+ * resources.
+ *
+ * @param[in, out]  dev Driver instance struct
+ *
+ * @return  RGB_WS2812_DRV_OK on success, RGB_WS2812_DRV_ERROR otherwise
+ */
+int rgb_ws2812_close(rgb_ws2812_drv_t* dev);
 
-    /**
-     * @brief This function should be called periodically to execute output
-     * updates.
-     *
-     * @details
-     * The WS2812 output is only updated when the internal state has changed
-     * (output_dirty). Animation state is advanced by an esp_timer callback,
-     * similar to rgb_pwm_drv.
-     */
-    int rgb_ws2812_update(rgb_ws2812_drv_t* dev);
+/**
+ * @brief This function should be called periodically to execute output
+ * updates.
+ *
+ * @details
+ * The WS2812 output is only updated when the internal state has changed
+ * (output_dirty). Animation state is advanced by an esp_timer callback,
+ * similar to rgb_pwm_drv.
+ */
+int rgb_ws2812_update(rgb_ws2812_drv_t* dev);
 
-    /**
-     * @brief   Sets the pulse interval in milliseconds.
-     *
-     * @param[in]  dev         Driver instance struct
-     * @param[in]  interval_ms Interval in milliseconds (0 = always on)
-     *
-     * @return  RGB_WS2812_DRV_OK on success, RGB_WS2812_DRV_ERROR otherwise
-     */
-    int rgb_ws2812_set_pulse_interval(rgb_ws2812_drv_t* dev,
-                                      uint32_t          interval_ms);
+/**
+ * @brief   Sets the pulse interval in milliseconds.
+ *
+ * @param[in]  dev         Driver instance struct
+ * @param[in]  interval_ms Interval in milliseconds (0 = always on)
+ *
+ * @return  RGB_WS2812_DRV_OK on success, RGB_WS2812_DRV_ERROR otherwise
+ */
+int rgb_ws2812_set_pulse_interval(rgb_ws2812_drv_t* dev, uint32_t interval_ms);
 
-    /**
-     * @brief   Sets the LED base color as RGB values.
-     *
-     * @details
-     * If pulse animation is enabled, the actual output color is scaled by the
-     * current pulse brightness. The new value is applied in rgb_ws2812_update()
-     * (or immediately by rgb_ws2812_force_off()).
-     *
-     * @param[in]  dev Driver instance struct
-     * @param[in]  r   Red value (0-255)
-     * @param[in]  g   Green value (0-255)
-     * @param[in]  b   Blue value (0-255)
-     *
-     * @return  RGB_WS2812_DRV_OK on success, RGB_WS2812_DRV_ERROR otherwise
-     */
-    int rgb_ws2812_set_color(rgb_ws2812_drv_t* dev, uint8_t r, uint8_t g,
-                             uint8_t b);
+/**
+ * @brief   Sets the LED base color as RGB values.
+ *
+ * @details
+ * If pulse animation is enabled, the actual output color is scaled by the
+ * current pulse brightness. The new value is applied in rgb_ws2812_update()
+ * (or immediately by rgb_ws2812_force_off()).
+ *
+ * @param[in]  dev Driver instance struct
+ * @param[in]  r   Red value (0-255)
+ * @param[in]  g   Green value (0-255)
+ * @param[in]  b   Blue value (0-255)
+ *
+ * @return  RGB_WS2812_DRV_OK on success, RGB_WS2812_DRV_ERROR otherwise
+ */
+int rgb_ws2812_set_color(rgb_ws2812_drv_t* dev, uint8_t r, uint8_t g,
+                         uint8_t b);
 
-    /**
-     * @brief   Forces the LED to turn off immediately.
-     *
-     * @details
-     * Disables pulse animation and transmits an OFF frame right away.
-     *
-     * @param[in]  dev Driver instance struct
-     *
-     * @return  RGB_WS2812_DRV_OK on success, RGB_WS2812_DRV_ERROR otherwise
-     */
-    int rgb_ws2812_force_off(rgb_ws2812_drv_t* dev);
-
-#ifdef __cplusplus
-}
-#endif
+/**
+ * @brief   Forces the LED to turn off immediately.
+ *
+ * @details
+ * Disables pulse animation and transmits an OFF frame right away.
+ *
+ * @param[in]  dev Driver instance struct
+ *
+ * @return  RGB_WS2812_DRV_OK on success, RGB_WS2812_DRV_ERROR otherwise
+ */
+int rgb_ws2812_force_off(rgb_ws2812_drv_t* dev);
 
 #endif /* __RGB_WS2812_DRV__H__ */
