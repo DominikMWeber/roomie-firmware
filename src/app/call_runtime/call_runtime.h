@@ -47,18 +47,13 @@ extern "C"
      */
     void call_runtime_stream_loop_update();
 
-#if ROOMIE_AUDIO_TIMING_DEBUG
     /**
-     * @brief   Temporary bring-up instrumentation: total time (microseconds)
-     * spent blocked inside audio_io_read_frame()/audio_io_write_frame()
-     * during the most recently completed call_runtime_stream_loop_update()
-     * pass -- i.e. time waiting on the mic/speaker's natural DMA sample rate,
-     * not real CPU work. Compiled out when ROOMIE_AUDIO_TIMING_DEBUG=0.
+     * @brief   Bring-up instrumentation: DMA-wait time (us) in the last
+     * call_runtime_stream_loop_update() pass. See timing_debug.h.
      *
      * @return  Microseconds spent in DMA-blocking calls during the last pass.
      */
     int64_t call_runtime_get_last_stream_dma_us();
-#endif
 
     /**
      * @brief   Call this function periodically in the main loop to expose an

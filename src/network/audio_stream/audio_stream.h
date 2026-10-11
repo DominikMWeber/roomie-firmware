@@ -48,16 +48,14 @@ extern "C"
      */
     void audio_stream_loop();
 
-#if ROOMIE_AUDIO_TIMING_DEBUG
     /**
-     * @brief Temporary bring-up instrumentation: DMA-blocking time in the last
-     * pass. Compiled out when ROOMIE_AUDIO_TIMING_DEBUG=0.
+     * @brief Bring-up instrumentation: DMA-wait time in the last pass. See
+     * timing_debug.h.
      *
      * @return Microseconds spent blocked in audio_io_read_frame()/write_frame()
      *         during the most recently completed audio_stream_loop() pass.
      */
     int64_t audio_stream_get_last_pass_dma_us();
-#endif
 
 #ifdef __cplusplus
 }
