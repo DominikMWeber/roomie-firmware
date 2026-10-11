@@ -19,13 +19,21 @@
 #include "esp_log.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
+#include "lwip/sockets.h"
 #include "nvs_flash.h"
 
+#include "network/audio_stream/audio_stream.h"
 #include "network/conn_manager/conn_manager.h"
 #include "network/wifi_manager/wifi_manager.h"
+#include "platform/audio_io/audio_io.h"
 #include "platform/credential_storage/credential_storage.h"
 
 #define TAG "bringup"
+
+/* Throwaway bring-up-only peer: this dev machine's LAN IP, used to smoke-test
+ * audio_stream.c's TX/RX socket code against a real peer on the real WiFi
+ * network. Remove once this stub goes away (Step 5). */
+#define BRINGUP_AUDIO_PEER_IP "192.168.178.71"
 
 static void on_connected(void) { ESP_LOGI(TAG, "conn_manager: on_connected"); }
 
@@ -69,7 +77,8 @@ void app_main(void)
                   "portal AP (roomie.setup.XXXXXX) or a stored-credential "
                   "reconnect");
 
-    bool ready_logged = false;
+    bool ready_logged     = false;
+    bool audio_stream_ready = false;
     for (;;)
     {
         conn_manager_loop_update();
@@ -80,6 +89,36 @@ void app_main(void)
             ESP_LOGI(TAG, "bring-up: WiFi connected, local IP=0x%08x",
                      (unsigned int)wifi_get_local_ip());
             ready_logged = true;
+        }
+
+        if (wifi_is_connected() == true && audio_stream_ready == false)
+        {
+            /* Normally done via call_runtime_init_hardware() during
+             * FSM_STATE_INIT, before any WiFi activity. Done here instead
+             * since main.cpp/call_runtime aren't wired into this bring-up
+             * stub -- installs the I2S mic/speaker drivers audio_io_read_
+             * frame()/write_frame() need. */
+            if (audio_io_init() != AUDIO_IO_OK)
+            {
+                ESP_LOGE(TAG, "bring-up: audio_io_init failed");
+            }
+            else if (audio_stream_init() == AUDIO_STREAM_OK)
+            {
+                audio_stream_set_remote_ip(
+                    (uint32_t)inet_addr(BRINGUP_AUDIO_PEER_IP));
+                audio_stream_ready = true;
+                ESP_LOGI(TAG, "bring-up: audio_stream ready, peer=%s",
+                         BRINGUP_AUDIO_PEER_IP);
+            }
+            else
+            {
+                ESP_LOGE(TAG, "bring-up: audio_stream_init failed");
+            }
+        }
+
+        if (audio_stream_ready == true)
+        {
+            audio_stream_loop();
         }
 
         vTaskDelay(pdMS_TO_TICKS(16));

@@ -13,6 +13,10 @@ idf_component_register(
         "network/captive_portal/captive_portal.cpp"
         "network/coap_comm/coap_comm.c"
         "network/conn_manager/conn_manager.c"
+        "network/audio_stream/audio_stream.c"
+        "platform/audio_io/audio_io.c"
+        "platform/audio_pipeline/audio_frame_fifo.c"
+        "platform/audio_pipeline/audio_tick.c"
         "_bringup/app_main_stub.c"
     INCLUDE_DIRS
         "."
@@ -22,10 +26,14 @@ idf_component_register(
         "network/captive_portal"
         "network/coap_comm"
         "network/conn_manager"
+        "network/audio_stream"
+        "platform/audio_io"
+        "platform/audio_pipeline"
     REQUIRES
         nvs_flash
         esp_wifi
         esp_netif
         esp_event
         esp_http_server
+        lwip
 )
