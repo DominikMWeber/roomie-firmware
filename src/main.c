@@ -39,7 +39,7 @@ static void app_loop(void)
     /* Update user input in all states. */
     user_input_loop_update();
 
-    /* Udate user feedback (RGB LED) in all states. */
+    /* Update user feedback (RGB LED) in all states. */
     user_feedback_loop_update();
 
     switch (fsm_state)

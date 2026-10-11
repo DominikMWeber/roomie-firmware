@@ -16,8 +16,7 @@ a proposal — check `git log` / the files referenced below if anything here loo
   `CMakeLists.txt` (gitignored, regenerates identically every build); `src/CMakeLists.txt` is
   hand-authored (explicit `SRC_DIRS`/`INCLUDE_DIRS`/`REQUIRES`, not PlatformIO's glob-everything
   fallback).
-- **Language:** C / C++ (pure C throughout except `src/network/captive_portal/captive_portal.cpp`,
-  which uses one C++ lambda — otherwise pure ESP-IDF `esp_http_server` code)
+- **Language:** pure C throughout
 - **Repository:** github.com/DominikMWeber/roomie-firmware (renamed from `esp32-intercom`),
   Git Flow branching strategy. No git submodules (the `lib/emb_dsp_lib` submodule was removed —
   nothing in the firmware actually called into it, see TODO below).
