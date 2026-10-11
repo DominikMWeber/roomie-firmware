@@ -13,11 +13,6 @@
 #include <stdint.h>
 
 #ifdef __cplusplus
-class IPAddress;
-class String;
-#endif
-
-#ifdef __cplusplus
 extern "C"
 {
 #endif
@@ -88,28 +83,13 @@ extern "C"
      */
     void wifi_delay_ms(uint32_t ms);
 
-#ifdef __cplusplus
     /**
      * @brief Get the local IP address of the device.
      *
-     * @return IPAddress: The local IP address.
+     * @return uint32_t: The local IP address (network byte order, 0 if not
+     *         connected/assigned yet).
      */
-    IPAddress wifi_get_local_ip();
-
-    /**
-     * @brief Get the MAC address as a string.
-     *
-     * @return String: The MAC address (e.g., "AA:BB:CC:DD:EE:FF").
-     */
-    String wifi_get_mac_address();
-
-    /**
-     * @brief Get a unique device ID based on MAC address.
-     *
-     * @return String: Device ID (e.g., "esp32-intercom-AABBCCDDEEFF").
-     */
-    String wifi_get_device_id();
-#endif
+    uint32_t wifi_get_local_ip();
 
 #ifdef __cplusplus
 }

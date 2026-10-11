@@ -1,73 +1,43 @@
 /** @file app_main_stub.c
  *
- * @brief Temporary espidf build-system bring-up stub.
+ * @brief Temporary espidf build-system / Arduino-removal bring-up stub.
  *
  * @details
  * Isolates "does platform/board/partitions/sdkconfig/linker resolve
- * correctly under framework=espidf" from the real Arduino-removal work in
- * main.cpp/wifi_manager.cpp/audio_stream.cpp, which still depend on Arduino
- * and aren't migrated yet. Also smoke-tests each already-migrated file as it
- * lands (currently: credential_storage.c), since main.cpp's real app_main()
- * -- the normal way to reach them -- doesn't exist until the last step.
- * Delete this directory and src/CMakeLists.txt's reference to it once
- * main.cpp gets its real app_main().
+ * correctly under framework=espidf" and "do the already-migrated files work"
+ * from the real Arduino removal still pending in main.cpp/audio_stream.cpp,
+ * which still depend on Arduino and aren't migrated yet. Drives the real
+ * conn_manager state machine (provisioning -> WiFi -> module init) so
+ * wifi_manager.c/captive_portal.cpp/conn_manager.c/coap_comm.c get exercised
+ * for real on hardware, not just compiled. Delete this directory and
+ * src/CMakeLists.txt's reference to it once main.cpp gets its real
+ * app_main().
  *
  * @par
  * COPYRIGHT NOTICE: (c) 2025 Dominik Weber. All rights reserved.
  */
 #include "esp_log.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
 #include "nvs_flash.h"
 
+#include "network/conn_manager/conn_manager.h"
+#include "network/wifi_manager/wifi_manager.h"
 #include "platform/credential_storage/credential_storage.h"
 
 #define TAG "bringup"
 
-static void credential_storage_smoke_test(void)
+static void on_connected(void) { ESP_LOGI(TAG, "conn_manager: on_connected"); }
+
+static void on_disconnected(void)
 {
-    if (credential_storage_init() != CRED_STORAGE_OK)
-    {
-        ESP_LOGE(TAG, "credential_storage smoke test: init FAILED");
-        return;
-    }
+    ESP_LOGW(TAG, "conn_manager: on_disconnected");
+}
 
-    if (credential_storage_save_wifi("bringup-ssid", "bringup-pwd") !=
-        CRED_STORAGE_OK)
-    {
-        ESP_LOGE(TAG, "credential_storage smoke test: save FAILED");
-        return;
-    }
-
-    if (credential_storage_has_wifi() != CRED_STORAGE_OK)
-    {
-        ESP_LOGE(TAG, "credential_storage smoke test: has_wifi FAILED");
-        return;
-    }
-
-    char ssid[32] = {0};
-    char pwd[32]  = {0};
-    if (credential_storage_load_wifi(ssid, sizeof(ssid), pwd, sizeof(pwd)) !=
-        CRED_STORAGE_OK)
-    {
-        ESP_LOGE(TAG, "credential_storage smoke test: load FAILED");
-        return;
-    }
-
-    if (credential_storage_clear_wifi() != CRED_STORAGE_OK)
-    {
-        ESP_LOGE(TAG, "credential_storage smoke test: clear FAILED");
-        return;
-    }
-
-    if (credential_storage_has_wifi() == CRED_STORAGE_OK)
-    {
-        ESP_LOGE(TAG,
-                 "credential_storage smoke test: has_wifi still OK after "
-                 "clear, FAILED");
-        return;
-    }
-
-    ESP_LOGI(TAG, "credential_storage smoke test PASSED (ssid='%s' pwd='%s')",
-             ssid, pwd);
+static void on_init_call_runtime(void)
+{
+    ESP_LOGI(TAG, "conn_manager: on_init_call_runtime (no-op, call_runtime "
+                  "isn't wired up in this bring-up stub)");
 }
 
 void app_main(void)
@@ -85,5 +55,33 @@ void app_main(void)
 
     ESP_LOGI(TAG, "espidf build-system bring-up OK");
 
-    credential_storage_smoke_test();
+    credential_storage_init();
+
+    static const conn_manager_callbacks_t callbacks = {
+        .on_connected          = on_connected,
+        .on_disconnected       = on_disconnected,
+        .on_init_call_runtime  = on_init_call_runtime,
+    };
+    conn_manager_register_callbacks(&callbacks);
+    conn_manager_init();
+
+    ESP_LOGI(TAG, "conn_manager started -- watch for either the captive "
+                  "portal AP (roomie.setup.XXXXXX) or a stored-credential "
+                  "reconnect");
+
+    bool ready_logged = false;
+    for (;;)
+    {
+        conn_manager_loop_update();
+        conn_manager_wifi_watchdog_loop_update();
+
+        if (wifi_is_connected() == true && ready_logged == false)
+        {
+            ESP_LOGI(TAG, "bring-up: WiFi connected, local IP=0x%08x",
+                     (unsigned int)wifi_get_local_ip());
+            ready_logged = true;
+        }
+
+        vTaskDelay(pdMS_TO_TICKS(16));
+    }
 }
