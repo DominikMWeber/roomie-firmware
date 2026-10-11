@@ -21,3 +21,12 @@ CONFIG_ESP_CONSOLE_UART_DEFAULT=y
 # --- OTA rollback: explicit here, unlike Arduino's bundled default
 # sdkconfig. fw_update.c's crash-rollback/retry-block logic depends on this. ---
 CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE=y
+
+# --- Idle-task watchdog: Arduino's bundled sdkconfig disables this (its
+# loop() model doesn't guarantee any task ever blocks long enough for IDLE0/1
+# to run), vanilla espidf enables it by default. app_main()'s for(;;) loop
+# ends each pass with taskYIELD() (not a blocking delay) for the same reason
+# Arduino's loop() does -- so this needs the same override, not a loop
+# rewrite that would add real delay into the real-time audio path. ---
+CONFIG_ESP_TASK_WDT_CHECK_IDLE_TASK_CPU0=n
+CONFIG_ESP_TASK_WDT_CHECK_IDLE_TASK_CPU1=n

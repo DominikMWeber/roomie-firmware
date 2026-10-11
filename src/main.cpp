@@ -2,7 +2,8 @@
  * propagation and no RT guarantee for audio. */
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
-#include <Arduino.h>
+#include "esp_system.h"
+#include "nvs_flash.h"
 
 #define APP_LOG_TAG "app.main"
 #include "app/call_runtime/call_runtime.h"
@@ -68,22 +69,26 @@ static void _app_loop_timing_record(int64_t loop_start_us, int64_t loop_dma_us)
     timing_stat_reset(&app_loop_work_timing);
 }
 
-void setup() // Called by Arduino framework
-{
-    /* Initialize FSM and its callbacks. */
-    fsm_actions_register_actions(); // Register FSM callbacks.
-    fsm_init();                     // Initialize system and kick off FSM.
-}
-
 /**
- * @brief Early boot: Serial + logging only, so a broken peripheral in
+ * @brief Early boot: NVS + logging only, so a broken peripheral in
  *        system_init() can never block an SD-card update check. Called from
  *        FSM_STATE_BOOT's entry action.
  */
 extern "C" void system_boot()
 {
-    Serial.begin(115200);
-    delay(100);
+    /* Must run before anything touches NVS (credential_storage, fw_update,
+     * wifi_manager) -- Arduino used to do this implicitly during its own
+     * startup. Console output itself needs no init call here: it's a pure
+     * sdkconfig matter (CONFIG_ESP_CONSOLE_UART_DEFAULT) now, already active
+     * before app_main() runs. */
+    esp_err_t nvs_err = nvs_flash_init();
+    if (nvs_err == ESP_ERR_NVS_NO_FREE_PAGES ||
+        nvs_err == ESP_ERR_NVS_NEW_VERSION_FOUND)
+    {
+        ESP_ERROR_CHECK(nvs_flash_erase());
+        nvs_err = nvs_flash_init();
+    }
+    ESP_ERROR_CHECK(nvs_err);
 
     /* Initialize application and base (libs/driver) logging modules. */
     app_log_init();
@@ -167,17 +172,18 @@ extern "C" void system_factory_reset()
     credential_storage_clear_wifi();
     fw_update_clear_history();
 
-    delay(1000);
+    vTaskDelay(pdMS_TO_TICKS(1000));
     APP_LOGI("Factory Reset triggered: Restarting device...");
-    delay(500);
+    vTaskDelay(pdMS_TO_TICKS(500));
 
-    ESP.restart();
+    esp_restart();
 }
 
 /**
- * @brief Main system loop. Called by Arduino framework repeatedly.
+ * @brief Main system loop, one pass. Called repeatedly from app_main()'s
+ *        forever loop (was Arduino's loop(), called by its hidden loop task).
  */
-void loop()
+static void app_loop(void)
 {
     const int64_t loop_start_us = timing_now_us();
     int64_t       loop_dma_us   = 0; // set below, only during FSM_STATE_DURING_CALL
@@ -281,9 +287,17 @@ void loop()
              */
             break;
         }
+        default:
+            // Unreachable: the outer switch's case label above only enters
+            // here for READY/INCOMING/DURING_CALL/OUTGOING/NOTIFY.
+            break;
         }
         break;
     }
+
+    default:
+        // FSM_STATE_NON_RECOVERABLE and any future state: nothing to do here.
+        break;
     }
 
     if (fsm_state == FSM_STATE_DURING_CALL)
@@ -292,4 +306,22 @@ void loop()
     }
 
     taskYIELD(); // yield CPU to WiFi stack
+}
+
+/**
+ * @brief Entry point (was Arduino's setup()+loop(): setup() ran once via the
+ *        Arduino core's own app_main(), loop() ran forever via its hidden
+ *        loop task; both now live directly in this app_main(), ESP-IDF's
+ *        real entry point).
+ */
+extern "C" void app_main(void)
+{
+    /* Initialize FSM and its callbacks. */
+    fsm_actions_register_actions(); // Register FSM callbacks.
+    fsm_init();                     // Initialize system and kick off FSM.
+
+    for (;;)
+    {
+        app_loop();
+    }
 }

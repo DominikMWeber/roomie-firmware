@@ -1,39 +1,52 @@
-# Arduino removal (see feature/remove-arduino), in progress: only files
-# already migrated off Arduino + the bring-up stub are registered here.
-# main.cpp and audio_stream.cpp still depend on Arduino and aren't migrated
-# yet -- registering them would break this build. Replace this file's
-# contents with the full src/ tree once that migration lands.
+# Arduino removal complete (see feature/remove-arduino) -- full src/ tree
+# registered as one component, authored explicitly rather than relying on
+# PlatformIO's auto-generated src/CMakeLists.txt fallback (which globs *.*
+# recursively, not just sources).
 idf_component_register(
-    SRCS
-        "version.c"
-        "logging/app_log.c"
-        "logging/app_base_log.c"
-        "platform/credential_storage/credential_storage.c"
-        "network/wifi_manager/wifi_manager.c"
-        "network/captive_portal/captive_portal.cpp"
-        "network/coap_comm/coap_comm.c"
-        "network/conn_manager/conn_manager.c"
-        "network/audio_stream/audio_stream.c"
-        "platform/audio_io/audio_io.c"
-        "platform/audio_pipeline/audio_frame_fifo.c"
-        "platform/audio_pipeline/audio_tick.c"
-        "_bringup/app_main_stub.c"
-    INCLUDE_DIRS
+    SRC_DIRS
         "."
+        "app/call_runtime"
+        "app/fsm"
+        "app/user_feedback"
+        "error_handling"
         "logging"
-        "platform/credential_storage"
-        "network/wifi_manager"
+        "network/audio_stream"
         "network/captive_portal"
         "network/coap_comm"
         "network/conn_manager"
-        "network/audio_stream"
+        "network/wifi_manager"
         "platform/audio_io"
         "platform/audio_pipeline"
+        "platform/audio_playback"
+        "platform/credential_storage"
+        "platform/fw_update"
+        "platform/user_input"
+    INCLUDE_DIRS
+        "."
+        "app/call_runtime"
+        "app/fsm"
+        "app/user_feedback"
+        "error_handling"
+        "logging"
+        "network/audio_stream"
+        "network/captive_portal"
+        "network/coap_comm"
+        "network/conn_manager"
+        "network/wifi_manager"
+        "platform/audio_io"
+        "platform/audio_pipeline"
+        "platform/audio_playback"
+        "platform/credential_storage"
+        "platform/fw_update"
+        "platform/user_input"
     REQUIRES
         nvs_flash
         esp_wifi
         esp_netif
         esp_event
         esp_http_server
+        esp_timer
+        app_update
         lwip
+        driver
 )
