@@ -46,8 +46,8 @@
  * on a UDP socket doesn't block in practice either way. */
 static int        udp_sock = -1;
 static const int  UDP_PORT = AUDIO_STREAM_UDP_PORT;
-/* Active call peer address used for outgoing UDP packets. remote_ip_set
- * replaces the old Arduino `IPAddress() ` default-constructed sentinel. */
+/* Active call peer address used for outgoing UDP packets; remote_ip_set
+ * is false until a call sets one. */
 static struct sockaddr_in active_call_remote_addr = {0};
 static bool               remote_ip_set            = false;
 
