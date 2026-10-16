@@ -168,7 +168,7 @@ private, which the default `GITHUB_TOKEN` (scoped only to this repo) couldn't au
 for submodule checkout — this silently broke CI (`v0.2.0`'s release never produced a `.bin`). The
 submodule was removed entirely once it turned out nothing actually called into it (a single unused
 `#include "fir.h"` in `audio_io.c`, left over from planned-but-never-implemented FIR anti-alias
-filtering — see the TODO below). If a real cross-repo dependency is ever needed again, use either
+filtering for the since-removed PCM1808 48 kHz mic path — see "Microphone" below). If a real cross-repo dependency is ever needed again, use either
 a public repo or a PAT stored as a secret and passed to `actions/checkout`'s `token:` field —
 `GITHUB_TOKEN` will not reach across to a different private repo on its own.
 
@@ -300,11 +300,22 @@ test sequence.
 
 ---
 
+## Microphone
+
+Only the I2S MEMS microphone (`lib/esp_device_drivers/mic_i2s_drv/`, INMP-type) is supported; it
+runs at the system rate of 16 kHz directly. The former PCM1808 ADC path (48 kHz + inline
+decimate-by-3 in `audio_io.c`, selected via `-DROOMIE_MIC_TYPE=1`) was removed together with the
+`ROOMIE_MIC_TYPE` flag, the `pcm1808_drv` and the never-used `audio_decim_drv` drivers, and
+`audio_io_read_frame()`'s partial-frame return code `AUDIO_IO_READ_FRAME_NOT_READY_YET` (only the
+decimating path could return it; no caller handled it). Restore from git history if a 48 kHz ADC is
+ever needed again.
+
+---
+
 ## Echo Cancellation (AEC backend)
 
 `lib/dsp/aec/` wraps acoustic echo cancellation behind one API (`ec_open`/`ec_process`/`ec_close`
-in `aec.h`), with the backend chosen at build time via `-DROOMIE_AEC_BACKEND` in `platformio.ini`
-(same pattern as `ROOMIE_MIC_TYPE`):
+in `aec.h`), with the backend chosen at build time via `-DROOMIE_AEC_BACKEND` in `platformio.ini`:
 
 - `0` — off (`aec_off.c`): raw mic passthrough behind the same `ec_*` API, so the timing logs
   (`[off] ec_process()`) give a no-AEC baseline for A/B tests.
@@ -473,8 +484,9 @@ without one). Menuconfig changes land only in `sdkconfig.roomie` and must be cop
   **SD-card OTA's crash-rollback/retry-block path still needs its own HIL pass** under the new
   build (see "Firmware Updates" above) — unrelated to the migration itself, was already an open
   gap before it.
-- [ ] Implement FIR anti-alias filtering in `audio_io.c` (mic 48kHz→16kHz decimation currently has
-  no filter applied at all — the TODO at that line predates the emb_dsp_lib removal)
+- [x] ~~Implement FIR anti-alias filtering in `audio_io.c`~~ — obsolete: only the PCM1808 path
+  decimated 48 kHz→16 kHz; it was removed (see "Microphone"), and the I2S MEMS mic runs at 16 kHz
+  natively.
 - Skipped deliberately: branch protection on `main`. Repo is single-author right now, so PR-gating
   buys little; revisit if/when other contributors join. If wanted later:
   `gh api repos/DominikMWeber/roomie-firmware/branches/main/protection` (draft the exact rule set

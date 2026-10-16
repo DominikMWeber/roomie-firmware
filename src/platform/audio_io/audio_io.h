@@ -14,9 +14,8 @@
 #include "platform/audio_pipeline/audio_frame.h"
 
 /* ###### Global defines and switches ###### */
-#define AUDIO_IO_OK                       0
-#define AUDIO_IO_ERROR                    -1
-#define AUDIO_IO_READ_FRAME_NOT_READY_YET -2
+#define AUDIO_IO_OK    0
+#define AUDIO_IO_ERROR -1
 
 /* Backwards-compatible aliases (prefer AUDIO_FRAME_* in new code). */
 #define AUDIO_IO_SYSTEM_SAMPLE_RATE_HZ AUDIO_FRAME_SAMPLE_RATE_HZ
@@ -38,13 +37,7 @@ int audio_io_init();
  * @param[out] buffer   Destination buffer for 16-bit PCM samples.
  *                      Must have size AUDIO_IO_FRAME_SAMPLES elements.
  *
- * @return  AUDIO_IO_OK when a full frame is available.
- * @return  AUDIO_IO_READ_FRAME_NOT_READY_YET when only a partial frame was
- * produced. In this case, the implementation may have written the first N
- * samples into
- *          @p buffer and the caller must preserve and pass the same buffer
- * again on subsequent calls until AUDIO_IO_OK is returned.
- *
+ * @return  AUDIO_IO_OK when a full frame was read.
  * @return  AUDIO_IO_ERROR on failure.
  */
 int audio_io_read_frame(int16_t* buffer);
