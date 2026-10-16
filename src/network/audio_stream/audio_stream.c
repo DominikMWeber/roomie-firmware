@@ -101,23 +101,22 @@ static bool               tx_initialized = false;
 static uint32_t           tx_seq         = 0;
 
 /* ###### AEC (acoustic echo cancellation) ###### */
-#define AEC_FILTER_LENGTH_SAMPLES                                              \
-    2048 // 128 ms @ 16 kHz; starting point, needs hardware tuning.
+#if ROOMIE_AEC_BACKEND == 1
+#define AEC_FILTER_LENGTH                                                      \
+    4 // ESP-SR: in frames (not samples), ESP-SR's recommended value.
+#endif
 #define AEC_REF_DELAY_FRAMES                                                   \
-    2 // ~32 ms: the hardware floor (16 ms mic DMA capture time + 16 ms minimum
-      // speaker DMA write-ahead) - real delay can only be longer than this.
-      // Deliberately kept at the low end: the adaptive filter
-      // (AEC_FILTER_LENGTH_SAMPLES) can only extend its reach to LONGER delays
-      // than this reference, never shorter, so underestimating here is safe
-      // while overestimating silently loses coverage.
+    2 // The echo canceller can cover a longer real delay than 2 delay frames
+      // (2*16 ms), but not a shorter one. Set this to the minimum delay given
+      // by hardware design
 
-static aec_t    aec_dev;
+static ec_t     aec_dev;
 static bool     aec_ready = false;
 static int16_t  aec_ref_ring[AEC_REF_DELAY_FRAMES][AUDIO_FRAME_SAMPLES];
 static uint16_t aec_ref_ring_write_idx = 0;
 static int16_t  aec_out_buffer[AUDIO_FRAME_SAMPLES];
 
-/* Bring-up instrumentation: aec_process() CPU cost, see timing_debug.h. */
+/* Bring-up instrumentation: ec_process() CPU cost, see timing_debug.h. */
 #define AEC_TIMING_LOG_INTERVAL_CALLS 100 // ~1.6s @ 16ms/frame
 static timing_stat_t aec_timing = TIMING_STAT_INIT;
 
@@ -187,7 +186,7 @@ static void _audio_stream_rx_reset()
 
     audio_tick_reset(&rx_tick, get_audio_tick_now_us());
 
-    /* Avoid feeding a stale far-end reference into aec_process() after a flush.
+    /* Avoid feeding a stale far-end reference into ec_process() after a flush.
      */
     memset(aec_ref_ring, 0, sizeof(aec_ref_ring));
     aec_ref_ring_write_idx = 0;
@@ -267,18 +266,15 @@ int audio_stream_init()
     _audio_stream_rx_init_once();
     _audio_stream_tx_init_once();
 
-    const aec_config_t aec_cfg = {
+    const ec_config_t aec_cfg = {
         .frame_size     = AUDIO_FRAME_SAMPLES,
         .sample_rate_hz = AUDIO_FRAME_SAMPLE_RATE_HZ,
-        .filter_length  = AEC_FILTER_LENGTH_SAMPLES,
-        /* Disabled: speex_preprocess_run() was estimated to cost roughly 40% of
-         * aec_process()'s total CPU time, and measurement showed a release
-         * build still spends ~12.7ms/16ms frame budget in aec_process() alone
-         * -- too tight to keep. MDF-only cancellation loses cleanup of
-         * residual/ nonlinear echo the linear filter can't model, but stays
-         * correct; re-enable only after the CPU budget has real headroom to
-         * spare. */
-        .enable_residual_suppression = false,
+#if ROOMIE_AEC_BACKEND == 1
+        .filter_length = AEC_FILTER_LENGTH,
+        .mode = AEC_MODE_VOIP_LOW_COST, // fixed built-in NLP; FD modes
+                                        // (tunable NLP) need 512-sample
+                                        // chunks, not supported
+#endif
         .log =
             {
                 .fn    = app_base_log,
@@ -287,7 +283,7 @@ int audio_stream_init()
             },
     };
 
-    aec_ready = (aec_open(&aec_dev, &aec_cfg) == AEC_OK);
+    aec_ready = (ec_open(&aec_dev, &aec_cfg) == EC_OK);
 
     if (aec_ready == false)
     {
@@ -348,21 +344,22 @@ void audio_stream_loop()
                     aec_ref_ring[aec_ref_ring_write_idx];
 
                 const int64_t aec_call_start_us = timing_now_us();
-                const int     aec_call_result   = aec_process(
+                const int     aec_call_result   = ec_process(
                     &aec_dev, mic_udp_buffer, far_end_ref, aec_out_buffer);
 
                 timing_stat_sample(&aec_timing,
                                    timing_now_us() - aec_call_start_us);
                 if (timing_stat_due(&aec_timing, AEC_TIMING_LOG_INTERVAL_CALLS))
                 {
-                    TIMING_LOG_AND_RESET(&aec_timing, "aec_process()");
+                    TIMING_LOG_AND_RESET(&aec_timing,
+                                         "[" EC_BACKEND_NAME "] ec_process()");
                 }
 
-                if (aec_call_result == AEC_OK)
+                if (aec_call_result == EC_OK)
                 {
                     tx_samples = aec_out_buffer;
                 }
-                // else: aec_process failed for this frame -> tx_samples stays
+                // else: ec_process failed for this frame -> tx_samples stays
                 // as raw mic passthrough.
             }
 
@@ -625,7 +622,7 @@ void audio_stream_loop()
 
             /* AEC reference capture: record exactly what was just sent to the
              * speaker (including synthesized silence), so the TX path can pull
-             * a time-aligned far-end reference for aec_process(). */
+             * a time-aligned far-end reference for ec_process(). */
             memcpy(aec_ref_ring[aec_ref_ring_write_idx], spk_frame_out,
                    sizeof(aec_ref_ring[aec_ref_ring_write_idx]));
 

@@ -68,12 +68,14 @@ static inline void timing_stat_reset(timing_stat_t* s)
     s->max_us = 0;
 }
 
-/* Logs min/avg/max via APP_LOGD (caller must have app_log.h in scope) and
- * resets the accumulator. */
+/* Logs min/avg/max via APP_LOGI (not APP_LOGD: debug level is compiled out
+ * by LOG_LOCAL_LEVEL/CONFIG_LOG_MAXIMUM_LEVEL=INFO, and this macro is only
+ * compiled in when ROOMIE_AUDIO_TIMING_DEBUG is set anyway; caller must have
+ * app_log.h in scope) and resets the accumulator. */
 #define TIMING_LOG_AND_RESET(stat_ptr, label)                                  \
     do                                                                         \
     {                                                                          \
-        APP_LOGD(label " timing over %lu calls: "                              \
+        APP_LOGI(label " timing over %lu calls: "                              \
                        "min=%lldus avg=%lldus max=%lldus",                     \
                  (unsigned long)(stat_ptr)->count,                             \
                  (long long)(stat_ptr)->min_us,                                \

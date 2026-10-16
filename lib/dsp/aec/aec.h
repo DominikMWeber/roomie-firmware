@@ -1,7 +1,14 @@
 /** @file aec.h
  *
- * @brief Acoustic echo cancellation wrapper around SpeexDSP (mdf.c +
- * preprocess.c).
+ * @brief Acoustic echo cancellation wrapper with a compile-time selectable
+ * backend (ROOMIE_AEC_BACKEND):
+ * - 0: off (raw mic passthrough), see aec_off.c
+ * - 1: ESP-SR (esp_aec.h, prebuilt), see aec_esp_sr.c
+ * (SpeexDSP was removed -- see CLAUDE.md "Echo Cancellation".)
+ *
+ * @note The public API uses an `ec_` prefix rather than `aec_` because
+ * ESP-SR's esp_aec.h already exports aec_create()/aec_process()/
+ * aec_destroy() and aec_config_t.
  *
  * @par
  * COPYRIGHT NOTICE: (c) 2025 Dominik Weber. All rights reserved.
@@ -12,14 +19,26 @@
 
 /* ###### Includes ###### */
 #include "base_log.h"
-#include "speexdsp/speex/speex_echo.h"
-#include "speexdsp/speex/speex_preprocess.h"
 #include <stdbool.h>
 #include <stdint.h>
 
+#if ROOMIE_AEC_BACKEND == 0 // off
+// no backend headers
+#elif ROOMIE_AEC_BACKEND == 1 // ESP-SR
+#include "esp_aec.h"
+#else
+#error "ROOMIE_AEC_BACKEND must be 0 (off) or 1 (ESP-SR)"
+#endif
+
 /* ###### Public defines ###### */
-#define AEC_OK    0  ///< Simple HAL level error: OK!
-#define AEC_ERROR -1 ///< Simple HAL level error: ERROR!
+#define EC_OK    0  ///< Simple HAL level error: OK!
+#define EC_ERROR -1 ///< Simple HAL level error: ERROR!
+
+#if ROOMIE_AEC_BACKEND == 0
+#define EC_BACKEND_NAME "off" ///< Backend name for log output
+#else
+#define EC_BACKEND_NAME "esp-sr" ///< Backend name for log output
+#endif
 
 /* ###### Public variables and structs ###### */
 
@@ -28,36 +47,38 @@
  */
 typedef struct
 {
-    int frame_size; ///< Samples per frame processed by aec_process() (e.g.
+    int frame_size; ///< Samples per frame processed by ec_process() (e.g.
                     ///< AUDIO_FRAME_SAMPLES).
     int sample_rate_hz; ///< Sample rate of frame_size (e.g.
                         ///< AUDIO_FRAME_SAMPLE_RATE_HZ).
-    int filter_length;  ///< Echo tail length in samples the adaptive filter
-                        ///< can cancel (~100-500ms of audio, per SpeexDSP
-                        ///< docs).
-    bool enable_residual_suppression; ///< Also run speex_preprocess
-                                      ///< (denoise/AGC/VAD disabled) linked
-                                      ///< to the echo state for residual
-                                      ///< echo suppression on top of MDF.
+#if ROOMIE_AEC_BACKEND == 1
+    int filter_length; ///< Echo tail length in frames (ESP-SR recommends 4),
+                       ///< not samples. Ignored by VOIP modes.
+    aec_mode_t mode;   ///< ESP-SR AEC mode (e.g. AEC_MODE_VOIP_LOW_COST).
+                       ///< VOIP modes include a fixed, non-configurable
+                       ///< NLP (residual echo suppression).
+#endif
     base_log_t log; ///< Logging interface, provided by application code
 
-} aec_config_t;
+} ec_config_t;
 
 /**
  * @brief Struct for handling the AEC instance.
  */
 typedef struct
 {
-    SpeexEchoState*
-        echo_state; ///< SpeexDSP echo canceller state (MDF algorithm).
-    SpeexPreprocessState*
-        preprocess_state; ///< SpeexDSP preprocess state, NULL if residual
-                          ///< suppression disabled.
-    int frame_size; ///< Samples per frame, copied from config at open.
+#if ROOMIE_AEC_BACKEND == 1
+    aec_handle_t* handle; ///< ESP-SR AEC instance.
+    int16_t*      mic_buf; ///< Aligned copy of mic_in (ESP-SR needs aligned,
+                           ///< non-const buffers).
+    int16_t* ref_buf; ///< Aligned copy of far_end_ref.
+    int16_t* out_buf; ///< Aligned output buffer.
+#endif
+    int        frame_size; ///< Samples per frame, copied from config at open.
     base_log_t log; ///< Logging interface, provided by application code
     bool       initialized; ///< Initialization state flag
 
-} aec_t;
+} ec_t;
 
 /* ###### Public functions ###### */
 
@@ -69,7 +90,7 @@ typedef struct
  *
  * @return  Error code (0 or -1)
  */
-int aec_open(aec_t* dev, const aec_config_t* cfg);
+int ec_open(ec_t* dev, const ec_config_t* cfg);
 
 /**
  * @brief   Runs one frame of echo cancellation (and, if enabled, residual
@@ -92,15 +113,15 @@ int aec_open(aec_t* dev, const aec_config_t* cfg);
  *
  * @return  Error code (0 or -1)
  */
-int aec_process(aec_t* dev, const int16_t* mic_in,
-                const int16_t* far_end_ref, int16_t* out);
+int ec_process(ec_t* dev, const int16_t* mic_in, const int16_t* far_end_ref,
+               int16_t* out);
 
 /**
- * @brief   Closes the AEC instance and releases its SpeexDSP states.
+ * @brief   Closes the AEC instance and releases its backend state.
  *
  * @param[out]  dev AEC instance struct
  */
-void aec_close(aec_t* dev);
+void ec_close(ec_t* dev);
 
 #endif /* __AEC_H__ */
 

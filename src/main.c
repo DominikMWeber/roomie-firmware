@@ -178,10 +178,11 @@ static void _app_loop_timing_record(int64_t loop_start_us, int64_t loop_dma_us)
         return;
     }
 
-    APP_LOGD("loop() timing during call over %lu passes: "
+    APP_LOGI("loop() timing during call over %lu passes: "
              "total(min=%lldus avg=%lldus max=%lldus) "
              "dma-wait(min=%lldus avg=%lldus max=%lldus) "
-             "work(min=%lldus avg=%lldus max=%lldus)",
+             "work(min=%lldus avg=%lldus max=%lldus) "
+             "stack-free-min=%luB",
              (unsigned long)app_loop_timing.count,
              (long long)app_loop_timing.min_us,
              (long long)(app_loop_timing.sum_us / app_loop_timing.count),
@@ -191,7 +192,9 @@ static void _app_loop_timing_record(int64_t loop_start_us, int64_t loop_dma_us)
              (long long)app_loop_dma_timing.max_us,
              (long long)app_loop_work_timing.min_us,
              (long long)(app_loop_work_timing.sum_us / app_loop_timing.count),
-             (long long)app_loop_work_timing.max_us);
+             (long long)app_loop_work_timing.max_us,
+             (unsigned long)uxTaskGetStackHighWaterMark(
+                 NULL)); // bytes on ESP-IDF (StackType_t = uint8_t)
 
     timing_stat_reset(&app_loop_timing);
     timing_stat_reset(&app_loop_dma_timing);

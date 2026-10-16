@@ -11,8 +11,11 @@ a proposal — check `git log` / the files referenced below if anything here loo
 - **Product:** roomie firmware (ESP32-S3 intercom / smart speaker)
 - **Framework:** PlatformIO, `framework = espidf` (single env: `[env:roomie]` in `platformio.ini`)
   — pure ESP-IDF, no Arduino. Migrated off `framework = arduino` entirely (see git history on
-  `feature/remove-arduino`); `platform = espressif32@6.10.0` stayed pinned through the switch,
-  which resolves `framework-espidf` to IDF 5.4.0. PlatformIO auto-generates a trivial root
+  `feature/remove-arduino`); `platform = espressif32@6.10.0` (IDF 5.4.0) stayed pinned through
+  that switch. Later bumped to `platform = espressif32@6.11.0` (IDF 5.4.1) on `feature/aec-esp-sr`
+  because ESP-SR's esp-dl dependency needs IDF ≥ 5.4.1 — see "Echo Cancellation" below. Also pins
+  `platformio/tool-cmake@3.30.2` in `platform_packages` (PlatformIO's bundled 3.16 is too old
+  for esp-dl). PlatformIO auto-generates a trivial root
   `CMakeLists.txt` (gitignored, regenerates identically every build); `src/CMakeLists.txt` is
   hand-authored (explicit `SRC_DIRS`/`INCLUDE_DIRS`/`REQUIRES`, not PlatformIO's glob-everything
   fallback).
@@ -175,7 +178,8 @@ doesn't re-check for updates on every build. But CI's `actions/cache` only cover
 *download* cache (`~/.platformio/.cache`), not the installed platform files themselves, so every CI
 run does a fresh `Platform Manager: Installing espressif32` and always grabs whatever the current
 latest release is at that moment, which can differ from whatever got installed locally at some
-earlier point. Pinned to `platform = espressif32@6.10.0` (the version validated against this board)
+earlier point. Pinned to `platform = espressif32@6.10.0` (the version validated against this board;
+since bumped to `6.11.0`, see "Echo Cancellation")
 so both environments always resolve identically — good practice, but see below for what was
 actually causing the CI failure.
 
@@ -296,6 +300,155 @@ test sequence.
 
 ---
 
+## Echo Cancellation (AEC backend)
+
+`lib/dsp/aec/` wraps acoustic echo cancellation behind one API (`ec_open`/`ec_process`/`ec_close`
+in `aec.h`), with the backend chosen at build time via `-DROOMIE_AEC_BACKEND` in `platformio.ini`
+(same pattern as `ROOMIE_MIC_TYPE`):
+
+- `0` — off (`aec_off.c`): raw mic passthrough behind the same `ec_*` API, so the timing logs
+  (`[off] ec_process()`) give a no-AEC baseline for A/B tests.
+- `1` — ESP-SR (`aec_esp_sr.c`, prebuilt `libesp_audio_processor.a` from the `espressif/esp-sr`
+  component), `AEC_MODE_VOIP_LOW_COST` via `aec_process()` (residual suppression/NLP built in).
+  Refuses to open if `aec_get_chunksize()` != 256 (no re-chunking implemented); `audio_stream.c`
+  then falls back to raw mic passthrough. ESP-SR's `filter_length` is in **frames**, not samples
+  — and VOIP mode ignores it entirely (only mic/ref count, sample rate, multi-mic and
+  LOW_COST/HIGH_PERF flags reach `esp_voip_init_api()`).
+
+### ESP-SR modes: VOIP vs FD (reverse-engineered, not documented by Espressif)
+
+**Official usage guide:**
+https://docs.espressif.com/projects/esp-sr/en/latest/esp32s3/acoustic_echo_cancellation/README.html
+— documents only `aec_create[_from_config]()` → `aec_get_chunksize()` →
+`heap_caps_aligned_alloc(16, …)` buffers → `aec_process()` → `aec_destroy()`. Stick to that
+path; `aec_linear_process()`/`aec_nlp_process()` appear only in the header and are broken for
+VOIP (see below). The guide confirms VOIP = 16 ms frames, SR/FD = 32 ms, NLP only effective in
+FD, and **recommends `FD_LOW_COST`** as the best performance/resource balance.
+
+The table below was read out of the disassembled `esp_aec.c.obj` in `libesp_audio_processor.a`
+(esp-sr 2.6.0, esp32s3) before the guide was consulted; it agrees with the guide. Re-check after
+any esp-sr version bump.
+
+| | VOIP (`VOIP_LOW_COST`/`_HIGH_PERF`, 3/4) | FD (`FD_LOW_COST`/`_HIGH_PERF`, 5/6) |
+|---|---|---|
+| Engine | `esp_voip_process_api` | `esp_aec3_*` ("AEC3"; SR modes 0/1 use it too, without NLP) |
+| Chunk size | `sample_rate * 16 / 1000` → **256 @ 16 kHz** (matches our frame) | `sample_rate * 32 / 1000` → **512 @ 16 kHz** (would need re-chunking) |
+| Sample rate | not forced | forced to 16 kHz |
+| NLP | built into the VOIP pipeline, always on, **not configurable** | separate stage via `aec_nlp_process()`, level settable |
+| LOW_COST vs HIGH_PERF | internal to the VOIP API | `hps16fft` vs `dlfft` FFT backend |
+
+Consequences:
+- In VOIP mode, `nlp_level` is ignored (`aec_create_from_config()` only calls
+  `aec_set_nlp_level()` for modes ≥ 5 — hence its "Only full-duplex AEC support NLP level
+  setting" warning) and `aec_nlp_process()` is a no-op returning 0. No NLP knob exists in VOIP
+  mode, so `ec_config_t` doesn't expose one; a "linear only" ESP-SR measurement isn't possible.
+- **Never use `aec_linear_process()` in VOIP mode — it corrupts the heap.** At 16 kHz it calls
+  `esp_voip_process_api()` twice at 128-sample offsets, but each call already consumes a full
+  256-sample frame (`frame_len` = 128 per QMF band × 2): the second call reads 128 samples past
+  `indata`/`refdata` and **writes 128 samples (256 B) past `outdata`**. Found on hardware via
+  1 KB guard padding behind each buffer (overrun: mic 0 B, ref 0 B, out 256 B on every call);
+  it showed up as a TLSF `block_locate_free`/`block_next` assert in an unrelated `malloc` (lwIP
+  WiFi TX in `tiT`). It also processed every frame twice (double CPU time) on half-garbage input.
+  `aec_process()` makes a single, correct call.
+- FD (designed for both sides talking at once — arguably the better fit for an intercom on
+  paper) would need re-chunking: buffer 2×256 → one 512 call, output delayed by one frame
+  (+16 ms latency), and a 32 ms processing burst every second 16 ms pass of the single audio loop.
+  `ec_open()`'s chunk-size check currently refuses FD modes rather than mis-processing them.
+- Approach: ship/benchmark VOIP first (fits the 16 ms pipeline unchanged). Build FD_LOW_COST +
+  re-chunking (Espressif's recommended mode) if listening tests show double-talk clipping
+  (near-end speech cut off while the far end talks) or too much residual echo from VOIP's fixed
+  NLP.
+
+The wrapper uses an `ec_` prefix, not `aec_`, because ESP-SR's `esp_aec.h` already exports
+`aec_process()`/`aec_create()`/`aec_destroy()` and `aec_config_t`.
+
+**Dependency management:** ESP-SR is not bundled with PlatformIO — it comes from the Espressif
+Component Registry via `src/idf_component.yml`, resolved by the IDF component manager into
+`managed_components/` (gitignored), with exact versions locked in `dependencies.lock` (tracked).
+It's always part of the build regardless of `ROOMIE_AEC_BACKEND`; `--gc-sections` drops it when
+unused. No `model` partition exists, so esp-sr's speech-model flashing step is silently skipped
+(AEC needs no models).
+
+**Gotcha:** esp-dl (pulled in by esp-sr, `~3.3.12`, and every 3.3.x tried back to 3.3.10) uses
+`MALLOC_CAP_SIMD` unguarded in `vision/image/dl_image_process.cpp` despite its manifest claiming
+IDF ≥ 5.3 — `MALLOC_CAP_SIMD` only exists from IDF 5.4.1. That's what forced the platform bump
+from `6.10.0` (IDF 5.4.0) to `6.11.0` (IDF 5.4.1). esp-dl's CMake also uses `cmake_language()`
+(CMake ≥ 3.18), hence the `tool-cmake@3.30.2` pin.
+
+**Gotcha:** `pio run` doesn't notice a newly added/changed `src/idf_component.yml` on its own —
+it reuses the cached CMake configuration. Force a reconfigure (`pio run -t clean`) after editing it.
+
+**Gotcha:** the first `pio run` after a *failed* build (or after a platform switch) can itself
+fail once in the CMake/component-manager configure step (seen as `Failed to resolve component
+'dl_fft'`, or a bare `[FAILED]` after ~2 s). Simply re-run; it hasn't reproduced on a retry.
+
+**Timing benchmark** (`ROOMIE_AUDIO_TIMING_DEBUG=1`, logged at INFO per 100 frames as
+`[<backend>] ec_process() timing ...` plus a `loop() timing ...` line with total/dma-wait/work
+and `stack-free-min`). Frame budget: 16 ms; the rest of the loop costs ~0.7–1.2 ms.
+
+| Backend | Build | `ec_process()` avg / max |
+|---|---|---|
+| SpeexDSP MDF | Arduino, 240 MHz | ~7.5 ms |
+| SpeexDSP MDF + residual suppr. | Arduino, 240 MHz | ~15.1 ms |
+| SpeexDSP MDF | espidf, **160 MHz, `-Og`** | 10.6 / 11.4 ms |
+| SpeexDSP MDF + residual suppr. | espidf, **160 MHz, `-Og`** | 22.8 / 23.7 ms |
+| SpeexDSP MDF + residual suppr. | espidf, 160 MHz, `-O2` | 16.8 / 17.9 ms (over budget) |
+| **ESP-SR VOIP_LOW_COST (NLP built in)** | espidf, 240 MHz, `-O2`, main on CPU1 | **6.8 / 7.4 ms** |
+| SpeexDSP MDF (± residual suppr.) | espidf, 240 MHz, `-O2`, main on CPU1 | not re-measured |
+
+Timings are wall-clock, so they include any preemption of the audio task.
+
+**Decision: ESP-SR (`ROOMIE_AEC_BACKEND=1`, `VOIP_LOW_COST`) is the default** — judged best by
+ear in real calls of all options, and the only one with real headroom (~8 ms of the 16 ms frame
+left). `0` stays as a no-AEC baseline.
+
+**SpeexDSP was removed** afterwards — no portability benefit (roomie only targets the ESP32-S3,
+which ESP-SR is built for), and unused code would only rot. Note the numbering changed along the
+way: during the evaluation SpeexDSP was `1` and ESP-SR `2`; now ESP-SR is `1` (the benchmark
+rows and history above use the backend *names*). To bring SpeexDSP back, restore from git:
+the vendored `lib/dsp/speexdsp/` (pinned `SpeexDSP-1.2.1`, see its `VENDORING.md`) and the
+wrapper `lib/dsp/aec/aec.c` as of commit `5421dda`, plus `-DHAVE_CONFIG_H` in `build_flags`.
+The benchmark rows above are kept as the record of why.
+
+**Unexplained, watch for recurrence:** one test session showed ~5 s speech delay plus a corrupted
+stream with ESP-SR; it went away without a code change (both devices reflashed during A/B
+testing — most likely a mismatched/over-budget build on one end, not confirmed). None of the
+in-firmware buffers can hold more than ~200 ms (RX FIFO 12 frames, TX FIFO 8, socket recvmbox 6,
+I2S DMA 3×), so a repeat points outside them (WiFi/lwIP queues, or a peer that can't keep up in
+real time — check both ends' `loop() timing` `work`/`dma-wait`).
+
+### Settings silently lost in the Arduino → espidf migration
+
+Arduino's bundled sdkconfig provided these; vanilla ESP-IDF defaults differ, and nothing is
+auto-populated from the board JSON under `framework = espidf`. All four are now explicit in
+`sdkconfig.defaults` — together they explain the ~1.4–1.6× AEC slowdown seen after the migration:
+
+- **CPU clock:** IDF default 160 MHz (board JSON's `f_cpu=240MHz` is not read) →
+  `CONFIG_ESP_DEFAULT_CPU_FREQ_MHZ_240=y`. Check the boot log's `cpu_start: cpu freq:` line.
+- **Optimization:** IDF default `-Og` (debug); PlatformIO's `build_type = release` does **not**
+  change this under espidf → `CONFIG_COMPILER_OPTIMIZATION_PERF=y` (`-O2`, also applies to
+  `lib/`).
+- **Main task stack:** IDF default 3584 B (Arduino's `loopTask`: 8 KB). ESP-SR overflows it.
+  → `CONFIG_ESP_MAIN_TASK_STACK_SIZE=8192` (measured peak ~5 KB during a call).
+- **Main task core:** IDF default CPU0, shared with the `wifi` (prio 23), `esp_timer` and
+  `sys_evt` tasks (Arduino ran `loop()` on CPU1) → `CONFIG_ESP_MAIN_TASK_AFFINITY_CPU1=y`.
+  `tiT` (lwIP, prio 18) is still unpinned and can preempt the audio loop on CPU1; pin it via
+  `CONFIG_LWIP_TCPIP_TASK_AFFINITY_CPU0=y` only if `max` outliers show up.
+
+Also found: `LOG_LOCAL_LEVEL=ESP_LOG_INFO` + `CONFIG_LOG_MAXIMUM_LEVEL=3` compile out every
+`APP_LOGD` — the timing logs were moved to `APP_LOGI` for that reason. PSRAM runs at 40 MHz
+(`CONFIG_SPIRAM_SPEED_40M`, Arduino likely 80 MHz) — only matters if hot audio buffers land in
+PSRAM; not changed.
+
+**Gotcha — `sdkconfig.defaults` vs `sdkconfig.roomie`:** the build only reads the generated
+`sdkconfig.roomie` (gitignored); `sdkconfig.defaults` (tracked) only seeds keys that are
+*missing* from it. A changed default does **not** override an existing `sdkconfig.roomie` value —
+delete `sdkconfig.roomie` and rebuild after editing `sdkconfig.defaults` (CI always starts
+without one). Menuconfig changes land only in `sdkconfig.roomie` and must be copied to
+`sdkconfig.defaults` to reach CI.
+
+---
+
 ## Next Steps / TODO
 
 - [x] Set up `.github/workflows/build.yml` and `release.yml`
@@ -327,3 +480,8 @@ test sequence.
   `gh api repos/DominikMWeber/roomie-firmware/branches/main/protection` (draft the exact rule set
   and confirm before applying — it's a shared-state change).
 - [ ] Consider fixing `build_embed_html.py`'s same `__name__ == "__main__"` pre-script bug
+- [x] Pick the default AEC backend: ESP-SR VOIP_LOW_COST (see "Echo Cancellation").
+- [ ] If ESP-SR VOIP clips double-talk or leaves too much residual echo, evaluate FD_LOW_COST
+  (Espressif's recommended mode; needs 512-sample re-chunking).
+- [ ] Re-run the full boot/WiFi/audio HIL pass: platform moved to `6.11.0` / IDF 5.4.1, plus
+  `-O2`, 240 MHz, and the main task on CPU1 with an 8 KB stack.

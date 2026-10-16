@@ -2,6 +2,12 @@
 # psram_type,f_cpu} (qio/80MHz/opi/240MHz) -- nothing here is auto-populated
 # from that board JSON under framework=espidf, unlike framework=arduino.
 
+# --- CPU: 240MHz. ESP-IDF's default is 160MHz, and nothing is auto-populated
+# from the board JSON's f_cpu=240MHz under framework=espidf. Arduino ran at
+# 240MHz -- missing this made the whole firmware (incl. AEC) ~1.5x slower
+# after the migration. ---
+CONFIG_ESP_DEFAULT_CPU_FREQ_MHZ_240=y
+
 # --- Flash: 16MB, QIO, 80MHz ---
 CONFIG_ESPTOOLPY_FLASHMODE_QIO=y
 CONFIG_ESPTOOLPY_FLASHFREQ_80M=y
@@ -30,3 +36,19 @@ CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE=y
 # rewrite that would add real delay into the real-time audio path. ---
 CONFIG_ESP_TASK_WDT_CHECK_IDLE_TASK_CPU0=n
 CONFIG_ESP_TASK_WDT_CHECK_IDLE_TASK_CPU1=n
+
+# --- Compiler optimization: -O2. ESP-IDF's default is "Debug" (-Og), and
+# PlatformIO's `build_type = release` does NOT change that under
+# framework=espidf (only sdkconfig decides). -Og applies to everything,
+# including our own lib/ code -- real-time audio needs this. ---
+CONFIG_COMPILER_OPTIMIZATION_PERF=y
+
+# --- Main task (runs app_main()'s for(;;) loop, i.e. the whole real-time
+# audio path incl. AEC): ESP-IDF's defaults are a 3584 B stack on CPU0.
+# Arduino's equivalent loopTask had 8 KB on CPU1. ESP-SR's AEC overflows
+# 3584 B, and CPU0 is shared with the WiFi and esp_timer tasks, whose
+# preemption lands directly in the audio frame budget. Measured peak usage
+# with ESP-SR during a call: ~5 KB (stack-free-min in the
+# ROOMIE_AUDIO_TIMING_DEBUG loop timing log) -> 8 KB leaves ~3 KB margin. ---
+CONFIG_ESP_MAIN_TASK_STACK_SIZE=8192
+CONFIG_ESP_MAIN_TASK_AFFINITY_CPU1=y

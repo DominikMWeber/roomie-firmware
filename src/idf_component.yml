@@ -1,0 +1,6 @@
+## ESP-IDF component manager dependencies, resolved by PlatformIO's espidf
+## builder into managed_components/ (gitignored); exact versions are locked in
+## dependencies.lock (tracked).
+dependencies:
+  idf: ">=5.4.1" # esp-dl (via esp-sr) uses MALLOC_CAP_SIMD, added in 5.4.1
+  espressif/esp-sr: "==2.6.0" # AEC backend for ROOMIE_AEC_BACKEND=1
