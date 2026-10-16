@@ -10,16 +10,12 @@
 #include "call_runtime.h"
 // Logging includes
 #define APP_LOG_TAG "app.call.runtime"
-#include "logging/app_base_log.h"
 #include "logging/app_log.h"
 // Application includes
 #include "app/fsm/fsm.h"
-#include "app/user_feedback/user_feedback.h"
 #include "error_handling/error_handling.h"
 #include "network/audio_stream/audio_stream.h"
-#include "network/conn_manager/conn_manager.h"
 #include "platform/audio_io/audio_io.h"
-#include "platform/audio_pipeline/audio_frame.h"
 #include "platform/audio_playback/audio_playback.h"
 
 /* ###### Private defines ###### */

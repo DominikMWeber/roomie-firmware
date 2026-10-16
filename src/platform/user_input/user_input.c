@@ -6,6 +6,7 @@
  * COPYRIGHT NOTICE: (c) 2025 Dominik Weber. All rights reserved.
  */
 #include "user_input.h"
+#include "btn_drv/btn_drv.h"
 #include <esp_timer.h>
 #include <stdint.h>
 

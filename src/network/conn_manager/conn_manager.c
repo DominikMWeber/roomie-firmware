@@ -10,6 +10,7 @@
 #include "conn_manager.h"
 #include <esp_timer.h>
 #include <stdbool.h>
+#include <stdint.h>
 
 #define APP_LOG_TAG "network.conn.manager"
 #include "logging/app_log.h"

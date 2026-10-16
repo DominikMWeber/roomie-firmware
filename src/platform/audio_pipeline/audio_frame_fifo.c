@@ -15,9 +15,8 @@
 static uint16_t audio_frame_fifo_advance(uint16_t index, uint16_t capacity);
 
 /* ###### Public function implementation ###### */
-int audio_frame_fifo_init(audio_frame_fifo_t *fifo,
-                          audio_frame_t *storage,
-                          uint16_t capacity_frames,
+int audio_frame_fifo_init(audio_frame_fifo_t* fifo, audio_frame_t* storage,
+                          uint16_t                           capacity_frames,
                           audio_frame_fifo_overflow_policy_t overflow_policy)
 {
     if (NULL == fifo || NULL == storage)
@@ -30,33 +29,33 @@ int audio_frame_fifo_init(audio_frame_fifo_t *fifo,
         return AUDIO_FRAME_FIFO_ERROR;
     }
 
-    fifo->frames = storage;
-    fifo->capacity = capacity_frames;
-    fifo->head = 0;
-    fifo->tail = 0;
-    fifo->count = 0;
+    fifo->frames          = storage;
+    fifo->capacity        = capacity_frames;
+    fifo->head            = 0;
+    fifo->tail            = 0;
+    fifo->count           = 0;
     fifo->overflow_policy = overflow_policy;
-    fifo->dropped_frames = 0;
+    fifo->dropped_frames  = 0;
 
     return AUDIO_FRAME_FIFO_OK;
 }
 
-int audio_frame_fifo_clear(audio_frame_fifo_t *fifo)
+int audio_frame_fifo_clear(audio_frame_fifo_t* fifo)
 {
     if (NULL == fifo)
     {
         return AUDIO_FRAME_FIFO_ERROR;
     }
 
-    fifo->head = 0;
-    fifo->tail = 0;
-    fifo->count = 0;
+    fifo->head           = 0;
+    fifo->tail           = 0;
+    fifo->count          = 0;
     fifo->dropped_frames = 0;
 
     return AUDIO_FRAME_FIFO_OK;
 }
 
-uint16_t get_audio_frame_fifo_count(const audio_frame_fifo_t *fifo)
+uint16_t get_audio_frame_fifo_count(const audio_frame_fifo_t* fifo)
 {
     if (NULL == fifo)
     {
@@ -66,7 +65,7 @@ uint16_t get_audio_frame_fifo_count(const audio_frame_fifo_t *fifo)
     return fifo->count;
 }
 
-uint16_t get_audio_frame_fifo_capacity(const audio_frame_fifo_t *fifo)
+uint16_t get_audio_frame_fifo_capacity(const audio_frame_fifo_t* fifo)
 {
     if (NULL == fifo)
     {
@@ -76,7 +75,7 @@ uint16_t get_audio_frame_fifo_capacity(const audio_frame_fifo_t *fifo)
     return fifo->capacity;
 }
 
-uint32_t get_audio_frame_fifo_dropped(const audio_frame_fifo_t *fifo)
+uint32_t get_audio_frame_fifo_dropped(const audio_frame_fifo_t* fifo)
 {
     if (NULL == fifo)
     {
@@ -86,7 +85,7 @@ uint32_t get_audio_frame_fifo_dropped(const audio_frame_fifo_t *fifo)
     return fifo->dropped_frames;
 }
 
-int audio_frame_fifo_push(audio_frame_fifo_t *fifo, const audio_frame_t *frame)
+int audio_frame_fifo_push(audio_frame_fifo_t* fifo, const audio_frame_t* frame)
 {
     if (NULL == fifo || NULL == fifo->frames || NULL == frame)
     {
@@ -124,7 +123,7 @@ int audio_frame_fifo_push(audio_frame_fifo_t *fifo, const audio_frame_t *frame)
     return AUDIO_FRAME_FIFO_ERROR;
 }
 
-int audio_frame_fifo_pop(audio_frame_fifo_t *fifo, audio_frame_t *out_frame)
+int audio_frame_fifo_pop(audio_frame_fifo_t* fifo, audio_frame_t* out_frame)
 {
     if (NULL == fifo || NULL == fifo->frames || NULL == out_frame)
     {

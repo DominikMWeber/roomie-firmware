@@ -9,6 +9,7 @@
 
 #include "user_feedback.h"
 #include "peripheral_config.h"
+#include <stdbool.h>
 #define APP_LOG_TAG "app.user.feedback"
 #include "logging/app_base_log.h"
 #include "logging/app_log.h"

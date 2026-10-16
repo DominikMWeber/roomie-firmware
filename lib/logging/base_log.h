@@ -13,54 +13,45 @@
 #ifndef __BASE_LOG_H__
 #define __BASE_LOG_H__
 
-#ifdef __cplusplus
-extern "C"
+/* ###### Includes ###### */
+
+/* ###### Public types ###### */
+
+/**
+ * @brief Base log severity levels.
+ */
+typedef enum
 {
-#endif
+    BASE_LOG_ERROR = 0, /**< Error condition */
+    BASE_LOG_WARN,      /**< Warning condition */
+    BASE_LOG_INFO,      /**< Informational message */
+    BASE_LOG_DEBUG      /**< Debug message */
+} base_log_level_t;
 
-    /* ###### Includes ###### */
+/**
+ * @brief Log callback function type.
+ *
+ * @param ctx   User-provided context pointer.
+ * @param level Log severity level.
+ * @param tag   Module identifier string.
+ * @param fmt   printf-style format string.
+ */
+typedef void (*base_log_fn_t)(void* ctx, base_log_level_t level,
+                              const char* tag, const char* fmt, ...);
 
-    /* ###### Public types ###### */
-
-    /**
-     * @brief Base log severity levels.
-     */
-    typedef enum
-    {
-        BASE_LOG_ERROR = 0, /**< Error condition */
-        BASE_LOG_WARN,      /**< Warning condition */
-        BASE_LOG_INFO,      /**< Informational message */
-        BASE_LOG_DEBUG      /**< Debug message */
-    } base_log_level_t;
-
-    /**
-     * @brief Log callback function type.
-     *
-     * @param ctx   User-provided context pointer.
-     * @param level Log severity level.
-     * @param tag   Module identifier string.
-     * @param fmt   printf-style format string.
-     */
-    typedef void (*base_log_fn_t)(
-        void *ctx,
-        base_log_level_t level,
-        const char *tag,
-        const char *fmt,
-        ...);
-
-    /**
-     * @brief Logging configuration container.
-     *
-     * This struct is typically embedded into driver or library
-     * configuration and instance structures.
-     */
-    typedef struct
-    {
-        base_log_fn_t fn;       /**< Log callback (NULL = disabled) */
-        void *ctx;              /**< User context */
-        const char *tag;        /**< Module identifier */
-        base_log_level_t level; /**< Minimum log level */
-    } base_log_t;
+/**
+ * @brief Logging configuration container.
+ *
+ * This struct is typically embedded into driver or library
+ * configuration and instance structures.
+ */
+typedef struct
+{
+    base_log_fn_t    fn;    /**< Log callback (NULL = disabled) */
+    void*            ctx;   /**< User context */
+    const char*      tag;   /**< Module identifier */
+    base_log_level_t level; /**< Minimum log level */
+} base_log_t;
 
 /* ###### Public macros ###### */
 
@@ -74,24 +65,18 @@ extern "C"
  * @param lvl Log severity level.
  * @param fmt printf-style format string.
  */
-#define BASE_LOG(log, lvl, fmt, ...)                 \
-    do                                               \
-    {                                                \
-        if ((log).fn && ((lvl) <= (log).level))      \
-        {                                            \
-            (log).fn((log).ctx,                      \
-                     (lvl),                          \
-                     (log).tag ? (log).tag : "BASE", \
-                     fmt, ##__VA_ARGS__);            \
-        }                                            \
+#define BASE_LOG(log, lvl, fmt, ...)                                           \
+    do                                                                         \
+    {                                                                          \
+        if ((log).fn && ((lvl) <= (log).level))                                \
+        {                                                                      \
+            (log).fn((log).ctx, (lvl), (log).tag ? (log).tag : "BASE",         \
+                     fmt, ##__VA_ARGS__);                                      \
+        }                                                                      \
     } while (0)
 
-    /* ###### Public variables ###### */
+/* ###### Public variables ###### */
 
-    /* ###### Public functions ###### */
-
-#ifdef __cplusplus
-}
-#endif
+/* ###### Public functions ###### */
 
 #endif /* __BASE_LOG_H__ */

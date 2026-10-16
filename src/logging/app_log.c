@@ -8,9 +8,9 @@
 #include "app_log.h"
 
 /* ###### Includes ###### */
+#include "esp_log.h"
 #include <stdarg.h>
 #include <stdio.h>
-#include "esp_log.h"
 
 /* ###### Private defines ###### */
 
@@ -25,14 +25,11 @@ void app_log_init(void)
     esp_log_level_set("*", ESP_LOG_VERBOSE); // Enable all logs
 }
 
-void app_log_write(app_log_level_t level,
-                   const char *tag,
-                   const char *fmt,
-                   ...)
+void app_log_write(app_log_level_t level, const char* tag, const char* fmt, ...)
 {
-    const char *t = tag ? tag : APP_LOG_TAG;
+    const char* t = tag ? tag : APP_LOG_TAG;
 
-    char buffer[256];
+    char    buffer[256];
     va_list ap;
     va_start(ap, fmt);
     vsnprintf(buffer, sizeof(buffer), fmt, ap);

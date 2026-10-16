@@ -24,80 +24,71 @@
 #ifndef __FW_UPDATE_H__
 #define __FW_UPDATE_H__
 
-#ifdef __cplusplus
-extern "C"
+/**
+ * @brief   Outcome of a fw_update_check_and_apply() /
+ *          fw_update_loop_update() call.
+ */
+typedef enum
 {
-#endif
+    FW_UPDATE_RESULT_IDLE,        ///< Nothing to do - no dispatch needed.
+    FW_UPDATE_RESULT_IN_PROGRESS, ///< Flash in progress - keep calling
+                                  ///< fw_update_loop_update().
+    FW_UPDATE_RESULT_DONE,        ///< Update phase concluded (no candidate,
+                                  ///< ineligible, or failed) - caller should
+                                  ///< dispatch FW_UPDATE_DONE_SIG.
+} fw_update_result_t;
 
-    /**
-     * @brief   Outcome of a fw_update_check_and_apply() /
-     *          fw_update_loop_update() call.
-     */
-    typedef enum
-    {
-        FW_UPDATE_RESULT_IDLE,        ///< Nothing to do - no dispatch needed.
-        FW_UPDATE_RESULT_IN_PROGRESS, ///< Flash in progress - keep calling
-                                      ///< fw_update_loop_update().
-        FW_UPDATE_RESULT_DONE,        ///< Update phase concluded (no candidate,
-                               ///< ineligible, or failed) - caller should
-                               ///< dispatch FW_UPDATE_DONE_SIG.
-    } fw_update_result_t;
+/**
+ * @brief   Check the SD card for a candidate firmware image and, if
+ *          eligible, begin flashing it.
+ *
+ * Called once, from fsm_handle_fw_update_entry() on entering
+ * FSM_STATE_FW_UPDATE. Performs the fast synchronous checks (candidate
+ * presence, version extraction/comparison, retry-block check).
+ *
+ * @return  FW_UPDATE_RESULT_DONE if no flash is warranted (caller should
+ *          dispatch FW_UPDATE_DONE_SIG), or FW_UPDATE_RESULT_IN_PROGRESS
+ *          if a flash was armed and fw_update_loop_update() should now
+ *          be driven.
+ */
+fw_update_result_t fw_update_check_and_apply(void);
 
-    /**
-     * @brief   Check the SD card for a candidate firmware image and, if
-     *          eligible, begin flashing it.
-     *
-     * Called once, from fsm_handle_fw_update_entry() on entering
-     * FSM_STATE_FW_UPDATE. Performs the fast synchronous checks (candidate
-     * presence, version extraction/comparison, retry-block check).
-     *
-     * @return  FW_UPDATE_RESULT_DONE if no flash is warranted (caller should
-     *          dispatch FW_UPDATE_DONE_SIG), or FW_UPDATE_RESULT_IN_PROGRESS
-     *          if a flash was armed and fw_update_loop_update() should now
-     *          be driven.
-     */
-    fw_update_result_t fw_update_check_and_apply(void);
+/**
+ * @brief   Drive the chunked flash-write process, one bounded step at a
+ *          time.
+ *
+ * Called every iteration of main.cpp's loop() while
+ * fsm_get_state() == FSM_STATE_FW_UPDATE.
+ *
+ * @return  FW_UPDATE_RESULT_IDLE if no flash is in progress,
+ *          FW_UPDATE_RESULT_IN_PROGRESS if more chunks remain, or
+ *          FW_UPDATE_RESULT_DONE on a recoverable failure (caller should
+ *          dispatch FW_UPDATE_DONE_SIG to let boot continue on the
+ *          current firmware). On success this reboots directly and never
+ *          returns.
+ */
+fw_update_result_t fw_update_loop_update(void);
 
-    /**
-     * @brief   Drive the chunked flash-write process, one bounded step at a
-     *          time.
-     *
-     * Called every iteration of main.cpp's loop() while
-     * fsm_get_state() == FSM_STATE_FW_UPDATE.
-     *
-     * @return  FW_UPDATE_RESULT_IDLE if no flash is in progress,
-     *          FW_UPDATE_RESULT_IN_PROGRESS if more chunks remain, or
-     *          FW_UPDATE_RESULT_DONE on a recoverable failure (caller should
-     *          dispatch FW_UPDATE_DONE_SIG to let boot continue on the
-     *          current firmware). On success this reboots directly and never
-     *          returns.
-     */
-    fw_update_result_t fw_update_loop_update(void);
+/**
+ * @brief   Confirm the running image is healthy, cancelling any pending
+ *          bootloader rollback.
+ *
+ * Called from fsm_handle_connect_to_ready() once FSM_STATE_READY is
+ * reached for the first time after a boot. No-op if already confirmed
+ * for the current running partition.
+ *
+ * @return  void
+ */
+void fw_update_confirm_boot_ok(void);
 
-    /**
-     * @brief   Confirm the running image is healthy, cancelling any pending
-     *          bootloader rollback.
-     *
-     * Called from fsm_handle_connect_to_ready() once FSM_STATE_READY is
-     * reached for the first time after a boot. No-op if already confirmed
-     * for the current running partition.
-     *
-     * @return  void
-     */
-    void fw_update_confirm_boot_ok(void);
-
-    /**
-     * @brief   Clear any persisted update-retry state.
-     *
-     * Called from system_factory_reset(). Gives a full factory reset a
-     * clean slate to retry a previously-blocked candidate version.
-     *
-     * @return  void
-     */
-    void fw_update_clear_history(void);
-
-#ifdef __cplusplus
-}
-#endif
+/**
+ * @brief   Clear any persisted update-retry state.
+ *
+ * Called from system_factory_reset(). Gives a full factory reset a
+ * clean slate to retry a previously-blocked candidate version.
+ *
+ * @return  void
+ */
+void fw_update_clear_history(void);
 
 #endif /* __FW_UPDATE_H__ */

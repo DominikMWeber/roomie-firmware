@@ -6,21 +6,21 @@
  * COPYRIGHT NOTICE: (c) 2025 Dominik Weber. All rights reserved.
  */
 #include "audio_playback.h"
+#include <stdint.h>
 #include <string.h>
 
 #define APP_LOG_TAG "platform.audio.playback"
-#include "logging/app_base_log.h"
 #include "logging/app_log.h"
 #include "peripheral_config.h"
 #include "platform/audio_io/audio_io.h"
 #include "platform/audio_pipeline/audio_frame.h"
 #include "sd_drv/sd_drv.h"
 
-static FILE*    file_incoming = NULL; // File handler for incoming call audio
-static FILE*    file_outgoing = NULL; // File handler for outgoing call audio
-static FILE*    file_startup  = NULL; // File handler for startup audio
-static FILE*    file_reject   = NULL; // File handler for reject/end-call audio
-static FILE*    file_notify   = NULL; // File handler for notify audio
+static FILE* file_incoming = NULL; // File handler for incoming call audio
+static FILE* file_outgoing = NULL; // File handler for outgoing call audio
+static FILE* file_startup  = NULL; // File handler for startup audio
+static FILE* file_reject   = NULL; // File handler for reject/end-call audio
+static FILE* file_notify   = NULL; // File handler for notify audio
 
 int audio_playback_init()
 {
@@ -56,15 +56,13 @@ int audio_playback_init()
         return AUDIO_PLAYBACK_ERROR;
     }
 
-    if (sd_drv_open_file(AUDIO_PLAYBACK_FILE_REJECT, &file_reject) !=
-        SD_DRV_OK)
+    if (sd_drv_open_file(AUDIO_PLAYBACK_FILE_REJECT, &file_reject) != SD_DRV_OK)
     {
         APP_LOGE("Error opening audio file on SD card for reject tone.");
         return AUDIO_PLAYBACK_ERROR;
     }
 
-    if (sd_drv_open_file(AUDIO_PLAYBACK_FILE_NOTIFY, &file_notify) !=
-        SD_DRV_OK)
+    if (sd_drv_open_file(AUDIO_PLAYBACK_FILE_NOTIFY, &file_notify) != SD_DRV_OK)
     {
         APP_LOGE("Error opening audio file on SD card for notify tone.");
         return AUDIO_PLAYBACK_ERROR;

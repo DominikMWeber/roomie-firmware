@@ -1,0 +1,52 @@
+# Arduino removal complete (see feature/remove-arduino) -- full src/ tree
+# registered as one component, authored explicitly rather than relying on
+# PlatformIO's auto-generated src/CMakeLists.txt fallback (which globs *.*
+# recursively, not just sources).
+idf_component_register(
+    SRC_DIRS
+        "."
+        "app/call_runtime"
+        "app/fsm"
+        "app/user_feedback"
+        "error_handling"
+        "logging"
+        "network/audio_stream"
+        "network/captive_portal"
+        "network/coap_comm"
+        "network/conn_manager"
+        "network/wifi_manager"
+        "platform/audio_io"
+        "platform/audio_pipeline"
+        "platform/audio_playback"
+        "platform/credential_storage"
+        "platform/fw_update"
+        "platform/user_input"
+    INCLUDE_DIRS
+        "."
+        "app/call_runtime"
+        "app/fsm"
+        "app/user_feedback"
+        "error_handling"
+        "logging"
+        "network/audio_stream"
+        "network/captive_portal"
+        "network/coap_comm"
+        "network/conn_manager"
+        "network/wifi_manager"
+        "platform/audio_io"
+        "platform/audio_pipeline"
+        "platform/audio_playback"
+        "platform/credential_storage"
+        "platform/fw_update"
+        "platform/user_input"
+    REQUIRES
+        nvs_flash
+        esp_wifi
+        esp_netif
+        esp_event
+        esp_http_server
+        esp_timer
+        app_update
+        lwip
+        driver
+)

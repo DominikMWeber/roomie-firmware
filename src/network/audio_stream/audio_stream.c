@@ -1,4 +1,4 @@
-/** @file audio_stream.cpp
+/** @file audio_stream.c
  *
  * @brief Full-duplex UDP PCM audio stream.
  *
@@ -23,29 +23,40 @@
  */
 #include "audio_stream.h"
 #include "audio_stream_protocol.h"
-#include <Arduino.h>
-#include <WiFi.h>
-#include <WiFiUdp.h>
+#include <errno.h>
 #include <esp_timer.h>
+#include <lwip/sockets.h>
 #include <string.h>
+#include <unistd.h>
 // Logging includes
-#define APP_LOG_TAG "network.audiostream"
+#define APP_LOG_TAG "network.audio.stream"
 #include "logging/app_log.h"
 // Application includes
 #include "aec/aec.h"
 #include "logging/app_base_log.h"
 #include "logging/timing_debug.h"
+#include "network/wifi_manager/wifi_manager.h"
 #include "peripheral_config.h"
 #include "platform/audio_io/audio_io.h"
 #include "platform/audio_pipeline/audio_frame.h"
 #include "platform/audio_pipeline/audio_frame_fifo.h"
 #include "platform/audio_pipeline/audio_tick.h"
 
-/* WiFI UDP */
-static WiFiUDP   udp;
+/* UDP socket. Non-blocking RX polling is done per-call via MSG_DONTWAIT
+ * (matching coap_comm.c's pattern), not via a non-blocking socket -- sendto()
+ * on a UDP socket doesn't block in practice either way. */
+static int       udp_sock = -1;
 static const int UDP_PORT = AUDIO_STREAM_UDP_PORT;
-/* Active call peer IP used for outgoing UDP packets. */
-static IPAddress active_call_remote_ip;
+/* Active call peer address used for outgoing UDP packets; remote_ip_set
+ * is false until a call sets one. */
+static struct sockaddr_in active_call_remote_addr = {0};
+static bool               remote_ip_set           = false;
+
+/* Max expected datagram size plus a margin, so a legitimately-sized v2
+ * packet is never mistaken for a truncated oversized one (recvfrom() with a
+ * too-small buffer silently discards the excess for UDP, rather than leaving
+ * it pending). */
+#define AUDIO_STREAM_RECV_BUF_BYTES (AUDIO_STREAM_UDP_PACKET_BYTES + 32)
 
 /* Cooldown after a failed UDP send (e.g. WiFi TX queue full during a radio
  * hiccup/dropout): skip attempting further sends for this long instead of
@@ -125,28 +136,6 @@ loss, RX FIFO drops) by observing gaps in seq. */
 
 /* ###### Private functions ###### */
 
-static void _audio_stream_udp_drain_current_packet(int packet_size)
-{
-    uint8_t dump[128];
-
-    int remaining = packet_size;
-    while (remaining > 0)
-    {
-        int chunk = remaining;
-        if (chunk > (int)sizeof(dump))
-        {
-            chunk = (int)sizeof(dump);
-        }
-
-        const int bytes_read = udp.read((char*)dump, chunk);
-        if (bytes_read <= 0)
-        {
-            break;
-        }
-
-        remaining -= bytes_read;
-    }
-}
 /**
  * @brief Initialize RX FIFO buffer and initialize audio tick for RX. Do
  * nothing, if already initialized.
@@ -174,11 +163,23 @@ static void _audio_stream_rx_init_once()
 }
 
 /**
- * @brief Initialize RX FIFO buffer + audio tick. Clear RX FIFO buffer.
+ * @brief Initialize RX FIFO buffer + audio tick. Drains any pending UDP
+ * packets and clears RX FIFO buffer.
  */
 static void _audio_stream_rx_reset()
 {
     _audio_stream_rx_init_once();
+
+    /* Drain any pending datagrams -- each recvfrom() consumes exactly one
+     * whole packet, no separate "current packet" draining is needed the way
+     * Arduino's WiFiUDP required. */
+    uint8_t discard[AUDIO_STREAM_RECV_BUF_BYTES];
+    while (recvfrom(udp_sock, discard, sizeof(discard), MSG_DONTWAIT, NULL,
+                    NULL) >= 0)
+    {
+        /* keep draining */
+    }
+
     audio_frame_fifo_clear(&rx_fifo);
     rx_started   = false;
     rx_seq       = 0;
@@ -230,21 +231,9 @@ static void _audio_stream_tx_reset()
 }
 
 /**
- * @brief Flush UDP buffers + reset RX FIFO buffer.
+ * @brief Flush UDP buffer + reset RX FIFO buffer.
  */
-static void _audio_stream_flush_rx()
-{
-    int packet_size = udp.parsePacket();
-
-    while (packet_size > 0)
-    {
-        _audio_stream_udp_drain_current_packet(packet_size);
-
-        packet_size = udp.parsePacket();
-    }
-
-    _audio_stream_rx_reset();
-}
+static void _audio_stream_flush_rx() { _audio_stream_rx_reset(); }
 
 /**
  * @brief Reset TX FIFO buffer.
@@ -255,9 +244,23 @@ static void _audio_stream_flush_tx() { _audio_stream_tx_reset(); }
 
 int audio_stream_init()
 {
-    if (udp.begin(UDP_PORT) == 0)
+    udp_sock = socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP);
+    if (udp_sock < 0)
+    {
+        APP_LOGE("Failed to create UDP socket");
+        return AUDIO_STREAM_ERROR;
+    }
+
+    struct sockaddr_in bind_addr = {0};
+    bind_addr.sin_family         = AF_INET;
+    bind_addr.sin_port           = htons(UDP_PORT);
+    bind_addr.sin_addr.s_addr    = INADDR_ANY;
+
+    if (bind(udp_sock, (struct sockaddr*)&bind_addr, sizeof(bind_addr)) < 0)
     {
         APP_LOGE("Failed to bind UDP socket on port %d", UDP_PORT);
+        close(udp_sock);
+        udp_sock = -1;
         return AUDIO_STREAM_ERROR;
     }
 
@@ -298,10 +301,14 @@ int audio_stream_init()
 
 void audio_stream_set_remote_ip(uint32_t ip)
 {
-    active_call_remote_ip = IPAddress(ip);
+    memset(&active_call_remote_addr, 0, sizeof(active_call_remote_addr));
+    active_call_remote_addr.sin_family      = AF_INET;
+    active_call_remote_addr.sin_port        = htons(UDP_PORT);
+    active_call_remote_addr.sin_addr.s_addr = ip;
+    remote_ip_set                           = true;
 
-    const String remote_ip_str = active_call_remote_ip.toString();
-    APP_LOGI("Remote IP Address set to: %s", remote_ip_str.c_str());
+    const uint8_t* b = (const uint8_t*)&ip;
+    APP_LOGI("Remote IP Address set to: %d.%d.%d.%d", b[0], b[1], b[2], b[3]);
 }
 
 void audio_stream_flush_all()
@@ -345,7 +352,7 @@ void audio_stream_loop()
                     &aec_dev, mic_udp_buffer, far_end_ref, aec_out_buffer);
 
                 timing_stat_sample(&aec_timing,
-                                    timing_now_us() - aec_call_start_us);
+                                   timing_now_us() - aec_call_start_us);
                 if (timing_stat_due(&aec_timing, AEC_TIMING_LOG_INTERVAL_CALLS))
                 {
                     TIMING_LOG_AND_RESET(&aec_timing, "aec_process()");
@@ -408,8 +415,7 @@ void audio_stream_loop()
         /* Send all audio frames in the TX FIFO per WiFi/UDP. */
         while (due > 0)
         {
-            if (active_call_remote_ip !=
-                IPAddress()) // if active call peer IP is set
+            if (remote_ip_set == true) // if active call peer IP is set
             {
                 audio_frame_t frame_out_fifo_tx;
 
@@ -438,13 +444,22 @@ void audio_stream_loop()
                 if (now_us - last_send_failure_us >=
                     AUDIO_STREAM_SEND_FAIL_COOLDOWN_US)
                 {
-                    /* Blocking (at least briefly) WiFi/UDP sending. */
-                    udp.beginPacket(active_call_remote_ip, UDP_PORT);
-                    udp.write((const uint8_t*)&header, sizeof(header));
-                    udp.write((uint8_t*)frame_out_fifo_tx.samples,
-                              sizeof(frame_out_fifo_tx.samples));
+                    /* One contiguous buffer -- unlike Arduino's WiFiUDP,
+                     * raw sockets don't coalesce multiple write() calls into
+                     * one datagram, so header+payload must be assembled
+                     * before a single sendto(). */
+                    uint8_t packet_buf[AUDIO_STREAM_UDP_PACKET_BYTES];
+                    memcpy(packet_buf, &header, sizeof(header));
+                    memcpy(packet_buf + sizeof(header),
+                           frame_out_fifo_tx.samples,
+                           sizeof(frame_out_fifo_tx.samples));
 
-                    if (udp.endPacket() == 0)
+                    int sent =
+                        sendto(udp_sock, packet_buf, sizeof(packet_buf), 0,
+                               (struct sockaddr*)&active_call_remote_addr,
+                               sizeof(active_call_remote_addr));
+
+                    if (sent < 0)
                     {
                         last_send_failure_us = now_us;
                     }
@@ -464,94 +479,89 @@ void audio_stream_loop()
     {
         _audio_stream_rx_init_once();
 
-        int packet_size = udp.parsePacket();
-
-        /* Read all UDP packets in the UDP buffer. */
-        while (packet_size > 0)
+        /* Read all pending UDP packets. Each recvfrom() consumes exactly one
+         * whole datagram (unlike Arduino's parsePacket()/read() two-step). */
+        for (;;)
         {
+            uint8_t            packet_buf[AUDIO_STREAM_RECV_BUF_BYTES];
+            struct sockaddr_in from_addr;
+            socklen_t          from_len = sizeof(from_addr);
+
+            int recv_len =
+                recvfrom(udp_sock, packet_buf, sizeof(packet_buf), MSG_DONTWAIT,
+                         (struct sockaddr*)&from_addr, &from_len);
+
+            if (recv_len < 0)
+            {
+                /* EAGAIN/EWOULDBLOCK = no more packets pending this pass. */
+                if (errno != EAGAIN && errno != EWOULDBLOCK)
+                {
+                    APP_LOGW("audio_stream recvfrom error (errno=%d)", errno);
+                }
+                break;
+            }
+
             /* Drop packets which come from this device, e.g. by broadcast, to
              * avoid local echo/feedback. */
-            if (udp.remoteIP() == WiFi.localIP())
+            if (from_addr.sin_addr.s_addr == wifi_get_local_ip())
             {
-                _audio_stream_udp_drain_current_packet(packet_size);
-                packet_size = udp.parsePacket();
-
                 continue;
             }
 
             /* Check if the packet size corresponds to the v2 packet size. If
-             * not reject it and flush UDP buffer. */
-            if (packet_size != (int)AUDIO_STREAM_UDP_PACKET_BYTES)
+             * not, reject it. */
+            if (recv_len != (int)AUDIO_STREAM_UDP_PACKET_BYTES)
             {
-                _audio_stream_udp_drain_current_packet(packet_size);
-                packet_size = udp.parsePacket();
                 continue;
             }
 
-            /* Read and parse the v2 header (same order as udp.write above)*/
+            /* Parse the v2 header (same layout as the sendto() buffer above).
+             */
             audio_stream_v2_header_t header;
-            const int                header_bytes =
-                udp.read((char*)&header, (int)sizeof(header));
-            if (header_bytes != (int)sizeof(header))
-            {
-                _audio_stream_udp_drain_current_packet(packet_size -
-                                                       header_bytes);
-                packet_size = udp.parsePacket();
-                continue;
-            }
+            memcpy(&header, packet_buf, sizeof(header));
 
             if (header.magic[0] != AUDIO_STREAM_V2_MAGIC_0 ||
                 header.magic[1] != AUDIO_STREAM_V2_MAGIC_1 ||
                 header.version != (uint8_t)AUDIO_STREAM_PROTOCOL_VERSION_V2)
             {
-                _audio_stream_udp_drain_current_packet(packet_size -
-                                                       (int)sizeof(header));
-                packet_size = udp.parsePacket();
                 continue;
             }
 
             /* Create audio frame for each UDP packet. Each UDP packet yields
              * one audio frame. */
             audio_frame_t frame_in_fifo_rx;
-            const int bytes_read = udp.read((char*)frame_in_fifo_rx.samples,
-                                            sizeof(frame_in_fifo_rx.samples));
+            memcpy(frame_in_fifo_rx.samples, packet_buf + sizeof(header),
+                   sizeof(frame_in_fifo_rx.samples));
+            frame_in_fifo_rx.seq = header.seq;
 
-            if (bytes_read == (int)sizeof(frame_in_fifo_rx.samples))
+            if (rx_seq_valid == false)
             {
-                frame_in_fifo_rx.seq = header.seq;
-
-                if (rx_seq_valid == false)
+                rx_seq       = header.seq + 1U;
+                rx_seq_valid = true;
+            }
+            else
+            {
+                if (header.seq > rx_seq)
                 {
-                    rx_seq       = header.seq + 1U;
-                    rx_seq_valid = true;
+                    const uint32_t missing = header.seq - rx_seq;
+                    APP_LOGD("RX missing %lu frame(s): expected %lu got %lu",
+                             (unsigned long)missing, (unsigned long)rx_seq,
+                             (unsigned long)header.seq);
+
+                    rx_seq = header.seq + 1U;
+                }
+                else if (header.seq == rx_seq)
+                {
+                    rx_seq++;
                 }
                 else
                 {
-                    if (header.seq > rx_seq)
-                    {
-                        const uint32_t missing = header.seq - rx_seq;
-                        APP_LOGD(
-                            "RX missing %lu frame(s): expected %lu got %lu",
-                            (unsigned long)missing, (unsigned long)rx_seq,
-                            (unsigned long)header.seq);
-
-                        rx_seq = header.seq + 1U;
-                    }
-                    else if (header.seq == rx_seq)
-                    {
-                        rx_seq++;
-                    }
-                    else
-                    {
-                        /* Old/out-of-order packet: don't move rx_seq backwards.
-                         */
-                    }
+                    /* Old/out-of-order packet: don't move rx_seq backwards.
+                     */
                 }
-
-                audio_frame_fifo_push(&rx_fifo, &frame_in_fifo_rx);
             }
 
-            packet_size = udp.parsePacket();
+            audio_frame_fifo_push(&rx_fifo, &frame_in_fifo_rx);
         }
 
         /* From here: Read frames from RX FIFO after

@@ -9,7 +9,6 @@
 #include "fw_update.h"
 
 #define APP_LOG_TAG "platform.fw.update"
-#include "logging/app_base_log.h"
 #include "logging/app_log.h"
 
 #include "version.h"
@@ -17,13 +16,13 @@
 #include "esp_ota_ops.h"
 #include "esp_system.h"
 #include "nvs.h"
-#include "nvs_flash.h"
 #include "peripheral_config.h"
 #include "sd_drv/sd_drv.h"
 
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 
+#include <stdbool.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>

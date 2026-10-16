@@ -6,14 +6,17 @@
 //
 #include "app/call_runtime/call_runtime.h"
 #include "app/user_feedback/user_feedback.h"
-#include "error_handling/error_handling.h"
 #include "fsm.h"
 #include "network/coap_comm/coap_comm.h"
 #include "network/conn_manager/conn_manager.h"
+#include "platform/audio_playback/audio_playback.h"
 #include "platform/fw_update/fw_update.h"
 #include "platform/user_input/user_input.h"
 
 #include <esp_timer.h> // For measuring timeouts in outgoing call state
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
 #include <string.h>
 
 /* ###### Private defines ###### */

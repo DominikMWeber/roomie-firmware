@@ -14,45 +14,33 @@
 #ifndef __APP_BASE_LOG_H__
 #define __APP_BASE_LOG_H__
 
-#ifdef __cplusplus
-extern "C"
-{
-#endif
-
 /* ###### Includes ###### */
 #include "base_log.h"
 
-    /* ###### Public types ###### */
+/* ###### Public types ###### */
 
-    /* ###### Public defines ###### */
+/* ###### Public defines ###### */
 
-    /* ###### Public variables and structs ###### */
+/* ###### Public variables and structs ###### */
 
-    /* ###### Public functions ###### */
+/* ###### Public functions ###### */
 
-    /**
-     * @brief Initialize the base logging adapter.
-     *
-     * Call once during application startup if desired.
-     */
-    void app_base_log_init(void);
+/**
+ * @brief Initialize the base logging adapter.
+ *
+ * Call once during application startup if desired.
+ */
+void app_base_log_init(void);
 
-    /**
-     * @brief base_log callback implementation for the application.
-     *
-     * @param ctx   User-provided context pointer (unused by default).
-     * @param level Log severity level.
-     * @param tag   Module identifier string.
-     * @param fmt   printf-style format string.
-     */
-    void app_base_log(void *ctx,
-                      base_log_level_t level,
-                      const char *tag,
-                      const char *fmt,
-                      ...);
-
-#ifdef __cplusplus
-}
-#endif
+/**
+ * @brief base_log callback implementation for the application.
+ *
+ * @param ctx   User-provided context pointer (unused by default).
+ * @param level Log severity level.
+ * @param tag   Module identifier string.
+ * @param fmt   printf-style format string.
+ */
+void app_base_log(void* ctx, base_log_level_t level, const char* tag,
+                  const char* fmt, ...);
 
 #endif /* __APP_BASE_LOG_H__ */

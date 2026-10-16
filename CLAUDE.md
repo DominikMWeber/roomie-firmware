@@ -9,9 +9,14 @@ a proposal — check `git log` / the files referenced below if anything here loo
 ## Project Description
 
 - **Product:** roomie firmware (ESP32-S3 intercom / smart speaker)
-- **Framework:** PlatformIO, `framework = arduino` (single env: `[env:roomie]` in `platformio.ini`)
-  — there is no ESP-IDF-native `CMakeLists.txt` for the app.
-- **Language:** C / C++ (pure C throughout except `src/main.cpp` and `conn_manager.cpp`)
+- **Framework:** PlatformIO, `framework = espidf` (single env: `[env:roomie]` in `platformio.ini`)
+  — pure ESP-IDF, no Arduino. Migrated off `framework = arduino` entirely (see git history on
+  `feature/remove-arduino`); `platform = espressif32@6.10.0` stayed pinned through the switch,
+  which resolves `framework-espidf` to IDF 5.4.0. PlatformIO auto-generates a trivial root
+  `CMakeLists.txt` (gitignored, regenerates identically every build); `src/CMakeLists.txt` is
+  hand-authored (explicit `SRC_DIRS`/`INCLUDE_DIRS`/`REQUIRES`, not PlatformIO's glob-everything
+  fallback).
+- **Language:** pure C throughout
 - **Repository:** github.com/DominikMWeber/roomie-firmware (renamed from `esp32-intercom`),
   Git Flow branching strategy. No git submodules (the `lib/emb_dsp_lib` submodule was removed —
   nothing in the firmware actually called into it, see TODO below).
@@ -73,11 +78,13 @@ git describe --tags --always --dirty
 
 Never flash a `-dirty` build to production hardware.
 
-### Actual implementation: PlatformIO pre-build script (no CMake needed)
+### Actual implementation: PlatformIO pre-build script
 
-Since `framework = arduino` has no app-level CMake project to hook `PROJECT_VER` into, version
-injection is done via a PlatformIO `extra_scripts` pre-hook, matching the existing
-`build_embed_html.py` convention:
+Version injection is done via a PlatformIO `extra_scripts` pre-hook, matching the existing
+`build_embed_html.py` convention. This predates the `framework = espidf` migration (back when
+there was no app-level CMake project to hook `PROJECT_VER` into) and was deliberately kept as-is
+during that migration rather than switched to ESP-IDF's native `PROJECT_VER`/`esp_app_desc_t` —
+see "ESP-IDF native approach" below for why.
 
 - `generate_fw_version.py` (repo root) runs `git describe --tags --always --dirty` and writes
   `include/generated/fw_version.h` (gitignored) containing `#define FW_VERSION_STRING "..."`.
@@ -92,7 +99,7 @@ not automatically per-build. Worth fixing there too if it's revisited.)
 ### Version marker in source
 
 - `include/version.h` — `#include "generated/fw_version.h"` (with an `"unknown"` fallback define),
-  declares `extern const char fw_version_marker[];` (wrapped in `extern "C"` for C++ callers).
+  declares `extern const char fw_version_marker[];`.
 - `src/version.c` — defines `const char fw_version_marker[] = "@(#)FW_VERSION:" FW_VERSION_STRING;`
 
 ```bash
@@ -100,21 +107,32 @@ strings firmware.bin | grep FW_VERSION
 # → @(#)FW_VERSION:v0.1.0-7-gabc1234
 ```
 
-**Gotcha:** the old xtensa toolchain here (gcc 8.4.0-era binutils) does not honor
-`__attribute__((used))` against `-Wl,--gc-sections` — an unreferenced `fw_version_marker` gets
-silently stripped from the final `.elf`/`.bin` even though it survives in the `.o`. Fixed by adding
-`-Wl,-u,fw_version_marker` to `build_flags` in `platformio.ini`, the same `-u <symbol>` idiom the
-ESP-IDF/Arduino build already uses to force-retain `app_main`, `esp_app_desc`, etc.
+**Gotcha:** the xtensa toolchain here (gcc 8.4.0-era binutils under Arduino; still true with the
+newer toolchain bundled by `framework-espidf`) does not honor `__attribute__((used))` against
+`-Wl,--gc-sections` — an unreferenced `fw_version_marker` gets silently stripped from the final
+`.elf`/`.bin` even though it survives in the `.o`. Fixed by adding `-Wl,-u,fw_version_marker` to
+`build_flags` in `platformio.ini`, the same `-u <symbol>` idiom the ESP-IDF build already uses to
+force-retain `app_main`, `esp_app_desc`, etc. Verified this flag survives unchanged through the
+`framework = espidf` migration's different (CMake/Ninja, not SCons/Arduino) link path.
 
-- `src/main.cpp`: `system_post()` logs `FW_VERSION_STRING` via `APP_LOGI`, called from `setup()`
-  right after `fsm_init()`. (This closed out a pre-existing TODO in `main.cpp`.)
+- `src/main.cpp`: `system_boot()` logs `FW_VERSION_STRING` via `APP_LOGI`, called synchronously as
+  `FSM_STATE_BOOT`'s entry action from `app_main()`'s `fsm_init()` call.
 
-### ESP-IDF native approach — not used here
+### ESP-IDF native approach — evaluated, deliberately not adopted
 
 The classic ESP-IDF `set(PROJECT_VER ...)` in `CMakeLists.txt` + `esp_app_get_description()` /
-`esp_app_desc_t` approach doesn't apply as long as `framework = arduino` is used via PlatformIO —
-there's no app-level CMake project to set `PROJECT_VER` in. Revisit only if the project migrates to
-`framework = espidf`.
+`esp_app_desc_t` approach was off the table under `framework = arduino` (no app-level CMake
+project to set `PROJECT_VER` in). Now that the project is on `framework = espidf`, it's actually
+available — and ESP-IDF's own `project.cmake` auto-populates `esp_app_desc_t` from `git describe`
+for free when no explicit `PROJECT_VER` is set (confirmed via the boot-time "Application
+information" log block correctly showing e.g. `App version: v0.2.1-22-g36d3821-dirty`, unlike the
+old Arduino build's generic `arduino-lib-builder`/`v4.4.7-dirty` banner). Still, the existing
+`fw_version_marker`/`strings`-based mechanism was kept as the one source of truth rather than
+switching: `fw_update.c` needs to read a candidate `.bin`'s version from raw SD-card file bytes
+*before* ever executing it, which `esp_app_desc_t` can't help with either way (it only describes
+the image actually running). Revisit only if a reason to unify on `esp_app_desc_t` for the
+*running* image's own version reporting shows up — SD-card OTA will keep needing the marker scan
+regardless.
 
 ---
 
@@ -178,33 +196,41 @@ global copy and confirming the build still resolves the board from `boards/` alo
 
 ## Firmware Updates (SD-card OTA)
 
-Implemented in `src/platform/fw_update/` (pure C, no Arduino dependency — only ESP-IDF headers,
-deliberately, so it needs no changes if the project ever ports off `framework = arduino`). On boot,
+Implemented in `src/platform/fw_update/` (pure C, only ESP-IDF headers, deliberately — written
+framework-agnostic from the start specifically so it would need no changes when the project ported
+off `framework = arduino`; confirmed true, it needed zero changes during that migration). On boot,
 a new `FSM_STATE_FW_UPDATE` (entered between `FSM_STATE_INIT` and `FSM_STATE_CONNECT`, before any
 network activity) checks the SD card root for `firmware.bin`; if it's eligible, flashes it to the
 inactive OTA partition and reboots.
 
-**The partition table needed no changes.** The board's implicit default
-(`~/.platformio/packages/framework-arduinoespressif32/tools/partitions/default_16MB.csv`, referenced
-by `boards/esp32-s3-devkitc-1-n16r8v.json`) already defines `otadata`/`app0`(`ota_0`)/`app1`(`ota_1`)
-alongside the existing `nvs` partition — this repo's earlier assumption that OTA needed its own
-partition table work (see the old TODO this replaced) was wrong; it was never checked against what
-the board's default actually contained.
+**The partition table needed no changes in spirit, but changed mechanism.** Under
+`framework = arduino`, the OTA-capable layout came implicitly from the Arduino core's bundled
+`default_16MB.csv`. The `framework = espidf` migration found that PlatformIO's espidf builder
+never reads the Arduino-only `board.build.arduino.partitions` key at all — without action it would
+have silently fallen back to ESP-IDF's stock single-app table, breaking OTA. Fixed by vendoring
+that same `default_16MB.csv` layout into the repo as `partitions.csv` (byte-identical
+`nvs`/`otadata`/`app0`(`ota_0`)/`app1`(`ota_1`)/`spiffs`/`coredump` offsets), referenced via
+`board_build.partitions = partitions.csv` in `platformio.ini`. Verified on real hardware that the
+on-device partition table still matches exactly.
 
-**Bootloader-level automatic rollback is already enabled**
-(`CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE=1`/`CONFIG_APP_ROLLBACK_ENABLE=y` in the bundled sdkconfig).
+**Bootloader-level automatic rollback is enabled explicitly in `sdkconfig.defaults`**
+(`CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE=y`). Under `framework = arduino` this came bundled into
+Arduino's own default sdkconfig for free; pure `framework = espidf` has no such bundled default,
+so this needs to be set explicitly or the crash-rollback safety net below silently disables itself.
 If a freshly-flashed image crashes/resets before the app calls
 `esp_ota_mark_app_valid_cancel_rollback()`, the bootloader itself reboots back into the previous
 good image — no app-level "which image do I boot" logic needed for that part.
 
-**Version comes from `FW_VERSION_STRING`/`fw_version_marker`, not `esp_app_desc_t`.** Confirmed
-`esp_ota_get_partition_description()` returns Espressif's generic precompiled
-`arduino-lib-builder`/`v4.4.7-dirty` banner under this Arduino/PlatformIO build, not anything about
-this project — this project's own version marker (already built for `strings`-based extraction) is
-the only correct source of truth. A candidate `.bin` on the SD card carries the same embedded
-`FW_VERSION_MARKER_PREFIX` (`"@(#)FW_VERSION:"`, `include/version.h`) marker; `fw_update.c` scans
-the raw file bytes for it (chunked, with an overlap window across chunk boundaries) rather than
-executing or trusting the file's name.
+**Version comes from `FW_VERSION_STRING`/`fw_version_marker`, not `esp_app_desc_t`.** Under the old
+Arduino build, `esp_ota_get_partition_description()` returned Espressif's generic precompiled
+`arduino-lib-builder`/`v4.4.7-dirty` banner, not anything about this project. Under
+`framework = espidf` this banner is now actually accurate (ESP-IDF's own build system populates it
+from `git describe`) — but `fw_update.c` still can't use it, since it needs a candidate `.bin`'s
+version *before* that image is ever executed, which only a raw byte scan of the SD-card file can
+give it. A candidate `.bin` carries the same embedded `FW_VERSION_MARKER_PREFIX`
+(`"@(#)FW_VERSION:"`, `include/version.h`) marker; `fw_update.c` scans the raw file bytes for it
+(chunked, with an overlap window across chunk boundaries) rather than executing or trusting the
+file's name.
 
 **Eligibility policy:** only an exact clean `vMAJOR.MINOR.PATCH` tag (no `-N-gHASH`/`-dirty`
 suffix) is ever auto-flashed, and only if numerically newer than the running version — except if
@@ -221,7 +247,7 @@ auto-rolled-back by the bootloader only to be immediately re-flashed and re-cras
 different version string is not blocked by this; `system_factory_reset()` also clears this history.
 
 **Boot ordering: three FSM states — `BOOT` → `FW_UPDATE` → `INIT` → `CONNECT`.** `main.cpp`'s old
-single `system_init()` is split into `system_boot()` (Serial + logging only — `FSM_STATE_BOOT`'s
+single `system_init()` is split into `system_boot()` (NVS + logging only — `FSM_STATE_BOOT`'s
 `on_boot_entry` callback) and `system_init()` (audio, SD, credential storage, buttons, LED,
 network — `FSM_STATE_INIT`'s `on_init_entry` callback, dispatching the (previously unused)
 `INIT_DONE_SIG` on success). `fw_update.c` owns its own SD dependency (`sd_drv_open()` is
@@ -259,10 +285,14 @@ user is already touching the SD card to place the new `.bin`), and a retry after
 content update needs a newly tagged version - same as any other blocked version, per the
 "Retry-loop prevention" note above.
 
-**No hardware-in-the-loop testing exists** — this was validated by design/code review and a local
-build only; the crash-rollback path in particular needs manual verification on real hardware before
-being trusted (build a deliberately-broken test image, confirm the bootloader rollback + retry
-block both fire as expected — see the plan's verification section for the full test sequence).
+**The SD-card OTA crash-rollback/retry-block path specifically still has no hardware-in-the-loop
+test** — general boot/WiFi/audio HIL testing now exists (done during the `framework = espidf`
+migration: full `BOOT → FW_UPDATE → INIT → CONNECT → READY` boot sequence, WiFi provisioning +
+reconnect, and real UDP audio streaming all verified on real hardware), but the OTA
+rollback-and-retry-block sequence itself was only validated by design/code review. Needs manual
+verification before being trusted: build a deliberately-broken test image, confirm the bootloader
+rollback + retry block both fire as expected — see the plan's verification section for the full
+test sequence.
 
 ---
 
@@ -279,6 +309,17 @@ block both fire as expected — see the plan's verification section for the full
 - [x] SD-card firmware updater (`src/platform/fw_update/`) — see "Firmware Updates (SD-card OTA)"
   above. **Needs manual hardware testing before it can be trusted** (no HIL CI exists) — in
   particular the crash-rollback + retry-block path.
+- [x] Remove Arduino entirely, switch to `framework = espidf` (kept PlatformIO, kept
+  `platform = espressif32@6.10.0` pinned). Only 4 files actually touched Arduino APIs
+  (`main.cpp`, `wifi_manager`, `audio_stream`, `credential_storage`) — everything else
+  (`captive_portal`, `conn_manager`, `coap_comm`, `fw_update`, all `lib/esp_device_drivers/*`)
+  was already pure ESP-IDF and needed zero changes. One incidental fix along the way:
+  `vol_ctrl_adc_drv.c`'s `adc_power_acquire()`/`adc_power_release()` calls no longer exist in
+  IDF 5.4's legacy ADC driver (power management is now internal) — removed. Verified on real
+  hardware: full boot sequence, WiFi provisioning + reconnect, and real UDP audio streaming.
+  **SD-card OTA's crash-rollback/retry-block path still needs its own HIL pass** under the new
+  build (see "Firmware Updates" above) — unrelated to the migration itself, was already an open
+  gap before it.
 - [ ] Implement FIR anti-alias filtering in `audio_io.c` (mic 48kHz→16kHz decimation currently has
   no filter applied at all — the TODO at that line predates the emb_dsp_lib removal)
 - Skipped deliberately: branch protection on `main`. Repo is single-author right now, so PR-gating

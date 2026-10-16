@@ -1,4 +1,4 @@
-/** @file captive_portal.cpp
+/** @file captive_portal.c
  *
  * @brief Implementation of captive portal for WiFi credential provisioning.
  *
@@ -7,13 +7,12 @@
  */
 #include "captive_portal.h"
 
-#include <cstring>
 #include <esp_http_server.h>
-#include <esp_wifi.h>
-#include <lwip/sockets.h>
-#include <nvs.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <string.h>
 
-#define APP_LOG_TAG "network.captiveportal"
+#define APP_LOG_TAG "network.captive.portal"
 #include "logging/app_log.h"
 #include "network/wifi_manager/wifi_manager.h"
 #include "platform/credential_storage/credential_storage.h"
@@ -24,7 +23,7 @@
 #define AP_MAX_CLIENTS 4
 
 /* ###### Private variables ###### */
-static httpd_handle_t server = nullptr;
+static httpd_handle_t server = NULL;
 
 // Module state
 static bool is_running                    = false;
@@ -39,6 +38,8 @@ static char pending_ssid[32]     = {0};
 static char pending_password[64] = {0};
 
 /* ###### Forward declarations ###### */
+static void      extract_str(const char* buf, const char* key, char* out,
+                             size_t out_len);
 static esp_err_t handle_root_request(httpd_req_t* req);
 static esp_err_t handle_configure_request(httpd_req_t* req);
 static esp_err_t handle_status_request(httpd_req_t* req);
@@ -54,6 +55,37 @@ static void clear_pending_credentials()
     pending_credentials_available = false;
     pending_ssid[0]               = '\0';
     pending_password[0]           = '\0';
+}
+
+/**
+ * @brief Extract the value for "key":"..." out of a raw JSON buffer into out.
+ *        Leaves out untouched if key isn't found or out is too small.
+ */
+static void extract_str(const char* buf, const char* key, char* out,
+                        size_t out_len)
+{
+    const char* start = strstr(buf, key);
+
+    if (start == NULL)
+    {
+        return;
+    }
+
+    start += strlen(key);
+    const char* end = strchr(start, '"');
+
+    if (end == NULL)
+    {
+        return;
+    }
+
+    size_t len = (size_t)(end - start);
+
+    if (len < out_len)
+    {
+        strncpy(out, start, len);
+        out[len] = '\0';
+    }
 }
 
 /**
@@ -105,33 +137,6 @@ static esp_err_t handle_configure_request(httpd_req_t* req)
     /* Extract ssid and password provided by user in the captive portal. */
     char ssid[32]     = {0};
     char password[64] = {0};
-
-    auto extract_str =
-        [](const char* buf, const char* key, char* out, size_t out_len)
-    {
-        const char* start = strstr(buf, key);
-
-        if (start == nullptr)
-        {
-            return;
-        }
-
-        start += strlen(key);
-        const char* end = strchr(start, '"');
-
-        if (end == nullptr)
-        {
-            return;
-        }
-
-        size_t len = (size_t)(end - start);
-
-        if (len < out_len)
-        {
-            strncpy(out, start, len);
-            out[len] = '\0';
-        }
-    };
 
     extract_str(buffer, "\"ssid\":\"", ssid, sizeof(ssid));
     extract_str(buffer, "\"password\":\"", password, sizeof(password));
@@ -202,7 +207,7 @@ static esp_err_t handle_not_found(httpd_req_t* req)
 {
     httpd_resp_set_status(req, "302 Found");
     httpd_resp_set_hdr(req, "Location", "/");
-    httpd_resp_send(req, nullptr, 0);
+    httpd_resp_send(req, NULL, 0);
 
     return ESP_OK;
 }
@@ -285,25 +290,25 @@ int captive_portal_start()
     httpd_uri_t root_uri = {.uri      = "/",
                             .method   = HTTP_GET,
                             .handler  = handle_root_request,
-                            .user_ctx = nullptr};
+                            .user_ctx = NULL};
     httpd_register_uri_handler(server, &root_uri);
 
     httpd_uri_t configure_uri = {.uri      = "/api/configure",
                                  .method   = HTTP_POST,
                                  .handler  = handle_configure_request,
-                                 .user_ctx = nullptr};
+                                 .user_ctx = NULL};
     httpd_register_uri_handler(server, &configure_uri);
 
     httpd_uri_t status_uri = {.uri      = "/api/status",
                               .method   = HTTP_GET,
                               .handler  = handle_status_request,
-                              .user_ctx = nullptr};
+                              .user_ctx = NULL};
     httpd_register_uri_handler(server, &status_uri);
 
     httpd_uri_t fallback_uri = {.uri      = "/*",
                                 .method   = HTTP_GET,
                                 .handler  = handle_not_found,
-                                .user_ctx = nullptr};
+                                .user_ctx = NULL};
     httpd_register_uri_handler(server, &fallback_uri);
 
     is_running = true;
@@ -324,10 +329,10 @@ int captive_portal_stop()
 
     APP_LOGI("Stopping captive portal...");
 
-    if (server != nullptr)
+    if (server != NULL)
     {
         httpd_stop(server);
-        server = nullptr;
+        server = NULL;
     }
 
     disable_ap_mode();

@@ -10,12 +10,13 @@
 
 #include <errno.h>
 #include <string.h>
+#include <unistd.h>
 
 #include <lwip/sockets.h>
 
 #include <esp_netif.h>
 
-#define APP_LOG_TAG "network.coap_comm"
+#define APP_LOG_TAG "network.coap.comm"
 #include "logging/app_log.h"
 
 /* ###### Private defines ###### */
