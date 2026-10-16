@@ -71,7 +71,7 @@ static void wifi_event_handler(void* arg, esp_event_base_t event_base,
  * to initialize itself implicitly on first use (netif/event loop/driver
  * init), since nothing in this codebase currently calls an explicit WiFi
  * init function anywhere. */
-static void wifi_manager_init_once(void)
+static void wifi_init_once(void)
 {
     if (initialized == true)
     {
@@ -107,7 +107,7 @@ bool wifi_connect()
     static bool    connection_started = false;
     static int64_t start_time_us      = 0;
 
-    wifi_manager_init_once();
+    wifi_init_once();
 
     // Already connected
     if (wifi_is_connected() == true)
@@ -215,7 +215,7 @@ bool wifi_start_ap(const char* ssid, uint8_t channel, uint8_t max_clients)
         return false;
     }
 
-    wifi_manager_init_once();
+    wifi_init_once();
 
     wifi_config_t ap_config = {0};
     strncpy((char*)ap_config.ap.ssid, ssid, sizeof(ap_config.ap.ssid) - 1);
@@ -265,7 +265,7 @@ bool wifi_get_ap_mac_address(uint8_t mac_out[6])
         return false;
     }
 
-    wifi_manager_init_once();
+    wifi_init_once();
 
     if (esp_wifi_get_mac(WIFI_IF_AP, mac_out) == ESP_OK)
     {

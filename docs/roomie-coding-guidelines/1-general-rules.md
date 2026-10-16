@@ -93,3 +93,16 @@ Reasoning: C’s static keyword has several meanings. At the module-level, globa
 Enforcement: These rules shall be enforced during code reviews or by AI tools.
 
 Relevance for AI tools: AI tools shall code according to this rule. AI tools shall check exisiting code against violations if asked to do so.
+
+## 1.9 Naming of Private Functions
+Rules:
+
+* Private functions (functions only used within their own module) shall be declared *static* (see 1.8).
+* Private functions shall be named in lower snake_case, starting with the same module prefix as the module's public functions (e.g., *btn_drv_init_mutex()* in btn_drv.c, next to the public *btn_drv_open()*).
+* The names of private functions shall neither begin nor end with an underscore (e.g., not *_audio_stream_rx_reset()* or *pcm1808_drv_configure_i2s_()*). The same applies to *static* variables at file scope.
+
+Reasoning: A single naming scheme makes it obvious at a glance which module a function belongs to, and *static* alone already marks a function as private, so an additional underscore marker carries no information. Moreover, the C standard (C11, section 7.1.3) reserves all identifiers that begin with an underscore at file scope for the implementation (compiler and standard library); a *static* function or variable named this way is therefore technically a reserved identifier, even if it usually compiles.
+
+Enforcement: These rules shall be enforced during code reviews or by AI tools.
+
+Relevance for AI tools: AI tools shall code according to this rule. AI tools shall check exisiting code against violations if asked to do so.

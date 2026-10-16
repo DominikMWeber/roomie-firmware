@@ -274,7 +274,7 @@ runs and must fully succeed (audio, SD card, credential storage, buttons, LED â€
 on WiFi) as `FSM_STATE_INIT`'s entry action, immediately before transitioning to `CONNECT`, which is
 a meaningful enough "this firmware boots and works" signal on its own; a `system_init()` failure
 dispatches `NON_RECOVERABLE_SIG` itself and skips confirming the image healthy. Hooked into
-`fsm_handle_init_entry()`/`fsm_handle_init_to_connect()` in `fsm_actions.c`.
+`fsm_actions_handle_init_entry()`/`fsm_actions_handle_init_to_connect()` in `fsm_actions.c`.
 
 **SD-card content beyond `firmware.bin` is not versioned or migrated by this mechanism.** If a new
 firmware version changes what other SD-card content it expects (e.g. renamed/reformatted audio

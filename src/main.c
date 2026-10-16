@@ -254,7 +254,8 @@ void system_boot()
 
 /**
  * @brief Main system init, runs after the firmware-update check concludes, from
- * FSM_STATE_INIT's entry action (fsm_handle_init_entry() in fsm_actions.c).
+ * FSM_STATE_INIT's entry action (fsm_actions_handle_init_entry() in
+ * fsm_actions.c).
  */
 void system_init()
 {

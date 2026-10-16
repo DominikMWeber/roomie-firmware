@@ -42,7 +42,7 @@ typedef enum
  * @brief   Check the SD card for a candidate firmware image and, if
  *          eligible, begin flashing it.
  *
- * Called once, from fsm_handle_fw_update_entry() on entering
+ * Called once, from fsm_actions_handle_fw_update_entry() on entering
  * FSM_STATE_FW_UPDATE. Performs the fast synchronous checks (candidate
  * presence, version extraction/comparison, retry-block check).
  *
@@ -73,7 +73,7 @@ fw_update_result_t fw_update_loop_update(void);
  * @brief   Confirm the running image is healthy, cancelling any pending
  *          bootloader rollback.
  *
- * Called from fsm_handle_connect_to_ready() once FSM_STATE_READY is
+ * Called from fsm_actions_handle_connect_to_ready() once FSM_STATE_READY is
  * reached for the first time after a boot. No-op if already confirmed
  * for the current running partition.
  *

@@ -54,7 +54,7 @@ static const conn_manager_callbacks_t* callbacks = NULL;
 
 /* ###### Private functions ###### */
 
-static uint32_t conn_now_ms()
+static uint32_t conn_manager_now_ms()
 {
     return (uint32_t)(esp_timer_get_time() / 1000ULL);
 }
@@ -62,7 +62,7 @@ static uint32_t conn_now_ms()
 /**
  * @brief   Handle WiFi provisioning through captive portal.
  */
-static void conn_handle_provisioning_step()
+static void conn_manager_handle_provisioning_step()
 {
     char ssid[32]     = {0};
     char password[64] = {0};
@@ -114,7 +114,7 @@ static void conn_handle_provisioning_step()
  * On first connect advances to module init; on reconnect fires on_connected
  * directly since modules are already initialized.
  */
-static void conn_handle_wifi_step()
+static void conn_manager_handle_wifi_step()
 {
     bool wifi_connected = wifi_connect();
 
@@ -128,8 +128,8 @@ static void conn_handle_wifi_step()
 
             /* Save the time when the connection is confirmed to shut down the
              * captive portal after shutdown delay, see
-             * conn_handle_portal_shutdown(). */
-            portal_connected_at_ms = conn_now_ms();
+             * conn_manager_handle_portal_shutdown(). */
+            portal_connected_at_ms = conn_manager_now_ms();
         }
 
         /* This is only true for a reconnect. */
@@ -156,7 +156,7 @@ static void conn_handle_wifi_step()
         credentials. */
         if (provisioning_portal_started == true)
         {
-            uint32_t current_time = conn_now_ms();
+            uint32_t current_time = conn_manager_now_ms();
 
             if (last_wifi_attempt == 0U)
             {
@@ -194,7 +194,7 @@ static void conn_handle_wifi_step()
  * Called once after initial WiFi connection.
  */
 // TODO: check error handling for module init (CoAP, etc.)
-static void conn_handle_module_init_step()
+static void conn_manager_handle_module_init_step()
 {
     coap_comm_init();
     coap_comm_connect();
@@ -221,14 +221,15 @@ static void conn_handle_module_init_step()
  * @brief   Stop the captive portal after a short delay once the connection is
  *          confirmed. Called every loop tick; exits early if not applicable.
  */
-static void conn_handle_portal_shutdown()
+static void conn_manager_handle_portal_shutdown()
 {
     if (portal_connected_at_ms == 0 || captive_portal_is_running() == false)
     {
         return;
     }
 
-    if (conn_now_ms() - portal_connected_at_ms >= PORTAL_SHUTDOWN_DELAY_MS)
+    if (conn_manager_now_ms() - portal_connected_at_ms >=
+        PORTAL_SHUTDOWN_DELAY_MS)
     {
         APP_LOGI("Stopping captive portal");
 
@@ -252,20 +253,20 @@ void conn_manager_loop_update()
     /* Close captive portal after shutdown delay. Actually, this call is not
      * strictly necessary here since the device will move to the ready state
      * shortly and then conn_manager_watchdog_loop_update will handle it. */
-    conn_handle_portal_shutdown();
+    conn_manager_handle_portal_shutdown();
 
     switch (conn_step)
     {
     case CONN_STEP_0_PROVISION:
-        conn_handle_provisioning_step();
+        conn_manager_handle_provisioning_step();
         break;
 
     case CONN_STEP_1_WIFI:
-        conn_handle_wifi_step();
+        conn_manager_handle_wifi_step();
         break;
 
     case CONN_STEP_2_INIT_MODULES:
-        conn_handle_module_init_step();
+        conn_manager_handle_module_init_step();
         break;
 
     case CONN_STEP_3_DONE:
@@ -276,7 +277,7 @@ void conn_manager_loop_update()
 void conn_manager_wifi_watchdog_loop_update()
 {
     /* Close captive portal after shutdown delay. */
-    conn_handle_portal_shutdown();
+    conn_manager_handle_portal_shutdown();
 
     static bool     was_connected   = true;
     static bool     last_wifi_ok    = true;
@@ -299,7 +300,7 @@ void conn_manager_wifi_watchdog_loop_update()
     {
         if (not_ok_since_ms == 0)
         {
-            not_ok_since_ms = conn_now_ms();
+            not_ok_since_ms = conn_manager_now_ms();
         }
     }
     else
@@ -308,7 +309,7 @@ void conn_manager_wifi_watchdog_loop_update()
     }
 
     if (wifi_ok == false && was_connected == true && not_ok_since_ms != 0 &&
-        conn_now_ms() - not_ok_since_ms >= WATCHDOG_DEBOUNCE_MS)
+        conn_manager_now_ms() - not_ok_since_ms >= WATCHDOG_DEBOUNCE_MS)
     {
         APP_LOGW("Watchdog: WiFi connection lost (status=%d)",
                  (int)wifi_status);

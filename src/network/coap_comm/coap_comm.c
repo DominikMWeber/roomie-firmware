@@ -51,7 +51,7 @@ static const coap_comm_callbacks_t* callbacks = NULL;
 
 /* ###### Private functions ###### */
 
-static void get_local_ip_str(char* buf, size_t buf_len)
+static void coap_comm_get_local_ip_str(char* buf, size_t buf_len)
 {
     esp_netif_t* netif = esp_netif_get_handle_from_ifkey("WIFI_STA_DEF");
 
@@ -79,8 +79,8 @@ static void get_local_ip_str(char* buf, size_t buf_len)
  *
  * @return Number of bytes written to buf, or -1 on error.
  */
-static int build_coap_post(uint8_t* buf, size_t buf_len, const char* path,
-                           uint8_t payload_byte)
+static int coap_comm_build_post(uint8_t* buf, size_t buf_len, const char* path,
+                                uint8_t payload_byte)
 {
     size_t path_len = strlen(path);
     /* header(4) + option-byte(1) + path(path_len) + marker(1) + payload(1) */
@@ -116,8 +116,8 @@ static int build_coap_post(uint8_t* buf, size_t buf_len, const char* path,
  *
  * @return 0 on success, -1 if the message is not a valid CoAP POST.
  */
-static int parse_coap_post(const uint8_t* buf, size_t len, char* path_buf,
-                           size_t path_buf_len, uint8_t* payload_out)
+static int coap_comm_parse_post(const uint8_t* buf, size_t len, char* path_buf,
+                                size_t path_buf_len, uint8_t* payload_out)
 {
     if (len < 4)
     {
@@ -221,8 +221,8 @@ static int parse_coap_post(const uint8_t* buf, size_t len, char* path_buf,
  * @brief Enqueue one event. If the single-slot buffer is occupied, drop and
  * notify.
  */
-static void enqueue_event(coap_comm_event_type_t type, coap_ipv4_t remote_ip,
-                          bool has_remote_ip)
+static void coap_comm_enqueue_event(coap_comm_event_type_t type,
+                                    coap_ipv4_t remote_ip, bool has_remote_ip)
 {
     if (event_pending)
     {
@@ -242,7 +242,7 @@ static void enqueue_event(coap_comm_event_type_t type, coap_ipv4_t remote_ip,
 /**
  * @brief Dispatch one pending event to the registered application callback.
  */
-static void dispatch_pending_event(void)
+static void coap_comm_dispatch_pending_event(void)
 {
     if (!event_pending)
     {
@@ -260,7 +260,7 @@ static void dispatch_pending_event(void)
 
 void coap_comm_init(void)
 {
-    get_local_ip_str(local_ip_str, sizeof(local_ip_str));
+    coap_comm_get_local_ip_str(local_ip_str, sizeof(local_ip_str));
     APP_LOGI("CoAP comm initialized (local IP: %s)", local_ip_str);
 }
 
@@ -274,7 +274,7 @@ bool coap_comm_connect(void)
         connected = false;
     }
 
-    get_local_ip_str(local_ip_str, sizeof(local_ip_str));
+    coap_comm_get_local_ip_str(local_ip_str, sizeof(local_ip_str));
 
     sock = socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP);
     if (sock < 0)
@@ -371,7 +371,7 @@ int coap_comm_publish(coap_comm_tx_type_t type)
     }
 
     uint8_t buf[32] = {0};
-    int     len     = build_coap_post(buf, sizeof(buf), path, payload);
+    int     len     = coap_comm_build_post(buf, sizeof(buf), path, payload);
     if (len < 0)
     {
         return COAP_COMM_ERROR;
@@ -411,7 +411,7 @@ void coap_comm_loop_update(void)
         {
             APP_LOGW("CoAP recvfrom error (errno=%d)", errno);
         }
-        dispatch_pending_event();
+        coap_comm_dispatch_pending_event();
         return;
     }
 
@@ -423,7 +423,7 @@ void coap_comm_loop_update(void)
 
     if (strcmp(src_ip_str, local_ip_str) == 0)
     {
-        dispatch_pending_event();
+        coap_comm_dispatch_pending_event();
         return;
     }
 
@@ -431,9 +431,10 @@ void coap_comm_loop_update(void)
     char    path[16] = {0};
     uint8_t payload  = 0;
 
-    if (parse_coap_post(buf, (size_t)len, path, sizeof(path), &payload) != 0)
+    if (coap_comm_parse_post(buf, (size_t)len, path, sizeof(path), &payload) !=
+        0)
     {
-        dispatch_pending_event();
+        coap_comm_dispatch_pending_event();
         return;
     }
 
@@ -448,19 +449,20 @@ void coap_comm_loop_update(void)
         switch (payload)
         {
         case PAYLOAD_CALLING:
-            enqueue_event(COAP_COMM_EVT_PEER_REQUEST, remote_ip, true);
+            coap_comm_enqueue_event(COAP_COMM_EVT_PEER_REQUEST, remote_ip,
+                                    true);
             break;
 
         case PAYLOAD_ACCEPT:
-            enqueue_event(COAP_COMM_EVT_PEER_ACCEPT, remote_ip, true);
+            coap_comm_enqueue_event(COAP_COMM_EVT_PEER_ACCEPT, remote_ip, true);
             break;
 
         case PAYLOAD_REJECT:
-            enqueue_event(COAP_COMM_EVT_PEER_REJECT, remote_ip, true);
+            coap_comm_enqueue_event(COAP_COMM_EVT_PEER_REJECT, remote_ip, true);
             break;
 
         case PAYLOAD_NOTIFY:
-            enqueue_event(COAP_COMM_EVT_PEER_NOTIFY, remote_ip, true);
+            coap_comm_enqueue_event(COAP_COMM_EVT_PEER_NOTIFY, remote_ip, true);
             break;
 
         default:
@@ -468,7 +470,7 @@ void coap_comm_loop_update(void)
         }
     }
 
-    dispatch_pending_event();
+    coap_comm_dispatch_pending_event();
 }
 
 bool coap_comm_is_connected(void) { return connected; }

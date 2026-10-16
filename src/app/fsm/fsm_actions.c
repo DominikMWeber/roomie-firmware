@@ -26,42 +26,42 @@
 /* ###### Private functions ###### */
 
 /* Internal transition functions. */
-static void fsm_handle_boot_entry();
-static void fsm_handle_fw_update_entry();
-static void fsm_handle_fw_update_to_init();
-static void fsm_handle_init_entry();
-static void fsm_handle_init_to_connect();
-static void fsm_handle_incoming_entry();
-static void fsm_handle_incoming_exit();
-static void fsm_handle_incoming_to_ready(bool);
-static void fsm_handle_incoming_to_duringcall();
-static void fsm_handle_outgoing_entry();
-static void fsm_handle_outgoing_exit();
-static void fsm_handle_outgoing_to_ready(bool);
-static void fsm_handle_outgoing_to_duringcall();
-static void fsm_handle_duringcall_entry();
-static void fsm_handle_duringcall_exit();
-static void fsm_handle_duringcall_to_ready(bool);
-static void fsm_handle_connect_entry();
-static void fsm_handle_connect_exit();
-static void fsm_handle_connect_to_ready(bool);
-static void fsm_handle_non_recoverable_entry();
-static void fsm_handle_notify_entry();
-static void fsm_handle_notify_exit();
+static void fsm_actions_handle_boot_entry();
+static void fsm_actions_handle_fw_update_entry();
+static void fsm_actions_handle_fw_update_to_init();
+static void fsm_actions_handle_init_entry();
+static void fsm_actions_handle_init_to_connect();
+static void fsm_actions_handle_incoming_entry();
+static void fsm_actions_handle_incoming_exit();
+static void fsm_actions_handle_incoming_to_ready(bool);
+static void fsm_actions_handle_incoming_to_duringcall();
+static void fsm_actions_handle_outgoing_entry();
+static void fsm_actions_handle_outgoing_exit();
+static void fsm_actions_handle_outgoing_to_ready(bool);
+static void fsm_actions_handle_outgoing_to_duringcall();
+static void fsm_actions_handle_duringcall_entry();
+static void fsm_actions_handle_duringcall_exit();
+static void fsm_actions_handle_duringcall_to_ready(bool);
+static void fsm_actions_handle_connect_entry();
+static void fsm_actions_handle_connect_exit();
+static void fsm_actions_handle_connect_to_ready(bool);
+static void fsm_actions_handle_non_recoverable_entry();
+static void fsm_actions_handle_notify_entry();
+static void fsm_actions_handle_notify_exit();
 
 /* Callback functions linked to external modules. */
-static void fsm_handle_conn_manager_on_connected();
-static void fsm_handle_conn_manager_on_disconnected();
-static void fsm_handle_conn_manager_on_init_call_runtime();
-static void fsm_handle_user_input_on_positive_pressed();
-static void fsm_handle_user_input_on_positive_released(bool);
-static void fsm_handle_user_input_on_positive_long();
-static void fsm_handle_user_input_on_negative();
-static void fsm_handle_user_input_on_negative_long();
-static void fsm_handle_coap_on_event(const coap_comm_event_t* event);
+static void fsm_actions_handle_conn_manager_on_connected();
+static void fsm_actions_handle_conn_manager_on_disconnected();
+static void fsm_actions_handle_conn_manager_on_init_call_runtime();
+static void fsm_actions_handle_user_input_on_positive_pressed();
+static void fsm_actions_handle_user_input_on_positive_released(bool);
+static void fsm_actions_handle_user_input_on_positive_long();
+static void fsm_actions_handle_user_input_on_negative();
+static void fsm_actions_handle_user_input_on_negative_long();
+static void fsm_actions_handle_coap_on_event(const coap_comm_event_t* event);
 static void
-fsm_handle_coap_on_event_dropped(coap_comm_event_type_t dropped_type);
-static void fsm_reset_peer_ip_lock();
+fsm_actions_handle_coap_on_event_dropped(coap_comm_event_type_t dropped_type);
+static void fsm_actions_reset_peer_ip_lock();
 
 /* ###### Private variables ###### */
 extern void system_boot(); // in main.cpp
@@ -74,47 +74,48 @@ static bool        startup_tone_requested = false;
 static int64_t     outgoing_started_at_ms = 0;
 
 static fsm_callbacks_t fsm_callbacks = {
-    .on_boot_entry             = fsm_handle_boot_entry,
-    .on_fw_update_entry        = fsm_handle_fw_update_entry,
-    .on_fw_update_to_init      = fsm_handle_fw_update_to_init,
-    .on_init_entry             = fsm_handle_init_entry,
-    .on_init_to_connect        = fsm_handle_init_to_connect,
-    .on_incoming_entry         = fsm_handle_incoming_entry,
-    .on_incoming_exit          = fsm_handle_incoming_exit,
-    .on_incoming_to_ready      = fsm_handle_incoming_to_ready,
-    .on_incoming_to_duringcall = fsm_handle_incoming_to_duringcall,
-    .on_outgoing_entry         = fsm_handle_outgoing_entry,
-    .on_outgoing_exit          = fsm_handle_outgoing_exit,
-    .on_outgoing_to_ready      = fsm_handle_outgoing_to_ready,
-    .on_outgoing_to_duringcall = fsm_handle_outgoing_to_duringcall,
-    .on_duringcall_entry       = fsm_handle_duringcall_entry,
-    .on_duringcall_exit        = fsm_handle_duringcall_exit,
-    .on_duringcall_to_ready    = fsm_handle_duringcall_to_ready,
-    .on_connect_entry          = fsm_handle_connect_entry,
-    .on_connect_exit           = fsm_handle_connect_exit,
-    .on_connect_to_ready       = fsm_handle_connect_to_ready,
-    .on_non_recoverable_entry  = fsm_handle_non_recoverable_entry,
-    .on_notify_entry           = fsm_handle_notify_entry,
-    .on_notify_exit            = fsm_handle_notify_exit,
+    .on_boot_entry             = fsm_actions_handle_boot_entry,
+    .on_fw_update_entry        = fsm_actions_handle_fw_update_entry,
+    .on_fw_update_to_init      = fsm_actions_handle_fw_update_to_init,
+    .on_init_entry             = fsm_actions_handle_init_entry,
+    .on_init_to_connect        = fsm_actions_handle_init_to_connect,
+    .on_incoming_entry         = fsm_actions_handle_incoming_entry,
+    .on_incoming_exit          = fsm_actions_handle_incoming_exit,
+    .on_incoming_to_ready      = fsm_actions_handle_incoming_to_ready,
+    .on_incoming_to_duringcall = fsm_actions_handle_incoming_to_duringcall,
+    .on_outgoing_entry         = fsm_actions_handle_outgoing_entry,
+    .on_outgoing_exit          = fsm_actions_handle_outgoing_exit,
+    .on_outgoing_to_ready      = fsm_actions_handle_outgoing_to_ready,
+    .on_outgoing_to_duringcall = fsm_actions_handle_outgoing_to_duringcall,
+    .on_duringcall_entry       = fsm_actions_handle_duringcall_entry,
+    .on_duringcall_exit        = fsm_actions_handle_duringcall_exit,
+    .on_duringcall_to_ready    = fsm_actions_handle_duringcall_to_ready,
+    .on_connect_entry          = fsm_actions_handle_connect_entry,
+    .on_connect_exit           = fsm_actions_handle_connect_exit,
+    .on_connect_to_ready       = fsm_actions_handle_connect_to_ready,
+    .on_non_recoverable_entry  = fsm_actions_handle_non_recoverable_entry,
+    .on_notify_entry           = fsm_actions_handle_notify_entry,
+    .on_notify_exit            = fsm_actions_handle_notify_exit,
 };
 
 static user_input_callbacks_t user_input_callbacks = {
-    .on_positive_pressed  = fsm_handle_user_input_on_positive_pressed,
-    .on_positive_released = fsm_handle_user_input_on_positive_released,
-    .on_positive_long     = fsm_handle_user_input_on_positive_long,
-    .on_negative          = fsm_handle_user_input_on_negative,
-    .on_negative_long     = fsm_handle_user_input_on_negative_long,
+    .on_positive_pressed  = fsm_actions_handle_user_input_on_positive_pressed,
+    .on_positive_released = fsm_actions_handle_user_input_on_positive_released,
+    .on_positive_long     = fsm_actions_handle_user_input_on_positive_long,
+    .on_negative          = fsm_actions_handle_user_input_on_negative,
+    .on_negative_long     = fsm_actions_handle_user_input_on_negative_long,
 };
 
 static conn_manager_callbacks_t conn_manager_callbacks = {
-    .on_connected         = fsm_handle_conn_manager_on_connected,
-    .on_disconnected      = fsm_handle_conn_manager_on_disconnected,
-    .on_init_call_runtime = fsm_handle_conn_manager_on_init_call_runtime,
+    .on_connected    = fsm_actions_handle_conn_manager_on_connected,
+    .on_disconnected = fsm_actions_handle_conn_manager_on_disconnected,
+    .on_init_call_runtime =
+        fsm_actions_handle_conn_manager_on_init_call_runtime,
 };
 
 static coap_comm_callbacks_t coap_comm_callbacks = {
-    .on_event         = fsm_handle_coap_on_event,
-    .on_event_dropped = fsm_handle_coap_on_event_dropped,
+    .on_event         = fsm_actions_handle_coap_on_event,
+    .on_event_dropped = fsm_actions_handle_coap_on_event_dropped,
 };
 
 /* ###### Public function implementation ###### */
@@ -137,7 +138,7 @@ void fsm_actions_register_actions()
 /**
  * @brief   Entry handler for boot FSM state.
  */
-static void fsm_handle_boot_entry()
+static void fsm_actions_handle_boot_entry()
 {
     APP_LOGI("Entering state: [Boot]");
 
@@ -147,7 +148,7 @@ static void fsm_handle_boot_entry()
 /**
  * @brief   Entry handler for firmware-update FSM state.
  */
-static void fsm_handle_fw_update_entry()
+static void fsm_actions_handle_fw_update_entry()
 {
     APP_LOGI("Entering state: [FW Update]");
 
@@ -164,7 +165,7 @@ static void fsm_handle_fw_update_entry()
 /**
  * @brief   Transition action from firmware-update state to init state.
  */
-static void fsm_handle_fw_update_to_init()
+static void fsm_actions_handle_fw_update_to_init()
 {
     APP_LOGI("Transition: [FW Update] -> [Init]");
 }
@@ -172,7 +173,7 @@ static void fsm_handle_fw_update_to_init()
 /**
  * @brief   Entry handler for init FSM state.
  */
-static void fsm_handle_init_entry()
+static void fsm_actions_handle_init_entry()
 {
     APP_LOGI("Entering state: [Init]");
 
@@ -193,7 +194,7 @@ static void fsm_handle_init_entry()
 /**
  * @brief   Transition action from init state to connect state.
  */
-static void fsm_handle_init_to_connect()
+static void fsm_actions_handle_init_to_connect()
 {
     APP_LOGI("Transition: [Init] -> [Connect]");
 
@@ -206,7 +207,7 @@ static void fsm_handle_init_to_connect()
 /**
  * @brief   Entry handler for incoming-call FSM state.
  */
-static void fsm_handle_incoming_entry()
+static void fsm_actions_handle_incoming_entry()
 {
     APP_LOGI("Entering state: [Incoming]");
 
@@ -216,7 +217,7 @@ static void fsm_handle_incoming_entry()
 /**
  * @brief   Exit handler for incoming-call FSM state.
  */
-static void fsm_handle_incoming_exit()
+static void fsm_actions_handle_incoming_exit()
 {
     APP_LOGI("Exiting state: [Incoming]");
 
@@ -229,7 +230,7 @@ static void fsm_handle_incoming_exit()
  *
  * @param[in]   from_local  True when transition was triggered locally.
  */
-static void fsm_handle_incoming_to_ready(bool from_local)
+static void fsm_actions_handle_incoming_to_ready(bool from_local)
 {
     APP_LOGI("Transition: [Incoming] -> [Ready]");
 
@@ -240,13 +241,13 @@ static void fsm_handle_incoming_to_ready(bool from_local)
         coap_comm_publish(COAP_COMM_TX_REJECT);
     }
 
-    fsm_reset_peer_ip_lock();
+    fsm_actions_reset_peer_ip_lock();
 }
 
 /**
  * @brief   Transition action from incoming-call state to during-call state.
  */
-static void fsm_handle_incoming_to_duringcall()
+static void fsm_actions_handle_incoming_to_duringcall()
 {
     APP_LOGI("Transition: [Incoming] -> [During Call]");
 
@@ -256,7 +257,7 @@ static void fsm_handle_incoming_to_duringcall()
 /**
  * @brief   Entry handler for outgoing-call FSM state.
  */
-static void fsm_handle_outgoing_entry()
+static void fsm_actions_handle_outgoing_entry()
 {
     APP_LOGI("Entering state: [Outgoing]");
 
@@ -271,7 +272,7 @@ static void fsm_handle_outgoing_entry()
 /**
  * @brief   Exit handler for outgoing-call FSM state.
  */
-static void fsm_handle_outgoing_exit()
+static void fsm_actions_handle_outgoing_exit()
 {
     APP_LOGI("Exiting state: [Outgoing]");
 
@@ -285,7 +286,7 @@ static void fsm_handle_outgoing_exit()
  *
  * @param[in]   from_local  True when transition was triggered locally.
  */
-static void fsm_handle_outgoing_to_ready(bool from_local)
+static void fsm_actions_handle_outgoing_to_ready(bool from_local)
 {
     APP_LOGI("Transition: [Outgoing] -> [Ready]");
 
@@ -296,13 +297,13 @@ static void fsm_handle_outgoing_to_ready(bool from_local)
         coap_comm_publish(COAP_COMM_TX_REJECT);
     }
 
-    fsm_reset_peer_ip_lock();
+    fsm_actions_reset_peer_ip_lock();
 }
 
 /**
  * @brief   Transition action from outgoing-call state to during-call state.
  */
-static void fsm_handle_outgoing_to_duringcall()
+static void fsm_actions_handle_outgoing_to_duringcall()
 {
     APP_LOGI("Transition: [Outgoing] -> [During Call]");
 }
@@ -310,7 +311,7 @@ static void fsm_handle_outgoing_to_duringcall()
 /**
  * @brief   Entry handler for during-call FSM state.
  */
-static void fsm_handle_duringcall_entry()
+static void fsm_actions_handle_duringcall_entry()
 {
     APP_LOGI("Entering state: [During Call]");
 
@@ -329,7 +330,7 @@ static void fsm_handle_duringcall_entry()
 /**
  * @brief   Exit handler for during-call FSM state.
  */
-static void fsm_handle_duringcall_exit()
+static void fsm_actions_handle_duringcall_exit()
 {
     APP_LOGI("Exiting state: [During Call]");
 
@@ -342,7 +343,7 @@ static void fsm_handle_duringcall_exit()
  *
  * @param[in]   from_local  True when transition was triggered locally.
  */
-static void fsm_handle_duringcall_to_ready(bool from_local)
+static void fsm_actions_handle_duringcall_to_ready(bool from_local)
 {
     APP_LOGI("Transition: [During Call] -> [Ready]");
 
@@ -353,25 +354,25 @@ static void fsm_handle_duringcall_to_ready(bool from_local)
         coap_comm_publish(COAP_COMM_TX_REJECT);
     }
 
-    fsm_reset_peer_ip_lock();
+    fsm_actions_reset_peer_ip_lock();
 }
 
 /**
  * @brief   Entry handler for connect FSM state.
  */
-static void fsm_handle_connect_entry()
+static void fsm_actions_handle_connect_entry()
 {
     APP_LOGI("Entering state: [Connect]");
 
     user_feedback_set_state(USER_FEEDBACK_CONNECTING);
     conn_manager_reset();
-    fsm_reset_peer_ip_lock();
+    fsm_actions_reset_peer_ip_lock();
 }
 
 /**
  * @brief   Exit handler for connect FSM state.
  */
-static void fsm_handle_connect_exit()
+static void fsm_actions_handle_connect_exit()
 {
     APP_LOGI("Exiting state: [Connect]");
 
@@ -383,7 +384,7 @@ static void fsm_handle_connect_exit()
  *
  * @param[in]   from_local  Transition source flag (unused).
  */
-static void fsm_handle_connect_to_ready(bool from_local)
+static void fsm_actions_handle_connect_to_ready(bool from_local)
 {
     (void)from_local;
 
@@ -397,7 +398,7 @@ static void fsm_handle_connect_to_ready(bool from_local)
 /**
  * @brief   Entry handler for non-recoverable FSM state.
  */
-static void fsm_handle_non_recoverable_entry()
+static void fsm_actions_handle_non_recoverable_entry()
 {
     APP_LOGI("Entering state: [Non-Recoverable]");
 
@@ -409,7 +410,7 @@ static void fsm_handle_non_recoverable_entry()
 /**
  * @brief   Connection manager callback: network connection established.
  */
-static void fsm_handle_conn_manager_on_connected()
+static void fsm_actions_handle_conn_manager_on_connected()
 {
     APP_LOGI("\"Connection Established\" callback received");
 
@@ -421,7 +422,7 @@ static void fsm_handle_conn_manager_on_connected()
  * @brief   Connection manager callback: network modules finished
  * initialization.
  */
-static void fsm_handle_conn_manager_on_init_call_runtime()
+static void fsm_actions_handle_conn_manager_on_init_call_runtime()
 {
     APP_LOGI("\"Module Init Complete\" callback received");
 
@@ -434,7 +435,7 @@ static void fsm_handle_conn_manager_on_init_call_runtime()
 /**
  * @brief   Connection manager callback: network connection lost.
  */
-static void fsm_handle_conn_manager_on_disconnected()
+static void fsm_actions_handle_conn_manager_on_disconnected()
 {
     APP_LOGI("\"Connection Lost\" callback received");
 
@@ -447,7 +448,7 @@ static void fsm_handle_conn_manager_on_disconnected()
  *
  * Accepts an incoming call, or triggers an outgoing call.
  */
-static void fsm_handle_user_input_on_positive_pressed()
+static void fsm_actions_handle_user_input_on_positive_pressed()
 {
     APP_LOGI(
         "User positive input (pressed, triggered on edge) callback received");
@@ -462,7 +463,7 @@ static void fsm_handle_user_input_on_positive_pressed()
  * @param[in]   short_press  True if the button press was short (used for
  * notification trigger).
  */
-static void fsm_handle_user_input_on_positive_released(bool short_press)
+static void fsm_actions_handle_user_input_on_positive_released(bool short_press)
 {
     APP_LOGI(
         "User positive input (released, triggered on edge) callback received: "
@@ -485,7 +486,7 @@ static void fsm_handle_user_input_on_positive_released(bool short_press)
     }
 }
 
-static void fsm_handle_user_input_on_positive_long()
+static void fsm_actions_handle_user_input_on_positive_long()
 {
     APP_LOGI("User positive input (long press) callback received");
 
@@ -496,7 +497,7 @@ static void fsm_handle_user_input_on_positive_long()
 /**
  * @brief   User input callback: negative button pressed.
  */
-static void fsm_handle_user_input_on_negative()
+static void fsm_actions_handle_user_input_on_negative()
 {
     APP_LOGI("User negative input callback received");
 
@@ -509,7 +510,7 @@ static void fsm_handle_user_input_on_negative()
  */
 extern void system_factory_reset(); // in main.cpp
 
-static void fsm_handle_user_input_on_negative_long()
+static void fsm_actions_handle_user_input_on_negative_long()
 {
     APP_LOGI("User long negative input callback received");
 
@@ -522,7 +523,7 @@ static void fsm_handle_user_input_on_negative_long()
     }
 }
 
-static void fsm_handle_notify_entry()
+static void fsm_actions_handle_notify_entry()
 {
     APP_LOGI("Entering state: [Notify]");
 
@@ -536,7 +537,7 @@ static void fsm_handle_notify_entry()
     user_feedback_set_state(USER_FEEDBACK_NOTIFY);
 }
 
-static void fsm_handle_notify_exit()
+static void fsm_actions_handle_notify_exit()
 {
     APP_LOGI("Exiting state: [Notify]");
 
@@ -554,7 +555,7 @@ static void fsm_handle_notify_exit()
  *
  * @param[in]   event   Pointer to CoAP event payload.
  */
-static void fsm_handle_coap_on_event(const coap_comm_event_t* event)
+static void fsm_actions_handle_coap_on_event(const coap_comm_event_t* event)
 {
     if (event == NULL)
     {
@@ -621,7 +622,7 @@ static void fsm_handle_coap_on_event(const coap_comm_event_t* event)
  * @param[in]   dropped_type  Type of event that was dropped.
  */
 static void
-fsm_handle_coap_on_event_dropped(coap_comm_event_type_t dropped_type)
+fsm_actions_handle_coap_on_event_dropped(coap_comm_event_type_t dropped_type)
 {
     APP_LOGW("CoAP event dropped (type=%d)", (int)dropped_type);
 }
@@ -629,7 +630,7 @@ fsm_handle_coap_on_event_dropped(coap_comm_event_type_t dropped_type)
 /**
  * @brief   Clears the locked peer IP context.
  */
-static void fsm_reset_peer_ip_lock()
+static void fsm_actions_reset_peer_ip_lock()
 {
     peer_ip_locked = false;
     peer_ip        = (coap_ipv4_t){0};

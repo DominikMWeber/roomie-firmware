@@ -38,19 +38,19 @@ static char pending_ssid[32]     = {0};
 static char pending_password[64] = {0};
 
 /* ###### Forward declarations ###### */
-static void      extract_str(const char* buf, const char* key, char* out,
-                             size_t out_len);
-static esp_err_t handle_root_request(httpd_req_t* req);
-static esp_err_t handle_configure_request(httpd_req_t* req);
-static esp_err_t handle_status_request(httpd_req_t* req);
-static esp_err_t handle_not_found(httpd_req_t* req);
-static void      enable_ap_mode();
-static void      disable_ap_mode();
-static void      clear_pending_credentials();
+static void      captive_portal_extract_str(const char* buf, const char* key,
+                                            char* out, size_t out_len);
+static esp_err_t captive_portal_handle_root_request(httpd_req_t* req);
+static esp_err_t captive_portal_handle_configure_request(httpd_req_t* req);
+static esp_err_t captive_portal_handle_status_request(httpd_req_t* req);
+static esp_err_t captive_portal_handle_not_found(httpd_req_t* req);
+static void      captive_portal_enable_ap_mode();
+static void      captive_portal_disable_ap_mode();
+static void      captive_portal_clear_pending_credentials();
 
 /* ###### Private functions ###### */
 
-static void clear_pending_credentials()
+static void captive_portal_clear_pending_credentials()
 {
     pending_credentials_available = false;
     pending_ssid[0]               = '\0';
@@ -61,8 +61,8 @@ static void clear_pending_credentials()
  * @brief Extract the value for "key":"..." out of a raw JSON buffer into out.
  *        Leaves out untouched if key isn't found or out is too small.
  */
-static void extract_str(const char* buf, const char* key, char* out,
-                        size_t out_len)
+static void captive_portal_extract_str(const char* buf, const char* key,
+                                       char* out, size_t out_len)
 {
     const char* start = strstr(buf, key);
 
@@ -91,7 +91,7 @@ static void extract_str(const char* buf, const char* key, char* out,
 /**
  * @brief Handle GET requests to root path (serve HTML)
  */
-static esp_err_t handle_root_request(httpd_req_t* req)
+static esp_err_t captive_portal_handle_root_request(httpd_req_t* req)
 {
     httpd_resp_set_type(req, "text/html; charset=utf-8");
     httpd_resp_send(req, PORTAL_HTML, HTTPD_RESP_USE_STRLEN);
@@ -103,7 +103,7 @@ static esp_err_t handle_root_request(httpd_req_t* req)
  * @brief Handle incoming POST requests to /api/configure (stage WiFi
  * credentials). Expected body: {"ssid":"...","password":"..."}
  */
-static esp_err_t handle_configure_request(httpd_req_t* req)
+static esp_err_t captive_portal_handle_configure_request(httpd_req_t* req)
 {
     char buffer[256] = {0};
     int  total_len   = req->content_len;
@@ -138,8 +138,9 @@ static esp_err_t handle_configure_request(httpd_req_t* req)
     char ssid[32]     = {0};
     char password[64] = {0};
 
-    extract_str(buffer, "\"ssid\":\"", ssid, sizeof(ssid));
-    extract_str(buffer, "\"password\":\"", password, sizeof(password));
+    captive_portal_extract_str(buffer, "\"ssid\":\"", ssid, sizeof(ssid));
+    captive_portal_extract_str(buffer, "\"password\":\"", password,
+                               sizeof(password));
 
     if (strlen(ssid) == 0 || strlen(password) == 0)
     {
@@ -174,7 +175,7 @@ static esp_err_t handle_configure_request(httpd_req_t* req)
  * @brief Handle outgoing GET requests to /api/status (check connection
  * progress)
  */
-static esp_err_t handle_status_request(httpd_req_t* req)
+static esp_err_t captive_portal_handle_status_request(httpd_req_t* req)
 {
     httpd_resp_set_type(req, "application/json");
 
@@ -203,7 +204,7 @@ static esp_err_t handle_status_request(httpd_req_t* req)
 /**
  * @brief Handle 404 redirects to root (captive portal behavior)
  */
-static esp_err_t handle_not_found(httpd_req_t* req)
+static esp_err_t captive_portal_handle_not_found(httpd_req_t* req)
 {
     httpd_resp_set_status(req, "302 Found");
     httpd_resp_set_hdr(req, "Location", "/");
@@ -215,7 +216,7 @@ static esp_err_t handle_not_found(httpd_req_t* req)
 /**
  * @brief Enable AP mode and configure WiFi
  */
-static void enable_ap_mode()
+static void captive_portal_enable_ap_mode()
 {
     uint8_t mac[6] = {0};
 
@@ -240,7 +241,7 @@ static void enable_ap_mode()
 /**
  * @brief Disable AP mode
  */
-static void disable_ap_mode()
+static void captive_portal_disable_ap_mode()
 {
     if (wifi_stop_ap() == true)
     {
@@ -259,7 +260,7 @@ int captive_portal_init()
     connection_verified  = false;
     connection_failed    = false;
 
-    clear_pending_credentials();
+    captive_portal_clear_pending_credentials();
 
     return CAPTIVE_PORTAL_OK;
 }
@@ -273,7 +274,7 @@ int captive_portal_start()
 
     APP_LOGI("Starting captive portal...");
 
-    enable_ap_mode();
+    captive_portal_enable_ap_mode();
     wifi_delay_ms(500);
 
     httpd_config_t config   = HTTPD_DEFAULT_CONFIG();
@@ -289,25 +290,26 @@ int captive_portal_start()
 
     httpd_uri_t root_uri = {.uri      = "/",
                             .method   = HTTP_GET,
-                            .handler  = handle_root_request,
+                            .handler  = captive_portal_handle_root_request,
                             .user_ctx = NULL};
     httpd_register_uri_handler(server, &root_uri);
 
-    httpd_uri_t configure_uri = {.uri      = "/api/configure",
-                                 .method   = HTTP_POST,
-                                 .handler  = handle_configure_request,
+    httpd_uri_t configure_uri = {.uri    = "/api/configure",
+                                 .method = HTTP_POST,
+                                 .handler =
+                                     captive_portal_handle_configure_request,
                                  .user_ctx = NULL};
     httpd_register_uri_handler(server, &configure_uri);
 
     httpd_uri_t status_uri = {.uri      = "/api/status",
                               .method   = HTTP_GET,
-                              .handler  = handle_status_request,
+                              .handler  = captive_portal_handle_status_request,
                               .user_ctx = NULL};
     httpd_register_uri_handler(server, &status_uri);
 
     httpd_uri_t fallback_uri = {.uri      = "/*",
                                 .method   = HTTP_GET,
-                                .handler  = handle_not_found,
+                                .handler  = captive_portal_handle_not_found,
                                 .user_ctx = NULL};
     httpd_register_uri_handler(server, &fallback_uri);
 
@@ -335,14 +337,14 @@ int captive_portal_stop()
         server = NULL;
     }
 
-    disable_ap_mode();
+    captive_portal_disable_ap_mode();
 
     is_running           = false;
     credentials_provided = false;
     connection_verified  = false;
     connection_failed    = false;
 
-    clear_pending_credentials();
+    captive_portal_clear_pending_credentials();
 
     APP_LOGI("Stopped captive portal");
 
@@ -363,7 +365,7 @@ void captive_portal_confirm_connection()
         else
         {
             APP_LOGI("Correct WiFi credentials saved to NVS");
-            clear_pending_credentials();
+            captive_portal_clear_pending_credentials();
         }
     }
 
@@ -379,7 +381,7 @@ void captive_portal_reset_connection()
     credentials_provided = false;
     connection_failed    = false;
 
-    clear_pending_credentials();
+    captive_portal_clear_pending_credentials();
 
     APP_LOGI("Connection reset, portal remains active");
 }
@@ -389,7 +391,7 @@ void captive_portal_notify_connection_failed()
     connection_failed    = true;
     credentials_provided = false;
 
-    clear_pending_credentials();
+    captive_portal_clear_pending_credentials();
 
     APP_LOGW("Connection failed, ready for new credentials");
 }
