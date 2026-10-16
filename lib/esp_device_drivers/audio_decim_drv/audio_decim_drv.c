@@ -34,15 +34,15 @@ static const int16_t s_fir_q15_m6[] = {
     -410, -64,   180,   326,   388,   387,   344,   281,   214,   155,   110};
 /* length = 55 */
 
-static int     audio_decim_drv_set_mode_(audio_decim_drv_t*              dev,
-                                         const audio_decim_drv_config_t* cfg);
-static int16_t audio_decim_drv_sat16_(int32_t x);
-static int     audio_decim_drv_box_decimate_(audio_decim_drv_t* dev,
-                                             const int16_t* in, int in_len,
-                                             int16_t* out, int out_len);
-static int     audio_decim_drv_fir_process_block_(audio_decim_drv_t* dev,
-                                                  const int16_t* in, int in_len,
-                                                  int16_t* out);
+static int     audio_decim_drv_set_mode(audio_decim_drv_t*              dev,
+                                        const audio_decim_drv_config_t* cfg);
+static int16_t audio_decim_drv_sat16(int32_t x);
+static int     audio_decim_drv_box_decimate(audio_decim_drv_t* dev,
+                                            const int16_t* in, int in_len,
+                                            int16_t* out, int out_len);
+static int     audio_decim_drv_fir_process_block(audio_decim_drv_t* dev,
+                                                 const int16_t* in, int in_len,
+                                                 int16_t* out);
 
 int audio_decim_drv_open(audio_decim_drv_t*              dev,
                          const audio_decim_drv_config_t* cfg)
@@ -55,7 +55,7 @@ int audio_decim_drv_open(audio_decim_drv_t*              dev,
     memset(dev, 0, sizeof(*dev));
     dev->cfg = *cfg;
 
-    if (audio_decim_drv_set_mode_(dev, cfg) != AUDIO_DECIM_DRV_OK)
+    if (audio_decim_drv_set_mode(dev, cfg) != AUDIO_DECIM_DRV_OK)
     {
         BASE_LOG(cfg->log, BASE_LOG_ERROR, "invalid decimator config");
         return AUDIO_DECIM_DRV_ERROR;
@@ -127,8 +127,8 @@ int audio_decim_drv_pop_256(audio_decim_drv_t* dev, int16_t* out_256)
 
     /* Stage 1: BOX decimation (cheap anti-alias baseline) */
     int16_t tmp_256[AUDIO_DECIM_DRV_BLOCK_LEN];
-    if (audio_decim_drv_box_decimate_(dev, dev->in_buf, need_in, tmp_256,
-                                      AUDIO_DECIM_DRV_BLOCK_LEN) !=
+    if (audio_decim_drv_box_decimate(dev, dev->in_buf, need_in, tmp_256,
+                                     AUDIO_DECIM_DRV_BLOCK_LEN) !=
         AUDIO_DECIM_DRV_OK)
     {
         return AUDIO_DECIM_DRV_ERROR;
@@ -137,9 +137,9 @@ int audio_decim_drv_pop_256(audio_decim_drv_t* dev, int16_t* out_256)
     /* Stage 2: optional FIR "cleanup" */
     if (dev->cfg.filter == AUDIO_DECIM_DRV_FILTER_BOX_PLUS_FIR)
     {
-        if (audio_decim_drv_fir_process_block_(dev, tmp_256,
-                                               AUDIO_DECIM_DRV_BLOCK_LEN,
-                                               out_256) != AUDIO_DECIM_DRV_OK)
+        if (audio_decim_drv_fir_process_block(dev, tmp_256,
+                                              AUDIO_DECIM_DRV_BLOCK_LEN,
+                                              out_256) != AUDIO_DECIM_DRV_OK)
         {
             return AUDIO_DECIM_DRV_ERROR;
         }
@@ -157,8 +157,8 @@ int audio_decim_drv_pop_256(audio_decim_drv_t* dev, int16_t* out_256)
 
 /* ###### Private functions implementation ###### */
 
-static int audio_decim_drv_set_mode_(audio_decim_drv_t*              dev,
-                                     const audio_decim_drv_config_t* cfg)
+static int audio_decim_drv_set_mode(audio_decim_drv_t*              dev,
+                                    const audio_decim_drv_config_t* cfg)
 {
     if (NULL == dev || NULL == cfg)
     {
@@ -211,7 +211,7 @@ static int audio_decim_drv_set_mode_(audio_decim_drv_t*              dev,
     return AUDIO_DECIM_DRV_OK;
 }
 
-static int16_t audio_decim_drv_sat16_(int32_t x)
+static int16_t audio_decim_drv_sat16(int32_t x)
 {
     if (x > 32767)
     {
@@ -224,9 +224,9 @@ static int16_t audio_decim_drv_sat16_(int32_t x)
     return (int16_t)x;
 }
 
-static int audio_decim_drv_box_decimate_(audio_decim_drv_t* dev,
-                                         const int16_t* in, int in_len,
-                                         int16_t* out, int out_len)
+static int audio_decim_drv_box_decimate(audio_decim_drv_t* dev,
+                                        const int16_t* in, int in_len,
+                                        int16_t* out, int out_len)
 {
     (void)dev;
 
@@ -260,15 +260,15 @@ static int audio_decim_drv_box_decimate_(audio_decim_drv_t* dev,
 
         /* average */
         int32_t y = sum / M;
-        out[i]    = audio_decim_drv_sat16_(y);
+        out[i]    = audio_decim_drv_sat16(y);
     }
 
     return AUDIO_DECIM_DRV_OK;
 }
 
-static int audio_decim_drv_fir_process_block_(audio_decim_drv_t* dev,
-                                              const int16_t* in, int in_len,
-                                              int16_t* out)
+static int audio_decim_drv_fir_process_block(audio_decim_drv_t* dev,
+                                             const int16_t* in, int in_len,
+                                             int16_t* out)
 {
     if (NULL == dev || NULL == in || NULL == out)
     {
@@ -335,7 +335,7 @@ static int audio_decim_drv_fir_process_block_(audio_decim_drv_t* dev,
 
         /* Q15 -> int16 */
         int32_t y = (int32_t)(acc >> 15);
-        out[n]    = audio_decim_drv_sat16_(y);
+        out[n]    = audio_decim_drv_sat16(y);
     }
 
     return AUDIO_DECIM_DRV_OK;

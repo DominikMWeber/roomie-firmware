@@ -28,7 +28,7 @@
 /**
  * @brief Frees the aligned sample buffers (NULL-safe).
  */
-static void _ec_free_buffers(ec_t* dev)
+static void ec_free_buffers(ec_t* dev)
 {
     heap_caps_free(dev->mic_buf);
     heap_caps_free(dev->ref_buf);
@@ -103,7 +103,7 @@ int ec_open(ec_t* dev, const ec_config_t* cfg)
     if (dev->mic_buf == NULL || dev->ref_buf == NULL || dev->out_buf == NULL)
     {
         BASE_LOG(dev->log, BASE_LOG_ERROR, "aec: buffer allocation failed");
-        _ec_free_buffers(dev);
+        ec_free_buffers(dev);
         aec_destroy(dev->handle);
         dev->handle = NULL;
         return EC_ERROR;
@@ -155,7 +155,7 @@ void ec_close(ec_t* dev)
         dev->handle = NULL;
     }
 
-    _ec_free_buffers(dev);
+    ec_free_buffers(dev);
 
     dev->initialized = false;
 }

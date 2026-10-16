@@ -134,7 +134,7 @@ loss, RX FIFO drops) by observing gaps in seq. */
  * @brief Initialize RX FIFO buffer and initialize audio tick for RX. Do
  * nothing, if already initialized.
  */
-static void _audio_stream_rx_init_once()
+static void audio_stream_rx_init_once()
 {
     if (rx_initialized == true)
     {
@@ -160,9 +160,9 @@ static void _audio_stream_rx_init_once()
  * @brief Initialize RX FIFO buffer + audio tick. Drains any pending UDP
  * packets and clears RX FIFO buffer.
  */
-static void _audio_stream_rx_reset()
+static void audio_stream_rx_reset()
 {
-    _audio_stream_rx_init_once();
+    audio_stream_rx_init_once();
 
     /* Drain any pending datagrams -- each recvfrom() consumes exactly one
      * whole packet, no separate "current packet" draining is needed the way
@@ -191,7 +191,7 @@ static void _audio_stream_rx_reset()
  * @brief Initialize TX FIFO buffer and initialize audio tick for TX. Do
  * nothing, if already initialized.
  */
-static void _audio_stream_tx_init_once()
+static void audio_stream_tx_init_once()
 {
     if (tx_initialized == true)
     {
@@ -214,9 +214,9 @@ static void _audio_stream_tx_init_once()
 /**
  * @brief Initialize TX FIFO buffer + audio tick. Clear TX FIFO buffer.
  */
-static void _audio_stream_tx_reset()
+static void audio_stream_tx_reset()
 {
-    _audio_stream_tx_init_once();
+    audio_stream_tx_init_once();
     audio_frame_fifo_clear(&tx_fifo);
 
     tx_seq = 0;
@@ -227,12 +227,12 @@ static void _audio_stream_tx_reset()
 /**
  * @brief Flush UDP buffer + reset RX FIFO buffer.
  */
-static void _audio_stream_flush_rx() { _audio_stream_rx_reset(); }
+static void audio_stream_flush_rx() { audio_stream_rx_reset(); }
 
 /**
  * @brief Reset TX FIFO buffer.
  */
-static void _audio_stream_flush_tx() { _audio_stream_tx_reset(); }
+static void audio_stream_flush_tx() { audio_stream_tx_reset(); }
 
 /* ###### Public functions ###### */
 
@@ -259,8 +259,8 @@ int audio_stream_init()
         return AUDIO_STREAM_ERROR;
     }
 
-    _audio_stream_rx_init_once();
-    _audio_stream_tx_init_once();
+    audio_stream_rx_init_once();
+    audio_stream_tx_init_once();
 
     /* Open AEC module. */
     const ec_config_t aec_cfg = {
@@ -309,9 +309,9 @@ void audio_stream_set_remote_ip(uint32_t ip)
 
 void audio_stream_flush_all()
 {
-    _audio_stream_flush_rx(); // Drains UDP buffer, flushes RX FIFO and resets
-                              // RX state
-    _audio_stream_flush_tx(); // Flushes TX FIFO and resets TX state
+    audio_stream_flush_rx(); // Drains UDP buffer, flushes RX FIFO and resets
+                             // RX state
+    audio_stream_flush_tx(); // Flushes TX FIFO and resets TX state
 }
 
 void audio_stream_loop()
@@ -324,7 +324,7 @@ void audio_stream_loop()
     /* ============== TX: mic capture -> tx_fifo -> UDP send (runs every pass,
      * full-duplex) ============== */
     {
-        _audio_stream_tx_init_once();
+        audio_stream_tx_init_once();
 
         const int64_t read_frame_start_us = timing_now_us();
         const int     read_frame_result   = audio_io_read_frame(mic_udp_buffer);
@@ -385,7 +385,7 @@ void audio_stream_loop()
         if (due > AUDIO_STREAM_TICK_HARD_LIMIT)
         {
             /* Large stall: reset schedule and buffer to recover quickly. */
-            _audio_stream_tx_reset();
+            audio_stream_tx_reset();
             due = 0;
         }
         else if (due > AUDIO_STREAM_TICK_SOFT_LIMIT)
@@ -474,7 +474,7 @@ void audio_stream_loop()
     /* ============== RX: UDP receive -> rx_fifo -> speaker write (runs every
      * pass, full-duplex) ============== */
     {
-        _audio_stream_rx_init_once();
+        audio_stream_rx_init_once();
 
         /* Read all pending UDP packets. Each recvfrom() consumes exactly one
          * whole datagram (unlike Arduino's parsePacket()/read() two-step). */
@@ -570,7 +570,7 @@ void audio_stream_loop()
         if (due > AUDIO_STREAM_TICK_HARD_LIMIT)
         {
             /* Large stall: reset schedule and buffer to recover quickly. */
-            _audio_stream_rx_reset();
+            audio_stream_rx_reset();
             due = 0;
         }
         else if (due > AUDIO_STREAM_TICK_SOFT_LIMIT)

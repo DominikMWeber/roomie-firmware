@@ -22,7 +22,7 @@
 /* FSM */
 static fsm_state_id_t fsm_state;
 
-static void _app_loop_timing_record(int64_t loop_start_us, int64_t loop_dma_us);
+static void app_loop_timing_record(int64_t loop_start_us, int64_t loop_dma_us);
 
 /**
  * @brief Main system loop, one pass. Called repeatedly from app_main()'s
@@ -147,7 +147,7 @@ static void app_loop(void)
 
     if (fsm_state == FSM_STATE_DURING_CALL)
     {
-        _app_loop_timing_record(loop_start_us, loop_dma_us);
+        app_loop_timing_record(loop_start_us, loop_dma_us);
     }
 
     taskYIELD(); // yield CPU to WiFi stack
@@ -164,7 +164,7 @@ static timing_stat_t app_loop_work_timing = TIMING_STAT_INIT;
  * @brief Samples loop()'s total/DMA-wait/work time for this pass and logs a
  * min/avg/max summary every APP_LOOP_TIMING_LOG_INTERVAL_CALLS calls.
  */
-static void _app_loop_timing_record(int64_t loop_start_us, int64_t loop_dma_us)
+static void app_loop_timing_record(int64_t loop_start_us, int64_t loop_dma_us)
 {
     const int64_t loop_us = timing_now_us() - loop_start_us;
     const int64_t work_us = loop_us - loop_dma_us;

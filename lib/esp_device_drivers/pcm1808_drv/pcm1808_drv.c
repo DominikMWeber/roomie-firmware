@@ -24,8 +24,8 @@ static const int PCM1808_DRV_NOISE_THRESHOLD =
     0; // According to a signed 16 bit value.
 
 /* ###### Private functions ###### */
-static int pcm1808_drv_configure_ctrl_pins_(const pcm1808_drv_config_t* cfg);
-static int pcm1808_drv_configure_i2s_(const pcm1808_drv_config_t* cfg);
+static int pcm1808_drv_configure_ctrl_pins(const pcm1808_drv_config_t* cfg);
+static int pcm1808_drv_configure_i2s(const pcm1808_drv_config_t* cfg);
 
 /* ###### Public function implementation ###### */
 int pcm1808_drv_open(pcm1808_drv_t* dev, const pcm1808_drv_config_t* cfg)
@@ -64,7 +64,7 @@ int pcm1808_drv_open(pcm1808_drv_t* dev, const pcm1808_drv_config_t* cfg)
     /* Optional: configure FMT/MD0/MD1 via GPIO (skipped when hardwired) */
     if (cfg->configure_ctrl_pins == true)
     {
-        if (pcm1808_drv_configure_ctrl_pins_(cfg) != PCM1808_DRV_OK)
+        if (pcm1808_drv_configure_ctrl_pins(cfg) != PCM1808_DRV_OK)
         {
             BASE_LOG(cfg->log, BASE_LOG_ERROR,
                      "Failed configuring control pins (FMT/MD0/MD1)");
@@ -78,7 +78,7 @@ int pcm1808_drv_open(pcm1808_drv_t* dev, const pcm1808_drv_config_t* cfg)
                  "control pins hardwired: skipping GPIO strap config");
     }
 
-    if (pcm1808_drv_configure_i2s_(cfg) != PCM1808_DRV_OK)
+    if (pcm1808_drv_configure_i2s(cfg) != PCM1808_DRV_OK)
     {
         return PCM1808_DRV_ERROR;
     }
@@ -242,7 +242,7 @@ int pcm1808_drv_close(pcm1808_drv_t* dev)
 }
 
 /* ###### Private functions implementation ###### */
-static int pcm1808_drv_configure_ctrl_pins_(const pcm1808_drv_config_t* cfg)
+static int pcm1808_drv_configure_ctrl_pins(const pcm1808_drv_config_t* cfg)
 {
     if (cfg == NULL)
     {
@@ -325,7 +325,7 @@ static int pcm1808_drv_configure_ctrl_pins_(const pcm1808_drv_config_t* cfg)
     return PCM1808_DRV_OK;
 }
 
-static int pcm1808_drv_configure_i2s_(const pcm1808_drv_config_t* cfg)
+static int pcm1808_drv_configure_i2s(const pcm1808_drv_config_t* cfg)
 {
     if (cfg == NULL)
     {
