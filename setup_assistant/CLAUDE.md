@@ -1,0 +1,114 @@
+# user_scripts — roomie-Assistent
+
+End-user helper scripts that ship alongside the firmware (not part of the PlatformIO build).
+Currently one: `roomie-assistant.py`, a terminal assistant that walks a user through preparing
+their roomie's SD cards and sound files.
+
+## Files
+
+- `roomie-assistant.txt` — **the content spec** (German). All user-facing texts, the step order and
+  the success/failure branch come from here. Texts were spell-checked only. The wording is the
+  user's own, so **don't rephrase it**. `[nächster Screen]` and `<...>` lines are stage directions,
+  not UI text.
+- `roomie-assistant.py` — the prototype implementing that spec.
+- `roomie-logo-small.png` — the mascot reference (single teal blob, leaf ears, big eyes, open
+  smile). `roomie-companions2.png` (two figures: dark robot + blob) was the earlier reference and
+  is **no longer used** for the mascot.
+- `TODO_*` (empty files, names are the notes) — user's open ideas, not yet acted on: be less
+  hand-holding (e.g. SD formatting), a firmware flasher in the same style, and a start-screen
+  option to only flash or only convert.
+
+## Status: prototype
+
+User guidance and design language only. **Sound conversion is simulated** (fake progress bars,
+box titled `KONVERTIERUNG · SIMULATION`, no files written). Real conversion target, per the spec
+and firmware: `.raw`, PCM signed 16-bit, mono, 16 kHz (the firmware's system rate), peak
+normalized to ~50–60 % of full scale. Output names: `in.raw`, `out.raw`, `startup.raw`,
+`reject.raw`, `notify.raw`. Input formats: MP3, WAV, FLAC, OGG, AAC, M4A. Exactly 5 input files
+expected in the script's own folder.
+
+**Not yet tested on real Windows**, the main target (the spec talks about Windows Explorer and
+"Dieser PC"). Only tested on Linux via a pty harness. In particular, check that `msvcrt` key
+handling works and that Backspace arrives as `\x08`.
+
+## Hard constraints
+
+- **Python standard library only** (≥ 3.8). End users just run `python roomie-assistant.py`, so
+  no `pip install`. Pillow was used only offline, to design the sprite; it is not a runtime
+  dependency.
+- Must work in the Windows console (Win10+): VT mode is enabled via `SetConsoleMode` with
+  `ENABLE_VIRTUAL_TERMINAL_PROCESSING`. A double-click start keeps the window open on a crash.
+- Stick to glyphs present in Consolas/CP437: `╔═╗║╚╝ ▀▄█░▓ ► ◄ ▼ ■ ·`. Avoid emoji, `…`, `●`, `▶`.
+- Screen is a fixed 64×23 grid plus a hint row (fits 80×24). Smaller terminals get a "Fenster zu
+  klein" message instead of garbage.
+
+## Design language (user decisions)
+
+- **Pokémon Red/Blue style:** a dialog box with typewriter text (ENTER completes the page, a
+  second ENTER advances) and a blinking `▼` at the bottom-right of the frame. Up to 4 lines per
+  page. The box has a Pokémon-style double-line frame.
+- **Colors:** grey background, black text (the user replaced the initial Game Boy green). Titles
+  and highlights are inverted. `--farben aus` is a monochrome fallback, and `NO_COLOR` is
+  honored. Truecolor is used on Windows or when `COLORTERM=truecolor`, otherwise 256 colors.
+- **Layout:** the dialog box sits at the **top** of the screen (user request). The header text
+  (`ROOMIE-ASSISTENT`, `SCHRITT n/4 [■■··]`) lives in the box's top border. Below it is the
+  "stage": the mascot, info boxes (lists from the spec, shown like Pokémon menus while the
+  matching text is read), a step title card, or the conversion screen.
+- **Mascot:** a pixel sprite, not ASCII art. The user wanted it "more defined, closer to the
+  logo". It is 30×28 px, rendered as half-blocks (`▀`, fg = upper pixel, bg = lower pixel), so
+  each text row holds two square pixels. It blinks, the mouth closes/opens while talking, and it
+  bounces on the final screen.
+- **Title screen:** a pixel-font "roomie" wordmark with a drop shadow, "~ Assistenten-Edition ~"
+  (a nod to "Rote/Blaue Edition"), the mascot and a blinking "► DRÜCKE ENTER ◄".
+- **Step transitions:** a top-down `▓` wipe (like the Pokémon battle transition) before each step's
+  title card. It plays only when moving forward.
+- **"Nerdy" progress bar** (wording from the spec): one HP-bar-style `KONV:[████░░░]` per file,
+  plus a current-phase line (decode → resample 16 kHz → downmix mono → normalize → write s16le)
+  and a scrolling hex-dump line.
+- `**bold**` and `*italic*` in texts both render as inverted highlights. They are **not**
+  uppercased, because file names like `in.raw` must keep their case.
+
+## Architecture of roomie-assistant.py
+
+- `build_script()` turns the spec into a **flat list of pages**. One page is one dialog box full
+  of text, plus the stage to show. Long texts are split into several pages automatically. Special
+  entries: `chapter(n)` (title card, `wipe`), `convert` (runs the simulation), pages with
+  `when="ok"/"fail"` (shown depending on the conversion result) and `end=True` (ENTER exits).
+- `Assistant.run()` walks that list. **Backspace = one page back** (the user said "previous step";
+  I implemented it per page, which also crosses chapters). Ask if per-chapter was meant.
+  Pages revisited backwards are shown instantly, without typing or wipe. The `convert` entry is
+  skipped when going back and re-run when moving forward again.
+- Rendering: a `Canvas` grid of (char, style-key) cells. A theme maps style keys to ANSI. Pixel
+  cells use style keys `"p" + top + bottom` (palette chars `.XdmlyW`), generated in
+  `make_grey_theme()`. Every frame is a full redraw with cursor-home in the alternate screen
+  buffer, and the terminal is restored on exit or Ctrl+C.
+- Sprite data: `SPRITE_LEFT` holds the **left half only**. `sprite_pixels()` mirrors it, then
+  applies overrides (top-left-only gloss, blink, closed mouth) via mirrored coordinates. Edit the
+  left half, and keep every row 15 chars.
+- CLI for prototyping: `--tempo schnell|mittel|langsam`, `--kapitel 0-4` (start at step N),
+  `--fehler` (simulate a failed conversion).
+
+## Gotchas found while building
+
+- **Read one key per poll** (POSIX `os.read(fd, 1)`, with escape sequences drained separately).
+  Reading 64 bytes merged buffered keys, so `\r\r\x7f` became a single "back" and could loop
+  forever between two pages.
+- **Flush input after non-interactive animations** (the wipe and the conversion) with
+  `Keyboard.flush()`. Otherwise keys pressed during the animation act afterwards.
+- How the sprite was made: plain downscaling of the logo loses the thin outline. What worked was
+  flood-filling the background and sticker border from the corners at full resolution to get the
+  silhouette, majority-voting colors per target pixel, adding a 1-px outline algorithmically, and
+  then hand-cleaning the eyes, mouth and belly.
+
+## Testing (no real terminal available to Claude)
+
+- **Layout:** import the module with `sys.dont_write_bytecode = True` (otherwise `__pycache__`
+  lands in this folder). Build an `Assistant(None, theme, 0, False)`, set
+  `page`/`reveal`/`stage`, and dump `compose().chars` as text. Or render the canvas to a PNG with
+  PIL plus DejaVu Sans Mono, drawing `▀` as two colored rectangles, to actually look at it.
+- **Navigation logic:** monkeypatch `draw`, `type_page`, `wait_key` (to pop scripted keys) and
+  `simulate_conversion`, then log `show()` calls.
+- **End-to-end:** drive the real script through `pty.fork()`, send keys on a timer, and
+  **SIGKILL the child on timeout** (a harness that only waits hangs forever). Never use
+  `pkill -f roomie-assistant...`: the pattern matches the invoking shell's own command line and
+  kills it.
