@@ -47,8 +47,8 @@
  */
 typedef struct
 {
-    int frame_size; ///< Samples per frame processed by ec_process() (e.g.
-                    ///< AUDIO_FRAME_SAMPLES).
+    int frame_size;     ///< Samples per frame processed by ec_process() (e.g.
+                        ///< AUDIO_FRAME_SAMPLES).
     int sample_rate_hz; ///< Sample rate of frame_size (e.g.
                         ///< AUDIO_FRAME_SAMPLE_RATE_HZ).
 #if ROOMIE_AEC_BACKEND == 1
@@ -68,14 +68,14 @@ typedef struct
 typedef struct
 {
 #if ROOMIE_AEC_BACKEND == 1
-    aec_handle_t* handle; ///< ESP-SR AEC instance.
+    aec_handle_t* handle;  ///< ESP-SR AEC instance.
     int16_t*      mic_buf; ///< Aligned copy of mic_in (ESP-SR needs aligned,
                            ///< non-const buffers).
-    int16_t* ref_buf; ///< Aligned copy of far_end_ref.
-    int16_t* out_buf; ///< Aligned output buffer.
+    int16_t*      ref_buf; ///< Aligned copy of far_end_ref.
+    int16_t*      out_buf; ///< Aligned output buffer.
 #endif
-    int        frame_size; ///< Samples per frame, copied from config at open.
-    base_log_t log; ///< Logging interface, provided by application code
+    int        frame_size;  ///< Samples per frame, copied from config at open.
+    base_log_t log;         ///< Logging interface, provided by application code
     bool       initialized; ///< Initialization state flag
 
 } ec_t;

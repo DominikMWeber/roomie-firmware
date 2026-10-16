@@ -60,12 +60,7 @@ static bool               remote_ip_set           = false;
 
 /* Cooldown after a failed UDP send (e.g. WiFi TX queue full during a radio
  * hiccup/dropout): skip attempting further sends for this long instead of
- * retrying every single pass. The frame is still drained from tx_fifo either
- * way (it's lost either way while the link is down) -- this only stops
- * wasting time on repeated doomed sendto() calls, which otherwise directly
- * eats into the per-frame CPU budget right when the system can least afford
- * it. ~9 frame periods: long enough to stop hammering a genuinely down link,
- * short enough to resume quickly once it recovers. */
+ * retrying every single pass.  */
 #define AUDIO_STREAM_SEND_FAIL_COOLDOWN_US (150 * 1000)
 static int64_t last_send_failure_us = -AUDIO_STREAM_SEND_FAIL_COOLDOWN_US;
 
@@ -108,7 +103,7 @@ static uint32_t           tx_seq         = 0;
 #define AEC_REF_DELAY_FRAMES                                                   \
     2 // The echo canceller can cover a longer real delay than 2 delay frames
       // (2*16 ms), but not a shorter one. Set this to the minimum delay given
-      // by hardware design
+      // by hardware design.
 
 static ec_t     aec_dev;
 static bool     aec_ready = false;
@@ -243,6 +238,7 @@ static void _audio_stream_flush_tx() { _audio_stream_tx_reset(); }
 
 int audio_stream_init()
 {
+    /* Open UDP socket and initialize buffers. */
     udp_sock = socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP);
     if (udp_sock < 0)
     {
@@ -266,6 +262,7 @@ int audio_stream_init()
     _audio_stream_rx_init_once();
     _audio_stream_tx_init_once();
 
+    /* Open AEC module. */
     const ec_config_t aec_cfg = {
         .frame_size     = AUDIO_FRAME_SAMPLES,
         .sample_rate_hz = AUDIO_FRAME_SAMPLE_RATE_HZ,
@@ -283,13 +280,16 @@ int audio_stream_init()
             },
     };
 
-    aec_ready = (ec_open(&aec_dev, &aec_cfg) == EC_OK);
-
-    if (aec_ready == false)
+    if (ec_open(&aec_dev, &aec_cfg) == EC_OK)
     {
-        /* Non-fatal: AEC is an enhancement, not a call-blocking dependency.
-         * The TX path falls back to raw-mic passthrough below. */
-        APP_LOGE("Failed to open AEC - continuing without echo cancellation");
+        aec_ready = true;
+    }
+    else
+    {
+        aec_ready = false;
+
+        /* The TX path falls back to raw-mic passthrough below. */
+        APP_LOGE("Failed to open AEC, continuing without echo cancellation...");
     }
 
     return AUDIO_STREAM_OK;
