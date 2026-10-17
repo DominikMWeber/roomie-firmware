@@ -1,8 +1,7 @@
 """Kommandozeile und Start.
 
     uv run roomie-assistant [--lang de|en] [--speed fast|medium|slow]
-                            [--colors grey|off] [--size auto|small|large]
-                            [--chapter N] [--simulate-failure]
+                            [--colors grey|off] [--chapter N] [--simulate-failure]
     (ohne uv: python -m roomie_assistant ...)
 
 Bedienung: ENTER = weiter, RUECKTASTE = eine Seite zurueck, STRG+C = beenden.
@@ -10,13 +9,11 @@ Bedienung: ENTER = weiter, RUECKTASTE = eine Seite zurueck, STRG+C = beenden.
 
 import argparse
 import os
-import shutil
 import sys
 import traceback
 
 from . import i18n
 from .i18n import Locale
-from .ui import layout
 from .ui.assistant import Assistant
 from .ui.terminal import Keyboard, Screen, enable_vt_mode, supports_truecolor
 from .ui.theme import MONO_THEME, make_grey_theme
@@ -41,8 +38,6 @@ def main():
     parser.add_argument("--colors", choices=("grey", "off"),
                         default="off" if os.environ.get("NO_COLOR") else "grey",
                         help=t("cli.colors_help"))
-    parser.add_argument("--size", choices=("auto",) + tuple(layout.LAYOUTS), default="auto",
-                        help=t("cli.size_help"))
     parser.add_argument("--chapter", type=int, choices=range(len(locale.step_titles) + 1),
                         default=0, help=t("cli.chapter_help"))
     parser.add_argument("--simulate-failure", action="store_true", help=t("cli.failure_help"))
@@ -56,15 +51,10 @@ def main():
         return 1
 
     theme = make_grey_theme(supports_truecolor()) if args.colors == "grey" else MONO_THEME
-    if args.size == "auto":
-        size = shutil.get_terminal_size()
-        screen = layout.choose(size.columns, size.lines)
-    else:
-        screen = layout.LAYOUTS[args.size]
     try:
         with Keyboard() as kb, Screen():
             Assistant(kb, theme, SPEED[args.speed], args.simulate_failure,
-                      locale, screen).run(args.chapter)
+                      locale).run(args.chapter)
     except KeyboardInterrupt:
         print(t("cli.goodbye"))
         return 130

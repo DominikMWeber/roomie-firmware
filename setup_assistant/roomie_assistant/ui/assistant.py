@@ -8,14 +8,13 @@ import time
 from ..flow import CONVERT, MASCOT, build_script
 from ..steps.convert import find_sound_files
 from .canvas import Canvas, parse_markup, plain, wrap_tokens
-from .sprites import SPRITES, sprite_pixels, wordmark_pixels
+from .layout import BOX_H, BOX_TOP, H, STAGE_H, STAGE_TOP, TEXT_W, W
+from .sprites import SPRITE_W, sprite_pixels, wordmark_pixels
 from .theme import RESET
 
 class Assistant:
-    def __init__(self, keyboard, theme, char_delay, simulate_failure, locale, layout):
+    def __init__(self, keyboard, theme, char_delay, simulate_failure, locale):
         self.kb = keyboard
-        self.L = layout
-        self.sprite = SPRITES[layout.sprite]
         self.locale = locale
         self.t = locale.ui
         self.total = len(locale.step_titles)
@@ -33,7 +32,7 @@ class Assistant:
         self.talk_ticks = 0
         self.hint = self.nav_hint()
         self.last_size = None
-        self.too_small = False          # Fenster kleiner als das Layout: Hinweis statt Bild
+        self.too_small = False          # Fenster kleiner als W x H: Hinweis statt Bild
         self.conv = None
         self.conv_result = None         # None, "ok" oder "fail"
 
@@ -55,19 +54,18 @@ class Assistant:
             sys.stdout.write(RESET + "\x1b[2J")
             self.last_size = size
         was_too_small = self.too_small
-        self.too_small = size.columns < self.L.w or size.lines < self.L.h + 1
+        self.too_small = size.columns < W or size.lines < H + 1
         if was_too_small and not self.too_small and self.kb:
             self.kb.flush()                 # waehrend des Hinweises gedrueckte Tasten verwerfen
         if self.too_small:
-            sys.stdout.write("\x1b[H" + RESET + self.t(
-                "screen.too_small", min_w=self.L.w, min_h=self.L.h + 1,
-                w=size.columns, h=size.lines))
+            sys.stdout.write("\x1b[H" + RESET + self.t("screen.too_small", min_w=W, min_h=H + 1,
+                                                         w=size.columns, h=size.lines))
             sys.stdout.flush()
             return
         cv = (compose or self.compose)()
         # im groesseren Fenster mittig
-        sys.stdout.write(cv.render(self.theme, (size.columns - self.L.w) // 2,
-                                   (size.lines - self.L.h - 1) // 2))
+        sys.stdout.write(cv.render(self.theme, (size.columns - W) // 2,
+                                   (size.lines - H - 1) // 2))
         sys.stdout.flush()
 
     def nav_hint(self):
@@ -75,17 +73,17 @@ class Assistant:
         return self.t("hint.nav") if self.step == 0 else ""
 
     def new_canvas(self, hint=None):
-        cv = Canvas(self.L.w, self.L.h + 1)
-        cv.fill_row(self.L.h, "hint")
-        cv.put(self.L.h, 1, hint or self.hint, "hint")
+        cv = Canvas(W, H + 1)
+        cv.fill_row(H, "hint")
+        cv.put(H, 1, hint or self.hint, "hint")
         quit_hint = self.t("hint.quit")
-        cv.put(self.L.h, self.L.w - 2 - len(quit_hint), quit_hint, "hint")
+        cv.put(H, W - 2 - len(quit_hint), quit_hint, "hint")
         return cv
 
     def compose(self):
         cv = self.new_canvas()
 
-        cv.box(self.L.box_top, 0, self.L.box_h, self.L.w, self.t("header.title"))
+        cv.box(BOX_TOP, 0, BOX_H, W, self.t("header.title"))
         if self.finished:
             right = "%s [%s]" % (self.t("header.finished"), "■" * self.total)
         elif self.step:
@@ -93,17 +91,17 @@ class Assistant:
                                    "■" * self.step, "·" * (self.total - self.step))
         else:
             right = self.t("header.welcome")
-        cv.put(self.L.box_top, self.L.w - 4 - len(right), " %s " % right, "title")
+        cv.put(BOX_TOP, W - 4 - len(right), " %s " % right, "title")
         remaining = self.reveal
         for i, line in enumerate(self.page):
-            cv.put_tokens(self.L.box_top + 1 + i, 2, line[:max(0, remaining)])
+            cv.put_tokens(BOX_TOP + 1 + i, 2, line[:max(0, remaining)])
             remaining -= len(line)
         if self.arrow:
-            cv.put(self.L.box_top + self.L.box_h - 1, self.L.w - 3, "▼", "frame")
+            cv.put(BOX_TOP + BOX_H - 1, W - 3, "▼", "frame")
 
         kind = self.stage[0]
         if kind == "mascot":
-            self.draw_mascot(cv, self.L.stage_top + self.bounce_offset())
+            self.draw_mascot(cv, STAGE_TOP + self.bounce_offset())
         elif kind == "lists":
             self.draw_lists(cv, self.stage[1])
         elif kind == "card":
@@ -112,7 +110,7 @@ class Assistant:
             self.draw_convert(cv, self.conv)
         elif kind == "wipe":
             for r in range(self.stage[1]):
-                cv.put(self.L.stage_top + r, 0, "▓" * self.L.w, "wipe")
+                cv.put(STAGE_TOP + r, 0, "▓" * W, "wipe")
         return cv
 
     def draw_pixels(self, cv, top, left, pixels):
@@ -130,11 +128,11 @@ class Assistant:
                     cv.put(top + row, left + x, ch, "pixel")
 
     def draw_mascot(self, cv, top):
-        pixels = sprite_pixels(self.sprite, self.blinking(), self.talk)
-        self.draw_pixels(cv, top, (self.L.w - self.sprite.width) // 2, pixels)
+        pixels = sprite_pixels(self.blinking(), self.talk)
+        self.draw_pixels(cv, top, (W - SPRITE_W) // 2, pixels)
 
     def draw_lists(self, cv, boxes_spec):
-        width = self.L.w - 4
+        width = W - 4
         boxes = []
         for title, items, numbered, task, notes in boxes_spec:
             body = []
@@ -153,7 +151,7 @@ class Assistant:
                 title = self.t("box.task_prefix") + title
             boxes.append((title, body, task))
         total = sum(len(body) + 2 for _, body, _ in boxes)
-        row = self.L.stage_top + max(0, (self.L.stage_h - total) // 2)
+        row = STAGE_TOP + max(0, (STAGE_H - total) // 2)
         for title, body, task in boxes:
             # Aufgabe: Doppelrahmen + Checkboxen; Info: einfacher Rahmen
             cv.box(row, 2, len(body) + 2, width, title, single=not task)
@@ -162,20 +160,20 @@ class Assistant:
             row += len(body) + 2
 
     def draw_card(self, cv, step):
-        width = self.L.w - 4
-        top = self.L.stage_top + (self.L.stage_h - 8) // 2
+        width = W - 4
+        top = STAGE_TOP + (STAGE_H - 8) // 2
         cv.box(top, 2, 8, width)
         label = " %s " % self.t("chapter.card_label", n=step)
-        cv.put(top + 2, (self.L.w - len(label)) // 2, label, "title")
+        cv.put(top + 2, (W - len(label)) // 2, label, "title")
         title = self.locale.step_titles[step - 1]
-        cv.put(top + 4, (self.L.w - len(title)) // 2, title)
+        cv.put(top + 4, (W - len(title)) // 2, title)
         badges = "  ".join("■" if n <= step else "·" for n in range(1, self.total + 1))
-        cv.put(top + 6, (self.L.w - len(badges)) // 2, badges, "dim")
+        cv.put(top + 6, (W - len(badges)) // 2, badges, "dim")
 
     def draw_convert(self, cv, conv):
         if conv is None:
             return
-        width = self.L.w - 4
+        width = W - 4
         lines = []
         for i, name in enumerate(conv["names"]):
             marker = "►" if conv["active"] == i else " "
@@ -192,7 +190,7 @@ class Assistant:
         lines.append(plain("> " + conv["phase"]))
         lines.append(plain(conv["hexline"], "dim"))
 
-        top = self.L.stage_top + (self.L.stage_h - len(lines) - 2) // 2
+        top = STAGE_TOP + (STAGE_H - len(lines) - 2) // 2
         cv.box(top, 2, len(lines) + 2, width, self.t("convert.box_title"))
         for i, line in enumerate(lines):
             cv.put_tokens(top + 1 + i, 4, line)
@@ -200,13 +198,13 @@ class Assistant:
     def compose_title(self):
         cv = self.new_canvas(self.t("hint.start"))
         logo = wordmark_pixels()
-        self.draw_pixels(cv, 1, (self.L.w - len(logo[0])) // 2, logo)
+        self.draw_pixels(cv, 1, (W - len(logo[0])) // 2, logo)
         subtitle = self.t("title_screen.subtitle")
-        cv.put(7, (self.L.w - len(subtitle)) // 2, subtitle, "dim")
+        cv.put(7, (W - len(subtitle)) // 2, subtitle, "dim")
         self.draw_mascot(cv, 8)
         if int((time.monotonic() - self.t0) * 2) % 2 == 0:
             press = self.t("title_screen.press_enter")
-            cv.put(self.L.h - 1, (self.L.w - len(press)) // 2, press, "bg")
+            cv.put(H - 1, (W - len(press)) // 2, press, "bg")
         return cv
 
     # ---- Eingabe ------------------------------------------------------------
@@ -274,7 +272,7 @@ class Assistant:
         self.hint = self.nav_hint()
         if forward and entry["wipe"]:
             self.page = []
-            for k in range(self.L.stage_h + 1):
+            for k in range(STAGE_H + 1):
                 self.stage = ("wipe", k)
                 self.draw()
                 time.sleep(0.02)
@@ -294,7 +292,7 @@ class Assistant:
 
     def run(self, start_step):
         self.wait_key(self.compose_title, arrow=False, allow_back=False)
-        script = build_script(self.locale, self.L)
+        script = build_script(self.locale)
         i = next(k for k, e in enumerate(script) if e["step"] >= start_step)
         forward = True
         while i < len(script):
@@ -327,7 +325,7 @@ class Assistant:
         self.conv = conv
         self.stage = CONVERT
         self.hint = self.t("hint.wait")
-        self.type_page(wrap_tokens(parse_markup(self.t("convert.intro")), self.L.text_w))
+        self.type_page(wrap_tokens(parse_markup(self.t("convert.intro")), TEXT_W))
         ok = True
         offset = 0
         for i, name in enumerate(names):

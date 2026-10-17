@@ -70,15 +70,13 @@ handling works, that Backspace arrives as `\x08`, and that language detection vi
 - Must work in the Windows console (Win10+): VT mode is enabled via `SetConsoleMode` with
   `ENABLE_VIRTUAL_TERMINAL_PROCESSING`. A double-click start keeps the window open on a crash.
 - Stick to glyphs present in Consolas/CP437: `╔═╗║╚╝ ▀▄█░▓ ► ◄ ▼ ■ ·`. Avoid emoji, `…`, `●`, `▶`.
-- **Two fixed screen sizes** (user decision; `ui/layout.py`), picked once at startup by
-  `layout.choose()` (or `--size small|large`): **large** 100×29 + hint row (fits the Windows
-  console default 120×30; stage 21 rows, 96-char text lines) and **small** 64×23 + hint row
-  (fits 80×24, the Linux/macOS default; stage 15 rows — the German step-4 screen already uses all
-  15). The screen is centered in a bigger window. Not adaptive while running: if the window
-  shrinks below the chosen size, a "window too small" message (`screen.too_small`) replaces the
-  picture, keys are ignored meanwhile and flushed once it fits again (otherwise ENTERs typed
-  "blind" skip pages). Page breaks depend on the size, so `build_script(locale, layout)` takes
-  it. The small size was verified byte-identical to before the split.
+- **One fixed screen size, 100×29 + hint row** (user decision; `ui/layout.py`): fits the Windows
+  console default 120×30; stage 21 rows, 96-char text lines. Centered in a bigger window. A
+  second small 64×23 size (for 80×24 Linux/macOS terminals, auto-picked at startup, `--size`)
+  existed briefly and was **removed as over-engineering** at the user's request — don't
+  reintroduce size variants. If the window is too small, a "window too small" message
+  (`screen.too_small`) replaces the picture; keys are ignored meanwhile and flushed once it fits
+  again (otherwise ENTERs typed "blind" skip pages).
 
 ## Design language (user decisions)
 
@@ -94,8 +92,9 @@ handling works, that Backspace arrives as `\x08`, and that language detection vi
   "stage": the mascot, info boxes (lists from the spec, shown like Pokémon menus while the
   matching text is read), a step title card, or the conversion screen.
 - **Mascot:** a pixel sprite, not ASCII art. The user wanted it "more defined, closer to the
-  logo". Two sprites: 30×28 px (small size) and 40×40 px (large size, user decision: redrawn, not
-  scaled; leaf-shaped ears, round eyes with a highlight). Rendered as half-blocks (`▀`, fg = upper pixel, bg = lower pixel), so
+  logo". 40×40 px (20 text rows; replaced the original 30×28 px sprite when the screen got
+  bigger — redrawn, not scaled: leaf-shaped ears, round eyes with a highlight). Rendered as
+  half-blocks (`▀`, fg = upper pixel, bg = lower pixel), so
   each text row holds two square pixels. It blinks, the mouth closes/opens while talking, and it
   bounces on the final screen.
 - **Title screen:** a pixel-font "roomie" wordmark with a drop shadow, "~ Assistenten-Edition ~"
@@ -126,8 +125,7 @@ handling works, that Backspace arrives as `\x08`, and that language detection vi
   zurück" only during the welcome chapter (`Assistant.nav_hint()`); from step 1 on it is empty
   apart from "STRG+C ► beenden" (and "Bitte warten..." during the conversion).
 - **Step overview** ("DEINE 4 SCHRITTE"): numbered titles without a "Schritt: " prefix, each on
-  one line; the box fits 53 characters per title, and the longest German title is exactly 53.
-  Tested.
+  one line (89 characters per title fit). Tested.
 - `**bold**` and `*italic*` in texts both render as inverted highlights. They are **not**
   uppercased, because file names like `in.raw` must keep their case.
 
@@ -155,14 +153,12 @@ list), `steps/convert.py` (sound file lookup; real conversion goes here, no UI c
   cells use style keys `"p" + top + bottom` (palette chars `.XdmlyW`), generated in
   `make_grey_theme()`. Every frame is a full redraw with cursor-home in the alternate screen
   buffer, and the terminal is restored on exit or Ctrl+C.
-- Sprite data: `Sprite.left` (in `SMALL_SPRITE`/`LARGE_SPRITE`, `ui/sprites.py`) holds the
-  **left half only**; the sprite also carries its override coordinates (`gloss_rows`, `eyes`,
-  `blink_line`, `mouth`, `mouth_closed`, all left-half coordinates). `sprite_pixels(sprite, …)`
-  mirrors the half, then applies the overrides mirrored. Edit the left half and keep every row the
-  same length (15 small, 20 large); move the coordinates along if eyes/mouth move.
+- Sprite data: `SPRITE_LEFT` holds the **left half only**. `sprite_pixels()` mirrors it, then
+  applies overrides (top-left-only gloss, blink, closed mouth) via mirrored coordinates. Edit the
+  left half, keep every row 20 chars, and move the override coordinates along if the eyes or
+  mouth move.
 - CLI (English option names, by user decision; help text is localized): `--lang de|en`,
-  `--speed fast|medium|slow`, `--colors grey|off`, `--size auto|small|large`, `--chapter N`
-  (start at step N),
+  `--speed fast|medium|slow`, `--colors grey|off`, `--chapter N` (start at step N),
   `--simulate-failure`. `--lang` is pre-parsed first so the help is already in that language.
 - **Language selection** (`i18n.choose()`): `--lang`, else the system language (Windows:
   `GetUserDefaultUILanguage()`, i.e. the display language; POSIX: `LANGUAGE`, `LC_ALL`,
@@ -186,7 +182,7 @@ list), `steps/convert.py` (sound file lookup; real conversion goes here, no UI c
   then hand-cleaning the eyes, mouth and belly. The 40×40 sprite was made the same way (cut the
   mask above the "roomie" text at y≈221 of the 300 px logo; luminance → grey palette: <75 `X`,
   <110 `d`, <160 `m`, else `l`, yellow tongue `y`, eye white `w`; `X` wins a cell at ≥30 %), then
-  redrawn by hand as a symmetric left half in the small sprite's style. Its first draft had
+  redrawn by hand as a symmetric left half in the style of the original 30×28 sprite (git history). Its first draft had
   pointy ears and square "glasses" eyes; widened leaf ears and rounded eyes fixed that.
 
 ## Testing (no real terminal available to Claude)
@@ -200,7 +196,7 @@ list), `steps/convert.py` (sound file lookup; real conversion goes here, no UI c
   (chars, styles and `render()` output, for every theme) to JSON, and diff after. Phases 1 and 2
   were verified byte-identical this way.
 - **Layout:** import the package with `sys.dont_write_bytecode = True` (otherwise `__pycache__`
-  lands in this folder). Build an `Assistant(None, theme, 0, False, Locale(), layout)`, set
+  lands in this folder). Build an `Assistant(None, theme, 0, False, Locale())`, set
   `page`/`reveal`/`stage`, and dump `compose().chars` as text. Or render the canvas to a PNG with
   PIL plus DejaVu Sans Mono, drawing `▀` as two colored rectangles, to actually look at it.
 - **Navigation logic:** monkeypatch `draw`, `type_page`, `wait_key` (to pop scripted keys) and
@@ -209,6 +205,7 @@ list), `steps/convert.py` (sound file lookup; real conversion goes here, no UI c
   **SIGKILL the child on timeout** (a harness that only waits hangs forever). Never use
   `pkill -f roomie-assistant...`: the pattern matches the invoking shell's own command line and
   kills it — the same goes for `ps … | grep roomie` as a leftover check (it lists the shell
-  itself); use `ps -C python3 -o pid,args`. Set the pty size with `TIOCSWINSZ` (120×30 picks
-  the large size, 80×24 the small); keep any outer `timeout` longer than the harness's own, or
-  the child survives. To test resizing, change `TIOCSWINSZ` and send `SIGWINCH`.
+  itself); use `ps -C python3 -o pid,args`. Set the pty size with `TIOCSWINSZ` (120×30; 80×24
+  shows "window too small"), and run with `LANG=de_DE.UTF-8` when checking German texts (the
+  shell here is `en_US`). Keep any outer `timeout` longer than the harness's own, or the child
+  survives. To test resizing, change `TIOCSWINSZ` and send `SIGWINCH`.

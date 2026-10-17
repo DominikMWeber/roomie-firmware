@@ -9,11 +9,10 @@ from roomie_assistant.flow import build_script
 from roomie_assistant.i18n import DEFAULT_LANG, Locale
 from roomie_assistant.ui.assistant import Assistant
 from roomie_assistant.ui.canvas import parse_markup, wrap_tokens
-from roomie_assistant.ui.layout import LAYOUTS, SMALL
+from roomie_assistant.ui.layout import H, STAGE_H, STAGE_TOP, TEXT_LINES, TEXT_W, W
 from roomie_assistant.ui.theme import MONO_THEME
 
 LANGS = i18n.available()
-SIZES = sorted(LAYOUTS)
 # Glyphen aus CP437, die Pythons cp437-Codec nicht abbildet (dort Steuerzeichen 0x10, 0x11, 0x1F)
 EXTRA_GLYPHS = "►◄▼"
 
@@ -67,8 +66,6 @@ def test_texts_only_use_console_glyphs(lang):
 
 @pytest.mark.parametrize("lang", LANGS)
 def test_titles_fit_on_screen(lang):
-    # gegen die kleine Groesse geprueft, die grosse hat mehr Platz
-    W = SMALL.w
     locale = Locale(lang)
     for title in locale.step_titles:
         assert len(title) <= W - 6, title
@@ -81,12 +78,11 @@ def test_titles_fit_on_screen(lang):
     assert len(hint) <= W - 2
 
 
-@pytest.mark.parametrize("size", SIZES)
 @pytest.mark.parametrize("lang", LANGS)
-def test_every_page_fits_its_stage(lang, size):
-    locale, layout = Locale(lang), LAYOUTS[size]
-    assistant = Assistant(None, MONO_THEME, 0, False, locale, layout)
-    for entry in build_script(locale, layout):
+def test_every_page_fits_its_stage(lang):
+    locale = Locale(lang)
+    assistant = Assistant(None, MONO_THEME, 0, False, locale)
+    for entry in build_script(locale):
         if entry["kind"] != "page":
             continue
         assistant.step, assistant.finished = entry["step"], entry["finished"]
@@ -94,16 +90,15 @@ def test_every_page_fits_its_stage(lang, size):
         assistant.stage, assistant.page = entry["stage"], entry["lines"]
         assistant.reveal = sum(len(line) for line in entry["lines"])
         chars = assistant.compose().chars
-        below_stage = "".join(chars[layout.stage_top + layout.stage_h])
+        below_stage = "".join(chars[STAGE_TOP + STAGE_H])
         assert not below_stage.strip(), "Bühne läuft über: %r" % entry["lines"]
-        nav_hint_shown = "".join(chars[layout.h]).startswith(" " + locale.ui("hint.nav"))
+        nav_hint_shown = "".join(chars[H]).startswith(" " + locale.ui("hint.nav"))
         assert nav_hint_shown == (entry["step"] == 0), "ENTER/RÜCKTASTE nur in der Begrüßung"
 
 
-@pytest.mark.parametrize("size", SIZES)
 @pytest.mark.parametrize("lang", LANGS)
-def test_script_builds(lang, size):
-    entries = build_script(Locale(lang), LAYOUTS[size])
+def test_script_builds(lang):
+    entries = build_script(Locale(lang))
     assert entries[-1]["end"] and entries[-1]["finished"]
     assert any(e["kind"] == "convert" for e in entries)
 
@@ -138,26 +133,14 @@ def test_every_chapter_has_one_task_ending_with_enter(lang):
         assert len(tasks) == 1, chapter.title or "Begrüßung"
         last = tasks[0].texts[-1]
         assert "ENTER" in last.split("\n")[-1], last
-        for layout in LAYOUTS.values():
-            assert len(wrap_tokens(parse_markup(last), layout.text_w)) <= layout.text_lines, last
+        assert len(wrap_tokens(parse_markup(last), TEXT_W)) <= TEXT_LINES, last
         for block in chapter.blocks:
             if block.stage == "lists":
                 assert not any("ENTER" in text for text in block.texts), block.texts
 
 
-@pytest.mark.parametrize("size", SIZES)
-def test_title_screen_fits(size):
-    layout = LAYOUTS[size]
-    assistant = Assistant(None, MONO_THEME, 0, False, Locale(DEFAULT_LANG), layout)
-    assistant.t0 = 0.0                                  # "DRÜCKE ENTER" sichtbar
+def test_title_screen_fits():
+    assistant = Assistant(None, MONO_THEME, 0, False, Locale(DEFAULT_LANG))
     chars = ["".join(row) for row in assistant.compose_title().chars]
     mascot_rows = [r for r in range(len(chars)) if "▀" in chars[r] or "█" in chars[r]]
-    assert max(mascot_rows) < layout.h - 1, "Maskottchen überdeckt 'DRÜCKE ENTER'"
-
-
-def test_layout_choice():
-    from roomie_assistant.ui.layout import LARGE, choose
-    assert choose(120, 30) is LARGE
-    assert choose(80, 24) is SMALL
-    assert choose(99, 40) is SMALL
-    assert choose(60, 20) is SMALL                      # zu klein: Hinweis kommt beim Zeichnen
+    assert max(mascot_rows) < H - 1, "Maskottchen überdeckt 'DRÜCKE ENTER'"
