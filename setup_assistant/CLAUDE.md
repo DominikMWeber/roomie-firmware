@@ -2,7 +2,7 @@
 
 End-user helper scripts that ship alongside the firmware (not part of the PlatformIO build).
 Currently one: the `roomie_assistant` package, a terminal assistant that walks a user through
-preparing their roomie's SD cards and sound files.
+preparing their roomie's SD cards and sound files (and, from phase 5, flashing the firmware).
 
 **Roadmap** (approved plan, phases done in order, on branch `feature/setup-assistant-i18n`):
 1. ✔ package/module split
@@ -21,7 +21,9 @@ preparing their roomie's SD cards and sound files.
    `uv run --frozen roomie-assistant`; a release workflow builds the ZIP
 
 **Paused after phase 3** (2026-10-17): the user is testing the assistant as it stands. Don't
-start phase 4 until they say so; fold their test feedback in first.
+start phase 4 until they say so; fold their test feedback in first. Since then the work has been
+UX iteration from that feedback (task boxes, JA confirmation, one large screen size, start
+menu — see "Design language"); phase 4 has **not** started.
 
 ## Files
 
@@ -70,7 +72,9 @@ handling works, that Backspace arrives as `\x08`, and that language detection vi
   was used only offline, to design the sprite; it is not a runtime dependency.
 - Must work in the Windows console (Win10+): VT mode is enabled via `SetConsoleMode` with
   `ENABLE_VIRTUAL_TERMINAL_PROCESSING`. A double-click start keeps the window open on a crash.
-- Stick to glyphs present in Consolas/CP437: `╔═╗║╚╝ ▀▄█░▓ ► ◄ ▼ ■ ·`. Avoid emoji, `…`, `●`, `▶`.
+- Stick to glyphs present in Consolas/CP437: `╔═╗║╚╝ ┌─┐│└┘ ▀▄█░▓ ► ◄ ▼ ↑ ↓ ■ ·`. Avoid emoji,
+  `…`, `●`, `▶`. (The test allows CP437 plus `►◄▼↑↓`, which Python's cp437 codec maps to control
+  characters.)
 - **One fixed screen size, 100×29 + hint row** (user decision; `ui/layout.py`): fits the Windows
   console default 120×30; stage 21 rows, 96-char text lines. Centered in a bigger window. A
   second small 64×23 size (for 80×24 Linux/macOS terminals, auto-picked at startup, `--size`)
@@ -88,10 +92,10 @@ handling works, that Backspace arrives as `\x08`, and that language detection vi
   and highlights are inverted. `--colors off` is a monochrome fallback, and `NO_COLOR` is
   honored. Truecolor is used on Windows or when `COLORTERM=truecolor`, otherwise 256 colors.
 - **Layout:** the dialog box sits at the **top** of the screen (user request). The header text
-  (`ROOMIE-ASSISTENT`, `SCHRITT n/4 [■■··]`; the step count comes from the number of chapters)
+  (`ROOMIE-ASSISTENT`, `SCHRITT n/4 [■■··]`; the step count is that of the chosen flow)
   lives in the box's top border. Below it is the
-  "stage": the mascot, info boxes (lists from the spec, shown like Pokémon menus while the
-  matching text is read), a step title card, or the conversion screen.
+  "stage": the mascot, info/task boxes (shown like Pokémon menus while the matching text is
+  read), a step title card, the start menu, or the conversion screen.
 - **Mascot:** a pixel sprite, not ASCII art. The user wanted it "more defined, closer to the
   logo". 40×40 px (20 text rows; replaced the original 30×28 px sprite when the screen got
   bigger — redrawn, not scaled: leaf-shaped ears, round eyes with a highlight). Rendered as
@@ -110,7 +114,9 @@ handling works, that Backspace arrives as `\x08`, and that language detection vi
   `►`/`1.` items. **Task boxes** (`::: task`): double frame, inverted title prefixed
   "AUFGABE: " (`box.task_prefix`), `[ ]` checkbox items. In a `::: task` block only the **last**
   box is the task; boxes above it are drawn as info (step 4: DATEINAMEN info + SO GEHT'S task).
-  Exactly one task per chapter, and it must carry **all info needed to do it** (user decision;
+  Exactly one task per chapter (exceptions: the placeholder `05_flash`, and the welcome in the
+  flash/convert flows, whose task is `only=full`), and it must carry **all info needed to do it**
+  (user decision;
   e.g. the 5-sounds task lists durations *and* allowed formats — use `> note` lines in a box for
   info that isn't a checkbox item).
 - **Info pages announce, task pages instruct (user decision):** texts outside a task box are
@@ -153,9 +159,12 @@ handling works, that Backspace arrives as `\x08`, and that language detection vi
   removed. Enforced by the rule test (no "ENTER" in any chapter text).
 - **Navigation hint only at the start:** the hint row shows "ENTER ► weiter   RÜCKTASTE ◄
   zurück" only during the welcome chapter (`Assistant.nav_hint()`); from step 1 on it is empty
-  apart from "STRG+C ► beenden" (and "Bitte warten..." during the conversion).
-- **Step overview** ("DEINE 4 SCHRITTE"): numbered titles without a "Schritt: " prefix, each on
-  one line (89 characters per title fit). Tested.
+  apart from "STRG+C ► beenden". Exceptions, because they introduce their own keys: the start
+  menu (`hint.choose`, "↑↓ ► wählen   ENTER ► bestätigen"), the JA box (`hint.confirm`) and the
+  conversion ("Bitte warten...").
+- **Step overview** ("DEINE 4 SCHRITTE", full flow only): numbered titles of the full flow's
+  chapters (`{#steps}`, not the flash placeholder), without a "Schritt: " prefix, each on one
+  line (89 characters per title fit). Tested.
 - `**bold**` and `*italic*` in texts both render as inverted highlights. They are **not**
   uppercased, because file names like `in.raw` must keep their case.
 
@@ -163,18 +172,22 @@ handling works, that Backspace arrives as `\x08`, and that language detection vi
 
 Modules: `cli.py` (argparse, `run()` entry point), `i18n.py` (`Locale`: loads `ui.toml` +
 chapters, `locale.ui("hint.nav", ...)`), `content.py` (chapter `.md` parser → `Chapter`/`Block`/
-`Box`, resolves reused boxes `{#id}` and the generated `{#steps}` list), `flow.py` (the page
-list), `steps/convert.py` (sound file lookup; real conversion goes here, no UI code),
+`Box`, resolves reused boxes `{#id}` and the generated `{#steps}` list; `FLOWS` = which chapter
+files each flow uses), `flow.py` (the page list), `steps/convert.py` (sound file lookup; real
+conversion goes here, no UI code),
 `ui/layout.py` (screen grid),
 `ui/theme.py`, `ui/sprites.py`, `ui/canvas.py` (markup, wrapping, `Canvas`),
 `ui/terminal.py` (`Keyboard`, `Screen`, VT mode), `ui/assistant.py` (`Assistant`). Rule:
 `steps/*` never touch the terminal; `ui/*` knows nothing about audio/esptool details.
 
-- `build_script(locale)` turns the chapters into a **flat list of pages** (one `say()` per
-  `:::` block; a chapter's `# title` becomes `chapter(n)`, `::: run convert` becomes `convert`).
-  One page is one dialog box full of text, plus the stage to show. Long texts are split into several pages automatically. Special
-  entries: `chapter(n)` (title card, `wipe`), `convert` (runs the simulation), pages with
-  `when="ok"/"fail"` (shown depending on the conversion result) and `end=True` (ENTER exits).
+- `build_script(locale, flow)` turns the flow's chapters into a **flat list of pages** (one
+  `say()` per `:::` block, skipping blocks whose `only=` excludes the flow; a chapter's `# title`
+  becomes `chapter(n, title, heading)` with `n` counted per flow, `::: run convert` becomes
+  `convert`). One page is one dialog box full of text, plus the stage to show. Long texts are
+  split into several pages automatically. Page fields: `stage` (`("card", n, title)` for title
+  cards), `when` (`"ok"`/`"fail"`: shown depending on the conversion result), `end` (ENTER
+  exits), `finished`, `confirm` (JA box), `choose` (start menu), `total` (steps in this flow),
+  `wipe`. Entries of kind `convert` run the conversion and carry none of the page fields.
 - `Assistant.run()` walks that list. **Backspace = one page back** (the user said "previous step";
   I implemented it per page, which also crosses chapters). Ask if per-chapter was meant.
   Pages revisited backwards are shown instantly, without typing or wipe. The `convert` entry is
@@ -214,16 +227,19 @@ list), `steps/convert.py` (sound file lookup; real conversion goes here, no UI c
   then hand-cleaning the eyes, mouth and belly. The 40×40 sprite was made the same way (cut the
   mask above the "roomie" text at y≈221 of the 300 px logo; luminance → grey palette: <75 `X`,
   <110 `d`, <160 `m`, else `l`, yellow tongue `y`, eye white `w`; `X` wins a cell at ≥30 %), then
-  redrawn by hand as a symmetric left half in the style of the original 30×28 sprite (git history). Its first draft had
-  pointy ears and square "glasses" eyes; widened leaf ears and rounded eyes fixed that.
+  redrawn by hand as a symmetric left half in the style of the original 30×28 sprite (git
+  history). Its first draft had pointy ears and square "glasses" eyes; widened leaf ears and
+  rounded eyes fixed that.
 
 ## Testing (no real terminal available to Claude)
 
 - **Unit tests:** `uv run pytest` — `.md` parser (incl. error messages with file:line), and per
-  language: UI keys/placeholders and chapter structure match `de`, only CP437 glyphs (plus `►◄▼`,
-  which Python's cp437 codec maps to control chars), step titles fit the screen, every page's
-  stage fits (each page is actually composed), language detection. Run them after any text
-  edit — they're the translator's safety net.
+  language: UI keys/placeholders and chapter structure match `de`, only CP437 glyphs (plus
+  `►◄▼↑↓`), step titles fit the screen, every page's stage fits in every flow (each page is
+  actually composed), the task/question/no-ENTER rules, the JA box never covers text, flows
+  share the pages up to the menu, steps are renumbered per flow, `wait_confirm()`/`wait_menu()`
+  key handling, language detection. Run them after any text edit — they're the translator's
+  safety net.
 - **Refactoring check:** before moving code or texts, dump all pages and `compose()` canvases
   (chars, styles and `render()` output, for every theme) to JSON, and diff after. Phases 1 and 2
   were verified byte-identical this way.
@@ -232,8 +248,10 @@ list), `steps/convert.py` (sound file lookup; real conversion goes here, no UI c
   `page`/`reveal`/`stage`, and dump `compose().chars` as text. Or render the canvas to a PNG with
   PIL plus DejaVu Sans Mono, drawing `▀` as two colored rectangles, to actually look at it.
 - **Navigation logic:** monkeypatch `draw`, `type_page`, `wait_key` (to pop scripted keys) and
-  `simulate_conversion`, then log `show()` calls. `wait_confirm()` and `wait_menu()` are tested with a fake keyboard
-  (`tests/test_locales.py::FakeKeyboard`).
+  `simulate_conversion`, then log `show()` calls. `wait_confirm()` and `wait_menu()` are tested
+  with a fake keyboard (`tests/test_locales.py::FakeKeyboard`). In a pty, send arrow keys as
+  `\x1b[A`/`\x1b[B`; a captured stream also holds frames drawn *before* a key was processed, so
+  check the last frame (e.g. split on the header `ROOMIE-ASSISTENT`), not the whole stream.
 - **End-to-end:** drive the real script through `pty.fork()`, send keys on a timer, and
   **SIGKILL the child on timeout** (a harness that only waits hangs forever). Never use
   `pkill -f roomie-assistant...`: the pattern matches the invoking shell's own command line and
