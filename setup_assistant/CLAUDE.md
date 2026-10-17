@@ -4,20 +4,19 @@ End-user helper scripts that ship alongside the firmware (not part of the Platfo
 Currently one: the `roomie_assistant` package, a terminal assistant that walks a user through
 preparing their roomie's SD cards and sound files.
 
-**Roadmap** (approved plan, phases done in order): 1. package/module split ✔, 2. ✔ texts moved to
+**Roadmap** (approved plan, phases done in order): 1. ✔ package/module split, 2. ✔ texts moved to
 `locales/de/*.md` (one file per chapter, not per page — pages only exist after wrapping) +
-`ui.toml`, 3. English, 4. real conversion via PyAV, 5. firmware flasher (esptool, firmware files
+`ui.toml`, 3. ✔ English + language selection, 4. real conversion via PyAV, 5. firmware flasher (esptool, firmware files
 bundled in the assistant ZIP, flashed as separate images at their offsets so `nvs` survives),
 6. delivery as ZIP + `start-windows.bat`/`start-mac-linux.sh` that install uv if missing and run
 `uv run --frozen roomie-assistant`.
 
 ## Files
 
-- `roomie-assistant.txt` — **the original content spec** (German). The step order and the
-  success/failure branch come from here. Texts were spell-checked only. The wording is the user's
-  own, so **don't rephrase it**. `[nächster Screen]` and `<...>` lines are stage directions, not UI
-  text. Its texts now live (verbatim) in `roomie_assistant/locales/de/*.md`, which is what the
-  assistant actually shows.
+- `roomie_assistant/locales/de/*.md` — **the content, and its single source of truth** (German).
+  Started as the user's spec `roomie-assistant.txt` (deleted; see git history), moved over
+  verbatim. Texts were spell-checked only. The wording is the user's own, so **don't rephrase
+  it**; new German texts (e.g. the flasher chapter) are written by the user.
 - `roomie_assistant/locales/<lang>/` — `NN_*.md` (one file per chapter; format documented in
   `content.py`'s docstring) and `ui.toml` (short UI strings: hints, header, conversion phases,
   CLI help). Missing keys/chapters in a language fall back to `de`. File names are English and
@@ -65,7 +64,7 @@ handling works and that Backspace arrives as `\x08`.
   second ENTER advances) and a blinking `▼` at the bottom-right of the frame. Up to 4 lines per
   page. The box has a Pokémon-style double-line frame.
 - **Colors:** grey background, black text (the user replaced the initial Game Boy green). Titles
-  and highlights are inverted. `--farben aus` is a monochrome fallback, and `NO_COLOR` is
+  and highlights are inverted. `--colors off` is a monochrome fallback, and `NO_COLOR` is
   honored. Truecolor is used on Windows or when `COLORTERM=truecolor`, otherwise 256 colors.
 - **Layout:** the dialog box sits at the **top** of the screen (user request). The header text
   (`ROOMIE-ASSISTENT`, `SCHRITT n/4 [■■··]`) lives in the box's top border. Below it is the
@@ -111,8 +110,17 @@ chapters, `locale.ui("hint.nav", ...)`), `content.py` (chapter `.md` parser → 
 - Sprite data: `SPRITE_LEFT` holds the **left half only**. `sprite_pixels()` mirrors it, then
   applies overrides (top-left-only gloss, blink, closed mouth) via mirrored coordinates. Edit the
   left half, and keep every row 15 chars.
-- CLI for prototyping: `--tempo schnell|mittel|langsam`, `--kapitel 0-4` (start at step N),
-  `--fehler` (simulate a failed conversion).
+- CLI (English option names, by user decision; help text is localized): `--lang de|en`,
+  `--speed fast|medium|slow`, `--colors grey|off`, `--chapter N` (start at step N),
+  `--simulate-failure`. `--lang` is pre-parsed first so the help is already in that language.
+- **Language selection** (`i18n.choose()`): `--lang`, else the system language (Windows:
+  `GetUserDefaultUILanguage()`, i.e. the display language; POSIX: `LANGUAGE`, `LC_ALL`,
+  `LC_MESSAGES`, `LANG`), else **English** for any language without a translation. `de` stays the
+  fallback for *missing strings* only. No language picker on the title screen (yet).
+- `locales/en/` is Claude's draft translation, **not yet reviewed by the user**. Windows Explorer
+  terms follow the English Windows UI ("This PC", "Format...", "Volume label", View > Details).
+- The crash prompt ("press ENTER to exit", Windows only) is bilingual until the locale has loaded,
+  since loading the locale can itself be what crashes.
 
 ## Gotchas found while building
 

@@ -1,7 +1,7 @@
 """Kommandozeile und Start.
 
-    uv run roomie-assistant [--tempo schnell|mittel|langsam]
-                            [--farben grau|aus] [--kapitel 0-4] [--fehler]
+    uv run roomie-assistant [--lang de|en] [--speed fast|medium|slow]
+                            [--colors grey|off] [--chapter N] [--simulate-failure]
     (ohne uv: python -m roomie_assistant ...)
 
 Bedienung: ENTER = weiter, RUECKTASTE = eine Seite zurueck, STRG+C = beenden.
@@ -12,28 +12,35 @@ import os
 import sys
 import traceback
 
+from . import i18n
 from .i18n import Locale
 from .ui.assistant import Assistant
 from .ui.terminal import Keyboard, Screen, enable_vt_mode, supports_truecolor
 from .ui.theme import MONO_THEME, make_grey_theme
 
-TEMPO = {"schnell": 0.008, "mittel": 0.022, "langsam": 0.045}
+SPEED = {"fast": 0.008, "medium": 0.022, "slow": 0.045}
+
+# Vor dem Laden der Sprachdateien (die selbst fehlschlagen koennen) zweisprachig
+crash_prompt = "Drücke ENTER zum Beenden. / Press ENTER to exit."
 
 
 def main():
-    locale = Locale()
+    global crash_prompt
+    pre = argparse.ArgumentParser(add_help=False)
+    pre.add_argument("--lang")
+    locale = Locale(i18n.choose(pre.parse_known_args()[0].lang))
     t = locale.ui
+    crash_prompt = t("cli.crash_exit")
+
     parser = argparse.ArgumentParser(prog="roomie-assistant", description=t("cli.description"))
-    parser.add_argument("--tempo", choices=TEMPO, default="mittel",
-                        help=t("cli.tempo_help"))
-    parser.add_argument("--farben", choices=("grau", "aus"),
-                        default="aus" if os.environ.get("NO_COLOR") else "grau",
-                        help=t("cli.farben_help"))
-    parser.add_argument("--kapitel", type=int, choices=range(len(locale.step_titles) + 1),
-                        default=0,
-                        help=t("cli.kapitel_help"))
-    parser.add_argument("--fehler", action="store_true",
-                        help=t("cli.fehler_help"))
+    parser.add_argument("--lang", choices=i18n.available(), help=t("cli.lang_help"))
+    parser.add_argument("--speed", choices=SPEED, default="medium", help=t("cli.speed_help"))
+    parser.add_argument("--colors", choices=("grey", "off"),
+                        default="off" if os.environ.get("NO_COLOR") else "grey",
+                        help=t("cli.colors_help"))
+    parser.add_argument("--chapter", type=int, choices=range(len(locale.step_titles) + 1),
+                        default=0, help=t("cli.chapter_help"))
+    parser.add_argument("--simulate-failure", action="store_true", help=t("cli.failure_help"))
     args = parser.parse_args()
 
     if not (sys.stdin.isatty() and sys.stdout.isatty()):
@@ -43,10 +50,11 @@ def main():
         print(t("cli.no_vt"))
         return 1
 
-    theme = make_grey_theme(supports_truecolor()) if args.farben == "grau" else MONO_THEME
+    theme = make_grey_theme(supports_truecolor()) if args.colors == "grey" else MONO_THEME
     try:
         with Keyboard() as kb, Screen():
-            Assistant(kb, theme, TEMPO[args.tempo], args.fehler, locale).run(args.kapitel)
+            Assistant(kb, theme, SPEED[args.speed], args.simulate_failure,
+                      locale).run(args.chapter)
     except KeyboardInterrupt:
         print(t("cli.goodbye"))
         return 130
@@ -60,5 +68,5 @@ def run():
     except Exception:
         traceback.print_exc()
         if os.name == "nt":             # per Doppelklick gestartet: Fenster offen lassen
-            input("\nDrücke ENTER zum Beenden.")
+            input("\n" + crash_prompt)
         sys.exit(1)

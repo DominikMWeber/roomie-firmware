@@ -3,17 +3,40 @@
 Fehlt einer Sprache ein Text oder ein ganzes Kapitel, wird das deutsche Original verwendet.
 """
 
+import locale as _locale
+import os
 import tomllib
 from pathlib import Path
 
 from . import content
 
 LOCALES_DIR = Path(__file__).resolve().parent / "locales"
-DEFAULT_LANG = "de"
+DEFAULT_LANG = "de"         # Originaltexte; Rueckfall fuer fehlende Uebersetzungen
+FOREIGN_LANG = "en"         # fuer Systemsprachen, fuer die es keine Uebersetzung gibt
 
 
 def available():
     return sorted(p.name for p in LOCALES_DIR.iterdir() if (p / "ui.toml").is_file())
+
+
+def system_languages():
+    """Sprachcodes des Systems ("de", "en", ...), wichtigste zuerst."""
+    codes = []
+    if os.name == "nt":
+        import ctypes
+        langid = ctypes.windll.kernel32.GetUserDefaultUILanguage()    # Anzeigesprache
+        codes.append(_locale.windows_locale.get(langid, ""))
+    for var in ("LANGUAGE", "LC_ALL", "LC_MESSAGES", "LANG"):
+        codes.extend(os.environ.get(var, "").split(":"))            # LANGUAGE: "de:en"
+    return [c[:2].lower() for c in codes if c[:2].isalpha() and c not in ("C", "POSIX")]
+
+
+def choose(requested=None):
+    """--lang, sonst Systemsprache, sonst Englisch."""
+    langs = available()
+    if requested in langs:
+        return requested
+    return next((c for c in system_languages() if c in langs), FOREIGN_LANG)
 
 
 def load_ui(lang):

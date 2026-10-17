@@ -1,4 +1,4 @@
-<!-- Text aus roomie-assistant.txt (Wortlaut des Autors, nicht umformulieren).
+<!-- Wortlaut des Autors, nicht umformulieren (nur Rechtschreibung prüfen).
      Format: siehe roomie_assistant/content.py -->
 
 # Benenne die Klänge richtig!

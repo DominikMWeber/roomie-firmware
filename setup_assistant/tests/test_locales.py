@@ -7,7 +7,9 @@ import pytest
 from roomie_assistant import i18n
 from roomie_assistant.flow import build_script
 from roomie_assistant.i18n import DEFAULT_LANG, Locale
-from roomie_assistant.ui.layout import W
+from roomie_assistant.ui.assistant import Assistant
+from roomie_assistant.ui.layout import H, STAGE_H, STAGE_TOP, W
+from roomie_assistant.ui.theme import MONO_THEME
 
 LANGS = i18n.available()
 # Glyphen aus CP437, die Pythons cp437-Codec nicht abbildet (dort Steuerzeichen 0x10, 0x11, 0x1F)
@@ -71,7 +73,43 @@ def test_titles_fit_on_screen(lang):
 
 
 @pytest.mark.parametrize("lang", LANGS)
+def test_every_page_fits_its_stage(lang):
+    locale = Locale(lang)
+    assistant = Assistant(None, MONO_THEME, 0, False, locale)
+    for entry in build_script(locale):
+        if entry["kind"] != "page":
+            continue
+        assistant.step, assistant.finished = entry["step"], entry["finished"]
+        assistant.stage, assistant.page = entry["stage"], entry["lines"]
+        assistant.reveal = sum(len(line) for line in entry["lines"])
+        chars = assistant.compose().chars
+        below_stage = "".join(chars[STAGE_TOP + STAGE_H])
+        assert not below_stage.strip(), "Bühne läuft über: %r" % entry["lines"]
+        assert "".join(chars[H]).startswith(" " + locale.ui("hint.nav"))
+
+
+@pytest.mark.parametrize("lang", LANGS)
 def test_script_builds(lang):
     entries = build_script(Locale(lang))
     assert entries[-1]["end"] and entries[-1]["finished"]
     assert any(e["kind"] == "convert" for e in entries)
+
+
+@pytest.mark.parametrize("env, requested, expected", [
+    ({"LANG": "de_DE.UTF-8"}, None, "de"),
+    ({"LANG": "en_GB.UTF-8"}, None, "en"),
+    ({"LANG": "fr_FR.UTF-8"}, None, "en"),          # keine Uebersetzung: Englisch
+    ({"LANG": "C.UTF-8"}, None, "en"),
+    ({"LANGUAGE": "fr:de", "LANG": "en_US"}, None, "de"),
+    ({"LC_ALL": "de_AT.UTF-8", "LANG": "en_US"}, None, "de"),
+    ({"LANG": "de_DE.UTF-8"}, "en", "en"),          # --lang gewinnt
+    ({"LANG": "de_DE.UTF-8"}, "xx", "de"),          # unbekanntes --lang: wie ohne
+])
+def test_choose_language(monkeypatch, env, requested, expected):
+    if i18n.os.name == "nt":
+        pytest.skip("Windows nutzt die Anzeigesprache statt der Umgebungsvariablen")
+    for var in ("LANGUAGE", "LC_ALL", "LC_MESSAGES", "LANG"):
+        monkeypatch.delenv(var, raising=False)
+    for var, value in env.items():
+        monkeypatch.setenv(var, value)
+    assert i18n.choose(requested) == expected

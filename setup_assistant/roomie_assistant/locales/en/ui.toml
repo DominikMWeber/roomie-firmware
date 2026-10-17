@@ -1,0 +1,51 @@
+# Short UI strings. Do not translate {placeholders} in curly braces.
+# Only use characters available in Consolas/CP437 (see setup_assistant/CLAUDE.md).
+
+[header]
+title = "ROOMIE ASSISTANT"
+welcome = "WELCOME"
+step = "STEP {n}/{total}"
+finished = "DONE!"
+
+[hint]
+nav = "ENTER ► next   BACKSPACE ◄ back"
+wait = "Please wait..."
+start = "ENTER ► start"
+quit = "CTRL+C ► quit"
+
+[title_screen]
+subtitle = "~ Assistant Edition ~"
+press_enter = "► PRESS ENTER ◄"
+
+[chapter]
+heading = "Step {n}: {title}"
+card_label = "STEP {n}"
+steplist_item = "Step: {title}"
+
+[convert]
+box_title = "CONVERSION · SIMULATION"
+intro = "I'm converting your sounds now. Please wait..."
+bar_label = "CONV:"
+error = "ERROR"
+decode = "decoding {name} ..."
+resample = "resample -> 16000 Hz"
+downmix = "downmix -> mono"
+normalize = "normalizing peak level -> ~55 %"
+write = "writing PCM s16le -> .raw"
+aborted = "Aborted: {name} unreadable"
+done = "done: {n}/{total} files -> *.raw"
+
+[screen]
+too_small = "Window too small! Please enlarge it to at least {min_w}x{min_h} characters (currently {w}x{h})."
+
+[cli]
+description = "roomie assistant (prototype)"
+lang_help = "language (default: system language)"
+speed_help = "text speed (default: medium)"
+colors_help = "color scheme (default: grey)"
+chapter_help = "start directly at step N (0 = welcome)"
+failure_help = "simulate a failed conversion"
+not_a_tty = "Please start the roomie assistant directly in a terminal window."
+no_vt = "This terminal doesn't support colors/animations (Windows 10 or newer required)."
+goodbye = "See you soon! Just start me again when you want to continue."
+crash_exit = "Press ENTER to exit."
