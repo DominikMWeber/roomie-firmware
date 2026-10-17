@@ -5,20 +5,19 @@ import shutil
 import sys
 import time
 
-from ..flow import CONVERT, MASCOT, STEP_TITLES, build_script
+from ..flow import CONVERT, MASCOT, build_script
 from ..steps.convert import find_sound_files
 from .canvas import Canvas, parse_markup, plain, wrap_tokens
 from .layout import BOX_H, BOX_TOP, H, STAGE_H, STAGE_TOP, TEXT_W, W
 from .sprites import SPRITE_W, sprite_pixels, wordmark_pixels
 from .theme import RESET
 
-HINT_NAV = "ENTER ► weiter   RÜCKTASTE ◄ zurück"
-HINT_WAIT = "Bitte warten..."
-
-
 class Assistant:
-    def __init__(self, keyboard, theme, char_delay, simulate_failure):
+    def __init__(self, keyboard, theme, char_delay, simulate_failure, locale):
         self.kb = keyboard
+        self.locale = locale
+        self.t = locale.ui
+        self.total = len(locale.step_titles)
         self.theme = theme
         self.delay = char_delay
         self.simulate_failure = simulate_failure
@@ -31,7 +30,7 @@ class Assistant:
         self.arrow = False
         self.talk = False
         self.talk_ticks = 0
-        self.hint = HINT_NAV
+        self.hint = self.t("hint.nav")
         self.last_size = None
         self.conv = None
         self.conv_result = None         # None, "ok" oder "fail"
@@ -54,9 +53,8 @@ class Assistant:
             sys.stdout.write(RESET + "\x1b[2J")
             self.last_size = size
         if size.columns < W or size.lines < H + 1:
-            sys.stdout.write("\x1b[H" + RESET + "Fenster zu klein! Bitte auf mindestens "
-                             "%dx%d Zeichen vergrößern (aktuell %dx%d)."
-                             % (W, H + 1, size.columns, size.lines))
+            sys.stdout.write("\x1b[H" + RESET + self.t("screen.too_small", min_w=W, min_h=H + 1,
+                                                         w=size.columns, h=size.lines))
             sys.stdout.flush()
             return
         cv = (compose or self.compose)()
@@ -67,19 +65,21 @@ class Assistant:
         cv = Canvas(W, H + 1)
         cv.fill_row(H, "hint")
         cv.put(H, 1, hint or self.hint, "hint")
-        cv.put(H, W - 18, "STRG+C ► beenden", "hint")
+        quit_hint = self.t("hint.quit")
+        cv.put(H, W - 2 - len(quit_hint), quit_hint, "hint")
         return cv
 
     def compose(self):
         cv = self.new_canvas()
 
-        cv.box(BOX_TOP, 0, BOX_H, W, "ROOMIE-ASSISTENT")
+        cv.box(BOX_TOP, 0, BOX_H, W, self.t("header.title"))
         if self.finished:
-            right = "FERTIG! [■■■■]"
+            right = "%s [%s]" % (self.t("header.finished"), "■" * self.total)
         elif self.step:
-            right = "SCHRITT %d/4 [%s%s]" % (self.step, "■" * self.step, "·" * (4 - self.step))
+            right = "%s [%s%s]" % (self.t("header.step", n=self.step, total=self.total),
+                                   "■" * self.step, "·" * (self.total - self.step))
         else:
-            right = "WILLKOMMEN"
+            right = self.t("header.welcome")
         cv.put(BOX_TOP, W - 4 - len(right), " %s " % right, "title")
         remaining = self.reveal
         for i, line in enumerate(self.page):
@@ -144,11 +144,11 @@ class Assistant:
         width = W - 4
         top = STAGE_TOP + (STAGE_H - 8) // 2
         cv.box(top, 2, 8, width)
-        label = " %d. SCHRITT " % step
+        label = " %s " % self.t("chapter.card_label", n=step)
         cv.put(top + 2, (W - len(label)) // 2, label, "title")
-        title = STEP_TITLES[step - 1]
+        title = self.locale.step_titles[step - 1]
         cv.put(top + 4, (W - len(title)) // 2, title)
-        badges = "  ".join("■" if n <= step else "·" for n in range(1, 5))
+        badges = "  ".join("■" if n <= step else "·" for n in range(1, self.total + 1))
         cv.put(top + 6, (W - len(badges)) // 2, badges, "dim")
 
     def draw_convert(self, cv, conv):
@@ -159,11 +159,11 @@ class Assistant:
         for i, name in enumerate(conv["names"]):
             marker = "►" if conv["active"] == i else " "
             filled = conv["progress"][i] * 16 // 100
-            line = plain("%s%d. %-16.16s KONV:" % (marker, i + 1, name))
+            line = plain("%s%d. %-16.16s %s" % (marker, i + 1, name, self.t("convert.bar_label")))
             line += plain("[") + plain("█" * filled, "full") + plain("░" * (16 - filled), "empty")
             line += plain("] ")
             if conv["failed"] == i:
-                line += plain("FEHLER", "hl")
+                line += plain(self.t("convert.error"), "hl")
             else:
                 line += plain("%3d%%" % conv["progress"][i])
             lines.append(line)
@@ -172,19 +172,19 @@ class Assistant:
         lines.append(plain(conv["hexline"], "dim"))
 
         top = STAGE_TOP + (STAGE_H - len(lines) - 2) // 2
-        cv.box(top, 2, len(lines) + 2, width, "KONVERTIERUNG · SIMULATION")
+        cv.box(top, 2, len(lines) + 2, width, self.t("convert.box_title"))
         for i, line in enumerate(lines):
             cv.put_tokens(top + 1 + i, 4, line)
 
     def compose_title(self):
-        cv = self.new_canvas("ENTER ► starten")
+        cv = self.new_canvas(self.t("hint.start"))
         logo = wordmark_pixels()
         self.draw_pixels(cv, 1, (W - len(logo[0])) // 2, logo)
-        subtitle = "~ Assistenten-Edition ~"
+        subtitle = self.t("title_screen.subtitle")
         cv.put(7, (W - len(subtitle)) // 2, subtitle, "dim")
         self.draw_mascot(cv, 8)
         if int((time.monotonic() - self.t0) * 2) % 2 == 0:
-            press = "► DRÜCKE ENTER ◄"
+            press = self.t("title_screen.press_enter")
             cv.put(22, (W - len(press)) // 2, press, "bg")
         return cv
 
@@ -270,7 +270,7 @@ class Assistant:
 
     def run(self, start_step):
         self.wait_key(self.compose_title, arrow=False, allow_back=False)
-        script = build_script()
+        script = build_script(self.locale)
         i = next(k for k, e in enumerate(script) if e["step"] >= start_step)
         forward = True
         while i < len(script):
@@ -302,9 +302,8 @@ class Assistant:
                 "failed": None, "phase": "", "hexline": ""}
         self.conv = conv
         self.stage = CONVERT
-        self.hint = HINT_WAIT
-        self.type_page(wrap_tokens(parse_markup("Ich wandle jetzt Deine Klänge um. "
-                                                "Bitte warten..."), TEXT_W))
+        self.hint = self.t("hint.wait")
+        self.type_page(wrap_tokens(parse_markup(self.t("convert.intro")), TEXT_W))
         ok = True
         offset = 0
         for i, name in enumerate(names):
@@ -313,21 +312,21 @@ class Assistant:
                 p = min(100, conv["progress"][i] + random.randint(2, 7))
                 conv["progress"][i] = p
                 if p < 20:
-                    conv["phase"] = "dekodiere %s ..." % name
+                    conv["phase"] = self.t("convert.decode", name=name)
                 elif p < 45:
-                    conv["phase"] = "resample -> 16000 Hz"
+                    conv["phase"] = self.t("convert.resample")
                 elif p < 65:
-                    conv["phase"] = "downmix -> mono"
+                    conv["phase"] = self.t("convert.downmix")
                 elif p < 85:
-                    conv["phase"] = "normalisiere Spitzenpegel -> ~55 %"
+                    conv["phase"] = self.t("convert.normalize")
                 else:
-                    conv["phase"] = "schreibe PCM s16le -> .raw"
+                    conv["phase"] = self.t("convert.write")
                 offset += 16
                 conv["hexline"] = "%06x: " % offset + " ".join(
                     "%02x" % random.randrange(256) for _ in range(16))
                 if self.simulate_failure and i == 2 and p >= 60:
                     conv["failed"] = i
-                    conv["phase"] = "Abbruch: %s nicht lesbar" % name
+                    conv["phase"] = self.t("convert.aborted", name=name)
                     ok = False
                     break
                 self.draw()
@@ -336,8 +335,8 @@ class Assistant:
                 break
         conv["active"] = None
         if ok:
-            conv["phase"] = "fertig: %d/%d Dateien -> *.raw" % (len(names), len(names))
-        self.hint = HINT_NAV
+            conv["phase"] = self.t("convert.done", n=len(names), total=len(names))
+        self.hint = self.t("hint.nav")
         self.draw()
         self.kb.flush()
         return ok

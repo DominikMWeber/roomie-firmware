@@ -4,7 +4,7 @@ End-user helper scripts that ship alongside the firmware (not part of the Platfo
 Currently one: the `roomie_assistant` package, a terminal assistant that walks a user through
 preparing their roomie's SD cards and sound files.
 
-**Roadmap** (approved plan, phases done in order): 1. package/module split ✔, 2. texts moved to
+**Roadmap** (approved plan, phases done in order): 1. package/module split ✔, 2. ✔ texts moved to
 `locales/de/*.md` (one file per chapter, not per page — pages only exist after wrapping) +
 `ui.toml`, 3. English, 4. real conversion via PyAV, 5. firmware flasher (esptool, firmware files
 bundled in the assistant ZIP, flashed as separate images at their offsets so `nvs` survives),
@@ -13,10 +13,15 @@ bundled in the assistant ZIP, flashed as separate images at their offsets so `nv
 
 ## Files
 
-- `roomie-assistant.txt` — **the content spec** (German). All user-facing texts, the step order and
-  the success/failure branch come from here. Texts were spell-checked only. The wording is the
-  user's own, so **don't rephrase it**. `[nächster Screen]` and `<...>` lines are stage directions,
-  not UI text.
+- `roomie-assistant.txt` — **the original content spec** (German). The step order and the
+  success/failure branch come from here. Texts were spell-checked only. The wording is the user's
+  own, so **don't rephrase it**. `[nächster Screen]` and `<...>` lines are stage directions, not UI
+  text. Its texts now live (verbatim) in `roomie_assistant/locales/de/*.md`, which is what the
+  assistant actually shows.
+- `roomie_assistant/locales/<lang>/` — `NN_*.md` (one file per chapter; format documented in
+  `content.py`'s docstring) and `ui.toml` (short UI strings: hints, header, conversion phases,
+  CLI help). Missing keys/chapters in a language fall back to `de`. File names are English and
+  identical across languages.
 - `roomie_assistant/` — the prototype implementing that spec (see "Architecture").
 - `pyproject.toml`, `.python-version`, `uv.lock` (tracked) — uv project; run with
   `uv run roomie-assistant`, or without uv via `python -m roomie_assistant`. Re-run `uv lock`
@@ -82,13 +87,16 @@ handling works and that Backspace arrives as `\x08`.
 
 ## Architecture of roomie_assistant
 
-Modules: `cli.py` (argparse, `run()` entry point), `flow.py` (the page list), `steps/convert.py`
+Modules: `cli.py` (argparse, `run()` entry point), `i18n.py` (`Locale`: loads `ui.toml` +
+chapters, `locale.ui("hint.nav", ...)`), `content.py` (chapter `.md` parser → `Chapter`/`Block`/
+`Box`, resolves reused boxes `{#id}` and the generated `{#steps}` list), `flow.py` (the page list), `steps/convert.py`
 (sound file lookup; real conversion goes here, no UI code), `ui/layout.py` (screen grid),
 `ui/theme.py`, `ui/sprites.py`, `ui/canvas.py` (markup, wrapping, `Canvas`),
 `ui/terminal.py` (`Keyboard`, `Screen`, VT mode), `ui/assistant.py` (`Assistant`). Rule:
 `steps/*` never touch the terminal; `ui/*` knows nothing about audio/esptool details.
 
-- `build_script()` turns the spec into a **flat list of pages**. One page is one dialog box full
+- `build_script(locale)` turns the chapters into a **flat list of pages** (one `say()` per
+  `:::` block; a chapter's `# title` becomes `chapter(n)`, `::: run convert` becomes `convert`). One page is one dialog box full
   of text, plus the stage to show. Long texts are split into several pages automatically. Special
   entries: `chapter(n)` (title card, `wipe`), `convert` (runs the simulation), pages with
   `when="ok"/"fail"` (shown depending on the conversion result) and `end=True` (ENTER exits).
@@ -120,8 +128,15 @@ Modules: `cli.py` (argparse, `run()` entry point), `flow.py` (the page list), `s
 
 ## Testing (no real terminal available to Claude)
 
+- **Unit tests:** `uv run pytest` — `.md` parser (incl. error messages with file:line), and per
+  language: UI keys/placeholders and chapter structure match `de`, only CP437 glyphs (plus `►◄▼`,
+  which Python's cp437 codec maps to control chars), step titles fit the screen.
+- **Refactoring check:** before moving code or texts, dump all pages and `compose()` canvases
+  (chars, styles and `render()` output, for every theme) to JSON, and diff after. Phases 1 and 2
+  were verified byte-identical this way.
+
 - **Layout:** import the package with `sys.dont_write_bytecode = True` (otherwise `__pycache__`
-  lands in this folder). Build an `Assistant(None, theme, 0, False)`, set
+  lands in this folder). Build an `Assistant(None, theme, 0, False, Locale())`, set
   `page`/`reveal`/`stage`, and dump `compose().chars` as text. Or render the canvas to a PNG with
   PIL plus DejaVu Sans Mono, drawing `▀` as two colored rectangles, to actually look at it.
 - **Navigation logic:** monkeypatch `draw`, `type_page`, `wait_key` (to pop scripted keys) and

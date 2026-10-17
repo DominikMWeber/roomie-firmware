@@ -1,0 +1,194 @@
+"""Kapiteltexte einlesen (locales/<sprache>/NN_*.md, eine Datei pro Kapitel).
+
+Format (kleine Markdown-Teilmenge):
+
+    <!-- Kommentar, wird ignoriert -->
+    # Kapiteltitel                 (fehlt in Kapitel 0 = Begruessung)
+
+    ::: mascot                     ein Block = ein Gespraechsbalken-Abschnitt mit Buehne
+    Erster Text. Zeilen eines Absatzes werden mit Leerzeichen verbunden.
+
+    Zweiter Text, beginnt auf einer neuen Seite.
+    :::
+
+    ::: lists                      Infokaesten auf der Buehne, Text nach "---"
+    ## KASTENTITEL {#id}           {#id} optional: Kasten spaeter wiederverwenden
+    1. nummerierter Eintrag        (oder "- Eintrag" fuer Aufzaehlung)
+    ## {#id}                       wiederverwendeter Kasten (ohne Eintraege)
+    ---
+    Text.
+    :::
+
+    ::: convert when=ok            Buehne der Konvertierung; when=ok|fail
+    ::: mascot finished end        finished = Abschlussbildschirm, end = ENTER beendet
+    ::: run convert                fuehrt die Konvertierung aus (Block ohne Inhalt)
+
+Die Kasten-ID "steps" ist vordefiniert: die Liste aller Kapiteltitel.
+"""
+
+import re
+from dataclasses import dataclass, field
+
+STAGES = ("mascot", "lists", "convert", "run")
+ACTIONS = ("convert",)
+WHEN = ("ok", "fail")
+STEPS_ID = "steps"
+
+_COMMENT = re.compile(r"<!--.*?-->", re.S)
+_BOX = re.compile(r"^##\s*(.*?)\s*(?:\{#([\w-]+)\})?\s*$")
+_NUMBERED = re.compile(r"^\d+\.\s+(.*)$")
+
+
+class ContentError(ValueError):
+    pass
+
+
+@dataclass
+class Box:
+    title: str
+    items: list
+    numbered: bool
+    ref: str = None             # gesetzt: Eintraege kommen aus dem Kasten mit dieser ID
+
+
+@dataclass
+class Block:
+    stage: str
+    boxes: list = field(default_factory=list)
+    texts: list = field(default_factory=list)
+    when: str = None
+    end: bool = False
+    finished: bool = False
+    action: str = None
+
+
+@dataclass
+class Chapter:
+    title: str
+    blocks: list
+
+
+def parse_chapter(text, source="<text>"):
+    lines = _COMMENT.sub(lambda m: "\n" * m.group().count("\n"), text).split("\n")
+    title = None
+    blocks = []
+    block = None
+    block_line = 0
+    in_boxes = False
+    para = []
+
+    def fail(lineno, msg):
+        raise ContentError("%s:%d: %s" % (source, lineno, msg))
+
+    def end_para():
+        if para:
+            block.texts.append(" ".join(para))
+            para.clear()
+
+    for lineno, raw in enumerate(lines, 1):
+        line = raw.strip()
+        if block is None:
+            if not line:
+                continue
+            if line.startswith("# ") and title is None and not blocks:
+                title = line[2:].strip()
+            elif line.startswith(":::"):
+                block, in_boxes = parse_opener(line[3:].split(), lambda m: fail(lineno, m))
+                block_line = lineno
+            else:
+                fail(lineno, "Text außerhalb eines ':::'-Blocks")
+            continue
+
+        if line == ":::":
+            end_para()
+            if in_boxes and block.stage == "lists":
+                fail(lineno, "'---' fehlt vor dem Text")
+            if block.stage == "run" and (block.texts or block.boxes):
+                fail(lineno, "'::: run' darf keinen Inhalt haben")
+            if block.stage != "run" and not block.texts:
+                fail(lineno, "Block ohne Text")
+            blocks.append(block)
+            block = None
+        elif in_boxes:
+            parse_box_line(block, line, lambda m: fail(lineno, m))
+            if line == "---":
+                if not block.boxes:
+                    fail(lineno, "'::: lists' ohne Kasten")
+                in_boxes = False
+        elif not line:
+            end_para()
+        else:
+            para.append(line)
+
+    if block is not None:
+        fail(block_line, "':::' fehlt am Ende des Blocks")
+    return Chapter(title, blocks)
+
+
+def parse_opener(words, fail):
+    if not words or words[0] not in STAGES:
+        fail("unbekannter Block, erlaubt: %s" % ", ".join(STAGES))
+    block = Block(words[0])
+    for word in words[1:]:
+        if block.stage == "run" and block.action is None and word in ACTIONS:
+            block.action = word
+        elif word.startswith("when=") and word[5:] in WHEN:
+            block.when = word[5:]
+        elif word == "end":
+            block.end = True
+        elif word == "finished":
+            block.finished = True
+        else:
+            fail("unbekannte Option '%s'" % word)
+    if block.stage == "run" and block.action is None:
+        fail("'::: run' braucht eine Aktion: %s" % ", ".join(ACTIONS))
+    return block, block.stage == "lists"
+
+
+def parse_box_line(block, line, fail):
+    if not line or line == "---":
+        return
+    m = _BOX.match(line)
+    if m:
+        title, ref = m.groups()
+        block.boxes.append(Box(title, [], False, ref))
+        return
+    if not block.boxes:
+        fail("Eintrag vor der ersten '##'-Überschrift")
+    box = block.boxes[-1]
+    num = _NUMBERED.match(line)
+    if num:
+        item, numbered = num.group(1), True
+    elif line.startswith("- "):
+        item, numbered = line[2:], False
+    else:
+        fail("Eintrag muss mit '- ' oder '1. ' beginnen (oder fehlt '---' vor dem Text?)")
+    if box.items and box.numbered != numbered:
+        fail("'- ' und '1. ' im selben Kasten gemischt")
+    box.items.append(item.strip())
+    box.numbered = numbered
+
+
+def resolve_boxes(chapters, step_item):
+    """Fuellt wiederverwendete Kaesten ({#id} ohne Eintraege) und die Schrittliste."""
+    titles = [ch.title for ch in chapters if ch.title]
+    known = {STEPS_ID: Box("", [step_item.format(title=t) for t in titles], True)}
+    for ch in chapters:
+        for block in ch.blocks:
+            for box in block.boxes:
+                if box.ref is None:
+                    continue
+                if box.items:
+                    if box.ref in known:
+                        raise ContentError("Kasten {#%s} doppelt definiert" % box.ref)
+                    known[box.ref] = box
+                elif box.ref in known:
+                    box.items = known[box.ref].items
+                    box.numbered = known[box.ref].numbered
+                    box.title = box.title or known[box.ref].title
+                else:
+                    raise ContentError("Kasten {#%s} wird verwendet, bevor er definiert ist"
+                                       % box.ref)
+            if any(not box.title for box in block.boxes):
+                raise ContentError("Kasten ohne Titel")
+    return chapters

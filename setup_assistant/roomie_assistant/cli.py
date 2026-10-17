@@ -12,6 +12,7 @@ import os
 import sys
 import traceback
 
+from .i18n import Locale
 from .ui.assistant import Assistant
 from .ui.terminal import Keyboard, Screen, enable_vt_mode, supports_truecolor
 from .ui.theme import MONO_THEME, make_grey_theme
@@ -20,33 +21,34 @@ TEMPO = {"schnell": 0.008, "mittel": 0.022, "langsam": 0.045}
 
 
 def main():
-    parser = argparse.ArgumentParser(prog="roomie-assistant",
-                                     description="roomie-Assistent (Prototyp)")
+    locale = Locale()
+    t = locale.ui
+    parser = argparse.ArgumentParser(prog="roomie-assistant", description=t("cli.description"))
     parser.add_argument("--tempo", choices=TEMPO, default="mittel",
-                        help="Textgeschwindigkeit (Standard: mittel)")
+                        help=t("cli.tempo_help"))
     parser.add_argument("--farben", choices=("grau", "aus"),
                         default="aus" if os.environ.get("NO_COLOR") else "grau",
-                        help="Farbschema (Standard: grau)")
-    parser.add_argument("--kapitel", type=int, choices=range(5), default=0,
-                        help="direkt bei Schritt N beginnen (0 = Begrüßung)")
+                        help=t("cli.farben_help"))
+    parser.add_argument("--kapitel", type=int, choices=range(len(locale.step_titles) + 1),
+                        default=0,
+                        help=t("cli.kapitel_help"))
     parser.add_argument("--fehler", action="store_true",
-                        help="fehlgeschlagene Konvertierung simulieren")
+                        help=t("cli.fehler_help"))
     args = parser.parse_args()
 
     if not (sys.stdin.isatty() and sys.stdout.isatty()):
-        print("Bitte starte den roomie-Assistenten direkt in einem Terminal-Fenster.")
+        print(t("cli.not_a_tty"))
         return 1
     if not enable_vt_mode():
-        print("Dieses Terminal unterstützt keine Farben/Animationen (Windows 10 oder neuer "
-              "benötigt).")
+        print(t("cli.no_vt"))
         return 1
 
     theme = make_grey_theme(supports_truecolor()) if args.farben == "grau" else MONO_THEME
     try:
         with Keyboard() as kb, Screen():
-            Assistant(kb, theme, TEMPO[args.tempo], args.fehler).run(args.kapitel)
+            Assistant(kb, theme, TEMPO[args.tempo], args.fehler, locale).run(args.kapitel)
     except KeyboardInterrupt:
-        print("Bis bald! Starte mich einfach nochmal, wenn Du weitermachen möchtest.")
+        print(t("cli.goodbye"))
         return 130
     return 0
 

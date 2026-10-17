@@ -1,0 +1,84 @@
+import pytest
+
+from roomie_assistant.content import ContentError, parse_chapter, resolve_boxes
+
+SAMPLE = """\
+<!-- Kommentar
+     ueber zwei Zeilen -->
+# Titel
+
+::: mascot
+Erste Zeile
+geht hier weiter.
+
+Zweiter Text.
+:::
+
+::: lists
+## KASTEN {#k}
+1. eins
+2. zwei
+
+## ANDERS
+- a
+---
+Text.
+:::
+
+::: run convert
+:::
+
+::: convert when=fail end
+Schade.
+:::
+
+::: lists finished
+## {#k}
+---
+Nochmal.
+:::
+"""
+
+
+def test_parse_sample():
+    ch = parse_chapter(SAMPLE)
+    assert ch.title == "Titel"
+    mascot, lists, run, conv, again = ch.blocks
+    assert mascot.stage == "mascot"
+    assert mascot.texts == ["Erste Zeile geht hier weiter.", "Zweiter Text."]
+    assert [(b.title, b.items, b.numbered) for b in lists.boxes] == [
+        ("KASTEN", ["eins", "zwei"], True), ("ANDERS", ["a"], False)]
+    assert lists.texts == ["Text."]
+    assert (run.stage, run.action, run.texts) == ("run", "convert", [])
+    assert (conv.when, conv.end, conv.finished) == ("fail", True, False)
+    assert again.finished and again.boxes[0].ref == "k" and again.boxes[0].items == []
+
+
+def test_resolve_reuses_boxes_and_builds_step_list():
+    chapters = [parse_chapter("::: lists\n## SCHRITTE {#steps}\n---\nHallo.\n:::\n"),
+                parse_chapter(SAMPLE)]
+    resolve_boxes(chapters, "Schritt: {title}")
+    assert chapters[0].blocks[0].boxes[0].items == ["Schritt: Titel"]
+    reused = chapters[1].blocks[-1].boxes[0]
+    assert (reused.title, reused.items, reused.numbered) == ("KASTEN", ["eins", "zwei"], True)
+
+
+@pytest.mark.parametrize("text, line, message", [
+    ("Hallo\n", 1, "außerhalb"),
+    ("::: mascot\nText\n", 1, "fehlt am Ende"),
+    ("::: bubble\nText\n:::\n", 1, "unbekannter Block"),
+    ("::: mascot laut\nText\n:::\n", 1, "unbekannte Option"),
+    ("::: mascot\n:::\n", 2, "ohne Text"),
+    ("::: lists\n## K\n- a\nText\n:::\n", 4, "'- ' oder '1. '"),
+    ("::: lists\n## K\n- a\n:::\n", 4, "'---' fehlt"),
+    ("::: lists\n## K\n- a\n1. b\n---\nT\n:::\n", 4, "gemischt"),
+    ("::: run\n:::\n", 1, "Aktion"),
+])
+def test_errors_name_file_and_line(text, line, message):
+    with pytest.raises(ContentError, match=r"^x\.md:%d: .*%s" % (line, message)):
+        parse_chapter(text, "x.md")
+
+
+def test_unknown_box_reference():
+    with pytest.raises(ContentError, match="bevor er definiert"):
+        resolve_boxes([parse_chapter("::: lists\n## {#nope}\n---\nT\n:::\n")], "{title}")
