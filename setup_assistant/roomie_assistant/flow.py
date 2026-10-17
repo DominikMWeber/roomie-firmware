@@ -1,7 +1,6 @@
 """Kapiteltexte (siehe i18n/content) als Folge einzelner Seiten."""
 
 from .ui.canvas import parse_markup, wrap_tokens
-from .ui.layout import TEXT_LINES, TEXT_W
 
 MASCOT = ("mascot",)
 CONVERT = ("convert",)
@@ -14,15 +13,17 @@ def lists(*boxes):
 class Script:
     """Baut die lineare Seitenfolge; jede Seite = ein Gespraechsbalken voll Text."""
 
-    def __init__(self):
+    def __init__(self, layout):
+        self.layout = layout
         self.entries = []
 
     def say(self, step, stage, *texts, when=None, end=False, finished=False):
         for text in texts:
-            lines = wrap_tokens(parse_markup(text), TEXT_W)
-            for k in range(0, len(lines), TEXT_LINES):
+            lines = wrap_tokens(parse_markup(text), self.layout.text_w)
+            per_page = self.layout.text_lines
+            for k in range(0, len(lines), per_page):
                 self.entries.append({"kind": "page", "step": step, "stage": stage,
-                                     "lines": lines[k:k + TEXT_LINES], "wipe": False,
+                                     "lines": lines[k:k + per_page], "wipe": False,
                                      "when": when, "end": False, "finished": finished})
         if end:
             self.entries[-1]["end"] = True
@@ -35,8 +36,9 @@ class Script:
         self.entries.append({"kind": "convert", "step": step})
 
 
-def build_script(locale):
-    s = Script()
+def build_script(locale, layout):
+    """Seitenfolge fuer eine Bildschirmgroesse (der Umbruch haengt von ihr ab)."""
+    s = Script(layout)
     step = 0
     for chapter in locale.chapters:
         if chapter.title:

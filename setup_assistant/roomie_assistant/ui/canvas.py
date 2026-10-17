@@ -108,7 +108,8 @@ class Canvas:
         if title:
             self.put(top, left + 2, " %s " % title, "bg" if single else "title")
 
-    def render(self, theme):
+    def render(self, theme, left=0, top=0):
+        """ANSI-Ausgabe des ganzen Bildes, mit der linken oberen Ecke bei (left, top)."""
         out = []
         for r in range(self.height):
             cur = None
@@ -121,4 +122,7 @@ class Canvas:
                 parts.append(self.chars[r][c])
             parts.append(RESET + "\x1b[K")
             out.append("".join(parts))
-        return "\x1b[H" + "\n".join(out)
+        if left == top == 0:
+            return "\x1b[H" + "\n".join(out)
+        return "".join("\x1b[%d;%dH%s" % (top + r + 1, left + 1, line)
+                       for r, line in enumerate(out))
