@@ -16,6 +16,8 @@ You've already completed the very first step: running this script with Python. W
 
 ---
 To get started, you'll need the following:
+
+Press ENTER as soon as you have everything ready.
 :::
 
 ::: lists

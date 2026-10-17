@@ -98,6 +98,11 @@ handling works, that Backspace arrives as `\x08`, and that language detection vi
 - **"Nerdy" progress bar** (wording from the spec): one HP-bar-style `KONV:[████░░░]` per file,
   plus a current-phase line (decode → resample 16 kHz → downmix mono → normalize → write s16le)
   and a scrolling hex-dump line.
+- **"Press ENTER when done" rule (user decision):** wherever the user has to *do* something, the
+  info box stays on the stage and the dialog box ends with its own page "Drücke ENTER, sobald
+  …" — a sentence specific to that task (e.g. "sobald Deine 5 Klangdateien in diesem Ordner
+  liegen"), never a generic "sobald Du damit fertig bist". Enforced per chapter by
+  `test_every_chapter_waits_for_enter_with_its_info_visible`.
 - `**bold**` and `*italic*` in texts both render as inverted highlights. They are **not**
   uppercased, because file names like `in.raw` must keep their case.
 

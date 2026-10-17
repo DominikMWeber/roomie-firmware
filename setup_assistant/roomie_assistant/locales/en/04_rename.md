@@ -28,7 +28,7 @@ So that I can match your sound files to their functions, they need very specific
 - Copy the .raw sound files onto both SD cards
 
 ---
-Press ENTER as soon as you're done.
+Press ENTER as soon as you have renamed the sound files and copied them onto both SD cards.
 :::
 
 ::: mascot finished end

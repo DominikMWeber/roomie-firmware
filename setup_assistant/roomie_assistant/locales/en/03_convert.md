@@ -32,7 +32,7 @@ the maximum range.
 ---
 If you'd like me to do the conversion for you, follow these steps:
 
-Press ENTER as soon as you're done.
+Press ENTER as soon as your 5 sound files are in this folder.
 :::
 
 ::: run convert

@@ -33,7 +33,7 @@ maximale Lautstärke jeder Klangdatei bei ca. 50%-60% des maximalen Wertebereich
 ---
 Wenn ich die Umwandlung für Dich erledigen soll, befolge die nachfolgenden Schritte:
 
-Drücke ENTER, sobald Du damit fertig bist.
+Drücke ENTER, sobald Deine 5 Klangdateien in diesem Ordner liegen.
 :::
 
 ::: run convert

@@ -113,3 +113,13 @@ def test_choose_language(monkeypatch, env, requested, expected):
     for var, value in env.items():
         monkeypatch.setenv(var, value)
     assert i18n.choose(requested) == expected
+
+
+@pytest.mark.parametrize("lang", LANGS)
+def test_every_chapter_waits_for_enter_with_its_info_visible(lang):
+    # Regel: Muss der Nutzer etwas tun, steht der Infokasten unten und oben ein passender Satz
+    # "Drücke ENTER, sobald ..." - als eigene Seite am Ende des Blocks.
+    for chapter in Locale(lang).chapters:
+        # (jeder Text eines Blocks beginnt ohnehin auf einer neuen Seite)
+        assert any(b.stage == "lists" and "ENTER" in b.texts[-1] for b in chapter.blocks), \
+            chapter.title or "Begrüßung"

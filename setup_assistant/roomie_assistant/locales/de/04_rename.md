@@ -30,7 +30,7 @@ Namen besitzen:
 - Kopiere die Klangdateien im .raw-Format auf beide SD-Karten
 
 ---
-Drücke ENTER, sobald Du damit fertig bist.
+Drücke ENTER, sobald Du die Klangdateien umbenannt und auf beide SD-Karten kopiert hast.
 :::
 
 ::: mascot finished end
