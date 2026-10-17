@@ -30,6 +30,8 @@ bestimmte Namen bekommen:
 - Kopiere die Klangdateien im .raw-Format auf beide SD-Karten
 
 ---
+Jetzt bist Du dran: Benenne die Klangdateien wie unten beschrieben um und kopiere sie auf
+beide SD-Karten!\
 Hast Du die Klangdateien umbenannt und auf beide SD-Karten kopiert?
 :::
 

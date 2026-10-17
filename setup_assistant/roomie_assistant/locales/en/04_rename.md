@@ -28,6 +28,8 @@ So that I can match your sound files to their functions, they'll need very speci
 - Copy the .raw sound files onto both SD cards
 
 ---
+Now it's your turn: rename the sound files as described below and copy them onto both SD
+cards!\
 Have you renamed the sound files and copied them onto both SD cards?
 :::
 

@@ -30,7 +30,7 @@ about 50%-60% of the maximum range.
 2. Please make sure that the folder contains nothing except the 5 sound files and this assistant.
 
 ---
-If you'd like me to do the conversion for you, follow these steps:\
+Now it's your turn: if you'd like me to do the conversion for you, follow the steps below!\
 Are your 5 sound files in this folder?
 :::
 

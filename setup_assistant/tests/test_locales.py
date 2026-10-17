@@ -5,7 +5,7 @@ import string
 import pytest
 
 from roomie_assistant import i18n
-from roomie_assistant.flow import build_script
+from roomie_assistant.flow import build_script, menu_width
 from roomie_assistant.i18n import DEFAULT_LANG, Locale
 from roomie_assistant.ui.assistant import Assistant
 from roomie_assistant.ui.canvas import parse_markup, wrap_tokens
@@ -128,13 +128,20 @@ def test_choose_language(monkeypatch, env, requested, expected):
 def test_every_chapter_has_one_task_ending_with_a_question(lang):
     # Regel: Was der Nutzer tun muss, steht in einem Aufgaben-Kasten (::: task). Die Textseite
     # dazu endet mit einer Bestaetigungsfrage ("Hast Du ...?") in einer eigenen Zeile ("\" im
-    # .md); danach kommt die JA/NEIN-Auswahl. ENTER-Aufforderungen gibt es in den Texten
-    # nirgends mehr: Weiter zeigt das blinkende ▼, Aufgaben bestaetigt die Auswahl.
-    for chapter in Locale(lang).chapters:
+    # .md); davor fordert sie ausdruecklich dazu auf, die Aufgabe/Schritte unten zu erledigen
+    # ("Jetzt bist Du dran: ..."), alles auf einer Seite neben der JA/NEIN-Auswahl.
+    # ENTER-Aufforderungen gibt es in den Texten nirgends mehr: Weiter zeigt das blinkende ▼,
+    # Aufgaben bestaetigt die Auswahl.
+    locale = Locale(lang)
+    confirm_w = TEXT_W - menu_width(locale) - 1
+    for chapter in locale.chapters:
         tasks = [b for b in chapter.blocks if b.stage == "task"]
         assert len(tasks) == 1, chapter.title or "Begrüßung"
         last = tasks[0].texts[-1]
-        assert last.split("\n")[-1].endswith("?"), last
+        *instruction, question = last.split("\n")
+        assert question.endswith("?"), last
+        assert instruction and not instruction[-1].endswith("?"), "Aufforderung fehlt: %r" % last
+        assert len(wrap_tokens(parse_markup(last), confirm_w)) <= TEXT_LINES, last
         for block in chapter.blocks:
             assert not any("ENTER" in text for text in block.texts), block.texts
 

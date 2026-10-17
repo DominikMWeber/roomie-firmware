@@ -46,5 +46,7 @@ ready.
 > Allowed formats: **MP3, WAV, FLAC, OGG, AAC, M4A**
 
 ---
+Now it's your turn: find 5 sound files as described below and save them on your
+computer!\
 Do you have all 5 sounds as files on your computer?
 :::

@@ -32,7 +32,8 @@ Wertebereichs befindet.
 2. Achte bitte darauf, dass sich außer den 5 Klangdateien und diesem Assistenten keine weiteren Inhalte und Dateien im Ordner befinden.
 
 ---
-Wenn ich die Umwandlung für Dich erledigen soll, befolge die nachfolgenden Schritte:\
+Jetzt bist Du dran: Wenn ich die Umwandlung für Dich erledigen soll, befolge die Schritte
+unten!\
 Liegen Deine 5 Klangdateien in diesem Ordner?
 :::
 

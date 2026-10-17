@@ -22,6 +22,6 @@ SD-Karten die gleiche Sprache sprechen.
 8. Entferne die SD-Karte aus dem Kartenlesegerät
 
 ---
-Befolge die nachfolgenden Schritte für beide SD-Karten:\
+Jetzt bist Du dran: Befolge die Schritte unten für beide SD-Karten!\
 Hast Du beide SD-Karten erfolgreich formatiert?
 :::

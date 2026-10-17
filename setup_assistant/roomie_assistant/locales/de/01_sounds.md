@@ -47,5 +47,7 @@ und starte den roomie-Assistenten nochmal neu, wenn Du so weit bist.
 > Erlaubte Formate: **MP3, WAV, FLAC, OGG, AAC, M4A**
 
 ---
+Jetzt bist Du dran: Besorg Dir 5 Klangdateien wie unten beschrieben und speichere sie auf
+Deinem Computer!\
 Hast Du alle 5 Klänge als Dateien auf Deinem Computer?
 :::

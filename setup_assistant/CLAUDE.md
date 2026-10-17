@@ -116,6 +116,10 @@ handling works, that Backspace arrives as `\x08`, and that language detection vi
   phrased as a preview ("In diesem Schritt wirst Du Dir gleich …", "Als Nächstes müssen wir
   gleich …", "Die Klangdateien müssen später …"), never as an imperative, so the user only feels
   asked to act on a task page.
+- **Every task page tells the user to act (user decision):** its text starts the instruction
+  with the fixed cue **"Jetzt bist Du dran:"** ("Now it's your turn:") plus a task-specific
+  request that points at the box below ("… befolge die Schritte unten!"). Info pages never use
+  that cue.
 - **JA/NEIN confirmation at the end of every task (user decision):** the text page that belongs
   to a task ends with a task-specific question on its own line ("Hast Du beide SD-Karten
   erfolgreich formatiert?", a trailing `\` in the `.md` forces the break), and a Pokémon-style
@@ -126,7 +130,8 @@ handling works, that Backspace arrives as `\x08`, and that language detection vi
   (`menu_width()`) so text never runs under the box. No "Drücke ENTER …" on task pages (the
   menu replaces it); a plain-text "Hast Du …? Dann drücke ENTER" version was tried first and
   rejected by the user. Never next to an info box. Enforced by
-  `test_every_chapter_has_one_task_ending_with_a_question` and
+  `test_every_chapter_has_one_task_ending_with_a_question` (instruction before the question,
+  everything on one page beside the box) and
   `test_confirm_pages_keep_text_clear_of_the_menu`.
 - **No "Drücke ENTER" prompts in the texts at all (user decision):** the blinking ▼ says
   "continue", the JA/NEIN box confirms tasks, and the welcome's hint row teaches ENTER/BACKSPACE.
