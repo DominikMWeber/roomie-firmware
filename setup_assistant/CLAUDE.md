@@ -4,12 +4,24 @@ End-user helper scripts that ship alongside the firmware (not part of the Platfo
 Currently one: the `roomie_assistant` package, a terminal assistant that walks a user through
 preparing their roomie's SD cards and sound files.
 
-**Roadmap** (approved plan, phases done in order): 1. ✔ package/module split, 2. ✔ texts moved to
-`locales/de/*.md` (one file per chapter, not per page — pages only exist after wrapping) +
-`ui.toml`, 3. ✔ English + language selection, 4. real conversion via PyAV, 5. firmware flasher (esptool, firmware files
-bundled in the assistant ZIP, flashed as separate images at their offsets so `nvs` survives),
+**Roadmap** (approved plan, phases done in order, on branch `feature/setup-assistant-i18n`):
+1. ✔ package/module split
+2. ✔ texts moved to `locales/de/*.md` (one file per chapter, not per page — pages only exist
+   after wrapping) + `ui.toml`
+3. ✔ English + language selection
+4. real conversion via PyAV (`av` wheels bundle FFmpeg; `av.AudioResampler(format="s16",
+   layout="mono", rate=16000)`, then peak-normalize to ~55 %); keep the simulation as an option
+5. firmware flasher as the last chapter: esptool's Python API, firmware files bundled in the
+   assistant ZIP by CI (`bootloader.bin` 0x0, `partitions.bin` 0x8000, `ota_data_initial.bin`
+   0xe000, app 0x10000 + a `flash.json`), flashed as **separate images, not `merge-bin`** (that
+   pads gaps with 0xFF and would wipe `nvs` at 0x9000 = WiFi credentials). Port detection via
+   `serial.tools.list_ports` for both USB-UART bridges (CP210x/CH34x/FTDI) and the S3's native
+   USB-CDC (`303A:1001`). The German chapter text is written by the user.
 6. delivery as ZIP + `start-windows.bat`/`start-mac-linux.sh` that install uv if missing and run
-`uv run --frozen roomie-assistant`.
+   `uv run --frozen roomie-assistant`; a release workflow builds the ZIP
+
+**Paused after phase 3** (2026-10-17): the user is testing the assistant as it stands. Don't
+start phase 4 until they say so; fold their test feedback in first.
 
 ## Files
 
@@ -21,7 +33,7 @@ bundled in the assistant ZIP, flashed as separate images at their offsets so `nv
   `content.py`'s docstring) and `ui.toml` (short UI strings: hints, header, conversion phases,
   CLI help). Missing keys/chapters in a language fall back to `de`. File names are English and
   identical across languages.
-- `roomie_assistant/` — the prototype implementing that spec (see "Architecture").
+- `roomie_assistant/` — the assistant itself (see "Architecture"); `tests/` — pytest.
 - `pyproject.toml`, `.python-version`, `uv.lock` (tracked) — uv project; run with
   `uv run roomie-assistant`, or without uv via `python -m roomie_assistant`. Re-run `uv lock`
   after changing dependencies. uv installs the package editable, so `APP_DIR` stays this folder.
@@ -29,22 +41,25 @@ bundled in the assistant ZIP, flashed as separate images at their offsets so `nv
   smile). `roomie-companions2.png` (two figures: dark robot + blob) was the earlier reference and
   is **no longer used** for the mascot.
 - `TODO_*` (empty files, names are the notes) — user's open ideas, not yet acted on: be less
-  hand-holding (e.g. SD formatting), a firmware flasher in the same style, and a start-screen
-  option to only flash or only convert.
+  hand-holding (e.g. SD formatting), a firmware flasher in the same style (= phase 5), and a
+  start-screen option to only flash or only convert (= another chapter order in `flow.py`).
+  `TODO_Musik` + the untracked `NotJamMusicPack_ogg/`/`*.ogg`/`*.zip` files: background music,
+  **parked by the user** — don't work on it, don't commit those files.
 
 ## Status: prototype
 
 User guidance and design language only. **Sound conversion is simulated** (fake progress bars,
-box titled `KONVERTIERUNG · SIMULATION`, no files written). Real conversion target, per the spec
+box titled `KONVERTIERUNG · SIMULATION`, no files written). Real conversion target, per the texts
 and firmware: `.raw`, PCM signed 16-bit, mono, 16 kHz (the firmware's system rate), peak
 normalized to ~50–60 % of full scale. Output names: `in.raw`, `out.raw`, `startup.raw`,
 `reject.raw`, `notify.raw`. Input formats: MP3, WAV, FLAC, OGG, AAC, M4A. Exactly 5 input files
 expected in the assistant's folder (`APP_DIR` in `roomie_assistant/__init__.py` = the folder
 containing the package, i.e. the ZIP root).
 
-**Not yet tested on real Windows**, the main target (the spec talks about Windows Explorer and
+**Not yet tested on real Windows**, the main target (the texts talk about Windows Explorer and
 "Dieser PC"). Only tested on Linux via a pty harness. In particular, check that `msvcrt` key
-handling works and that Backspace arrives as `\x08`.
+handling works, that Backspace arrives as `\x08`, and that language detection via
+`GetUserDefaultUILanguage()` picks the right language.
 
 ## Hard constraints
 
@@ -55,8 +70,9 @@ handling works and that Backspace arrives as `\x08`.
 - Must work in the Windows console (Win10+): VT mode is enabled via `SetConsoleMode` with
   `ENABLE_VIRTUAL_TERMINAL_PROCESSING`. A double-click start keeps the window open on a crash.
 - Stick to glyphs present in Consolas/CP437: `╔═╗║╚╝ ▀▄█░▓ ► ◄ ▼ ■ ·`. Avoid emoji, `…`, `●`, `▶`.
-- Screen is a fixed 64×23 grid plus a hint row (fits 80×24). Smaller terminals get a "Fenster zu
-  klein" message instead of garbage.
+- Screen is a fixed 64×23 grid plus a hint row (fits 80×24). Smaller terminals get a "window too
+  small" message (`screen.too_small`) instead of garbage. The stage is 15 rows; the German
+  step-4 screen (two boxes) already uses all 15.
 
 ## Design language (user decisions)
 
@@ -67,7 +83,8 @@ handling works and that Backspace arrives as `\x08`.
   and highlights are inverted. `--colors off` is a monochrome fallback, and `NO_COLOR` is
   honored. Truecolor is used on Windows or when `COLORTERM=truecolor`, otherwise 256 colors.
 - **Layout:** the dialog box sits at the **top** of the screen (user request). The header text
-  (`ROOMIE-ASSISTENT`, `SCHRITT n/4 [■■··]`) lives in the box's top border. Below it is the
+  (`ROOMIE-ASSISTENT`, `SCHRITT n/4 [■■··]`; the step count comes from the number of chapters)
+  lives in the box's top border. Below it is the
   "stage": the mascot, info boxes (lists from the spec, shown like Pokémon menus while the
   matching text is read), a step title card, or the conversion screen.
 - **Mascot:** a pixel sprite, not ASCII art. The user wanted it "more defined, closer to the
@@ -88,15 +105,16 @@ handling works and that Backspace arrives as `\x08`.
 
 Modules: `cli.py` (argparse, `run()` entry point), `i18n.py` (`Locale`: loads `ui.toml` +
 chapters, `locale.ui("hint.nav", ...)`), `content.py` (chapter `.md` parser → `Chapter`/`Block`/
-`Box`, resolves reused boxes `{#id}` and the generated `{#steps}` list), `flow.py` (the page list), `steps/convert.py`
-(sound file lookup; real conversion goes here, no UI code), `ui/layout.py` (screen grid),
+`Box`, resolves reused boxes `{#id}` and the generated `{#steps}` list), `flow.py` (the page
+list), `steps/convert.py` (sound file lookup; real conversion goes here, no UI code),
+`ui/layout.py` (screen grid),
 `ui/theme.py`, `ui/sprites.py`, `ui/canvas.py` (markup, wrapping, `Canvas`),
 `ui/terminal.py` (`Keyboard`, `Screen`, VT mode), `ui/assistant.py` (`Assistant`). Rule:
 `steps/*` never touch the terminal; `ui/*` knows nothing about audio/esptool details.
 
 - `build_script(locale)` turns the chapters into a **flat list of pages** (one `say()` per
-  `:::` block; a chapter's `# title` becomes `chapter(n)`, `::: run convert` becomes `convert`). One page is one dialog box full
-  of text, plus the stage to show. Long texts are split into several pages automatically. Special
+  `:::` block; a chapter's `# title` becomes `chapter(n)`, `::: run convert` becomes `convert`).
+  One page is one dialog box full of text, plus the stage to show. Long texts are split into several pages automatically. Special
   entries: `chapter(n)` (title card, `wipe`), `convert` (runs the simulation), pages with
   `when="ok"/"fail"` (shown depending on the conversion result) and `end=True` (ENTER exits).
 - `Assistant.run()` walks that list. **Backspace = one page back** (the user said "previous step";
@@ -138,11 +156,12 @@ chapters, `locale.ui("hint.nav", ...)`), `content.py` (chapter `.md` parser → 
 
 - **Unit tests:** `uv run pytest` — `.md` parser (incl. error messages with file:line), and per
   language: UI keys/placeholders and chapter structure match `de`, only CP437 glyphs (plus `►◄▼`,
-  which Python's cp437 codec maps to control chars), step titles fit the screen.
+  which Python's cp437 codec maps to control chars), step titles fit the screen, every page's
+  stage fits (each page is actually composed), language detection. Run them after any text
+  edit — they're the translator's safety net.
 - **Refactoring check:** before moving code or texts, dump all pages and `compose()` canvases
   (chars, styles and `render()` output, for every theme) to JSON, and diff after. Phases 1 and 2
   were verified byte-identical this way.
-
 - **Layout:** import the package with `sys.dont_write_bytecode = True` (otherwise `__pycache__`
   lands in this folder). Build an `Assistant(None, theme, 0, False, Locale())`, set
   `page`/`reveal`/`stage`, and dump `compose().chars` as text. Or render the canvas to a PNG with
