@@ -5,6 +5,7 @@ import shutil
 import sys
 import time
 
+from ..content import FLOWS
 from ..flow import CONVERT, MASCOT, build_script, menu_width
 from ..steps.convert import find_sound_files
 from .canvas import Canvas, parse_markup, plain, wrap_tokens
@@ -17,7 +18,9 @@ class Assistant:
         self.kb = keyboard
         self.locale = locale
         self.t = locale.ui
-        self.total = len(locale.step_titles)
+        self.flow = "full"              # gewaehlter Ablauf (content.FLOWS)
+        self.choice = 0                 # markierter Eintrag im Startmenue
+        self.total = 0                  # Anzahl Schritte des Ablaufs
         self.theme = theme
         self.delay = char_delay
         self.simulate_failure = simulate_failure
@@ -108,7 +111,9 @@ class Assistant:
         elif kind == "lists":
             self.draw_lists(cv, self.stage[1])
         elif kind == "card":
-            self.draw_card(cv, self.stage[1])
+            self.draw_card(cv, self.stage[1], self.stage[2])
+        elif kind == "choose":
+            self.draw_choose(cv)
         elif kind == "convert":
             self.draw_convert(cv, self.conv)
         elif kind == "wipe":
@@ -169,13 +174,24 @@ class Assistant:
                 cv.put_tokens(row + 1 + i, 4, line)
             row += len(body) + 2
 
-    def draw_card(self, cv, step):
+    def draw_choose(self, cv):
+        """Startmenue auf der Buehne: Ablauf waehlen (wie das Pokemon-Startmenue)."""
+        labels = [self.t("start_menu." + flow) for flow in FLOWS]
+        width = max(len(label) for label in labels) + 8
+        height = len(labels) * 2 + 1
+        top = STAGE_TOP + (STAGE_H - height) // 2
+        left = (W - width) // 2
+        cv.box(top, left, height, width, self.t("start_menu.title"))
+        for i, label in enumerate(labels):
+            marker = "► " if i == self.choice else "  "
+            cv.put(top + 1 + 2 * i, left + 3, marker + label)
+
+    def draw_card(self, cv, step, title):
         width = W - 4
         top = STAGE_TOP + (STAGE_H - 8) // 2
         cv.box(top, 2, 8, width)
         label = " %s " % self.t("chapter.card_label", n=step)
         cv.put(top + 2, (W - len(label)) // 2, label, "title")
-        title = self.locale.step_titles[step - 1]
         cv.put(top + 4, (W - len(title)) // 2, title)
         badges = "  ".join("■" if n <= step else "·" for n in range(1, self.total + 1))
         cv.put(top + 6, (W - len(badges)) // 2, badges, "dim")
@@ -251,6 +267,34 @@ class Assistant:
                 return key
             time.sleep(0.02)
 
+    def wait_menu(self):
+        """Startmenue: Ablauf mit Pfeiltasten waehlen, ENTER bestaetigt (setzt self.flow);
+        liefert 'enter' oder 'back'."""
+        flows = list(FLOWS)
+        self.choice = flows.index(self.flow)
+        self.hint = self.t("hint.choose")
+        self.kb.flush()                     # Tasten von vorher nicht als Auswahl werten
+        last = None
+        try:
+            while True:
+                state = (self.choice, int((time.monotonic() - self.t0) * 2))
+                if state != last:
+                    self.draw()
+                    last = state
+                key = self.kb.poll()
+                if self.too_small:          # nicht blind waehlen
+                    key = None
+                if key in ("up", "down"):
+                    self.choice = (self.choice + (1 if key == "down" else -1)) % len(flows)
+                elif key == "enter":
+                    self.flow = flows[self.choice]
+                    return "enter"
+                elif key == "back":
+                    return "back"
+                time.sleep(0.02)
+        finally:
+            self.hint = self.nav_hint()
+
     def wait_confirm(self):
         """Aufgabe mit JA bestaetigen (ENTER); liefert 'enter' oder 'back' (RUECKTASTE)."""
         self.menu = True
@@ -289,6 +333,7 @@ class Assistant:
     def show(self, entry, forward):
         """Zeigt eine Seite; liefert 'enter' oder 'back'."""
         self.step = entry["step"]
+        self.total = entry["total"]
         self.finished = entry["finished"]
         self.hint = self.nav_hint()
         if forward and entry["wipe"]:
@@ -308,6 +353,8 @@ class Assistant:
             self.reveal = sum(len(line) for line in self.page)
         if entry["confirm"]:
             return self.wait_confirm()
+        if entry["choose"]:
+            return self.wait_menu()
         return self.wait_key()
 
     def visible(self, entry):
@@ -315,7 +362,7 @@ class Assistant:
 
     def run(self, start_step):
         self.wait_key(self.compose_title, arrow=False, allow_back=False)
-        script = build_script(self.locale)
+        script = build_script(self.locale, self.flow)
         i = next(k for k, e in enumerate(script) if e["step"] >= start_step)
         forward = True
         while i < len(script):
@@ -337,6 +384,9 @@ class Assistant:
                 continue
             if entry["end"]:
                 return
+            if entry["choose"]:
+                # bis hierher ist die Seitenfolge in allen Ablaeufen gleich
+                script = build_script(self.locale, self.flow)
             forward = True
             i += 1
 

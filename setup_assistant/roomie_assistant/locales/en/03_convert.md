@@ -3,8 +3,8 @@
 
 # Convert your sounds to the right format with me!
 
-::: lists
-## TARGET FORMAT
+::: lists only=full
+## TARGET FORMAT {#target}
 - .raw
 - PCM
 - signed 16-bit
@@ -12,6 +12,12 @@
 
 ---
 You've successfully formatted both SD cards, well done! Now it gets a little more technical:
+roomie can't read your sound files just yet, because roomie needs them in the following format:
+:::
+
+::: lists only=convert
+## {#target}
+---
 roomie can't read your sound files just yet, because roomie needs them in the following format:
 :::
 
@@ -37,8 +43,14 @@ Are your 5 sound files in this folder?
 ::: run convert
 :::
 
-::: convert when=ok
+::: convert when=ok only=full
 Great! That worked. On to the last step!
+:::
+
+::: mascot when=ok only=convert finished end
+Great! That worked. Your sound files are now in this folder in .raw format.
+
+Have fun with roomie!
 :::
 
 ::: convert when=fail end

@@ -8,7 +8,11 @@ can read and play them!
 You've already completed the very first step: running this script with Python. Well done!
 :::
 
-::: task
+::: choose
+What would you like to do with me today?
+:::
+
+::: task only=full
 ## WHAT YOU NEED
 - 2x fully assembled roomies incl. USB cable
 - 2x SD card with at least 128 MB
@@ -20,13 +24,13 @@ ready!\
 Do you have everything ready?
 :::
 
-::: lists
+::: lists only=full
 ## YOUR 4 STEPS {#steps}
 
 ---
 These are the steps we'll do together in a moment, so that you can use your roomie:
 :::
 
-::: mascot
+::: mascot only=full
 Let's start with step 1!
 :::

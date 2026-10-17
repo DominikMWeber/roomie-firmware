@@ -3,8 +3,8 @@
 
 # Konvertiere mit mir Deine Klänge ins richtige Format!
 
-::: lists
-## ZIELFORMAT
+::: lists only=full
+## ZIELFORMAT {#target}
 - .raw
 - PCM
 - signed 16-bit
@@ -14,6 +14,13 @@
 Du hast beide SD-Karten erfolgreich formatiert, gut gemacht! Jetzt wird es noch ein bisschen
 technischer: Deine Klangdateien kann roomie leider noch nicht lesen, roomie benötigt die
 Klangdateien nämlich im folgenden Format:
+:::
+
+::: lists only=convert
+## {#target}
+---
+Deine Klangdateien kann roomie leider noch nicht lesen, roomie benötigt die Klangdateien nämlich
+im folgenden Format:
 :::
 
 ::: mascot
@@ -40,8 +47,14 @@ Liegen Deine 5 Klangdateien in diesem Ordner?
 ::: run convert
 :::
 
-::: convert when=ok
+::: convert when=ok only=full
 Super! Das hat geklappt. Weiter geht's mit dem letzten Schritt!
+:::
+
+::: mascot when=ok only=convert finished end
+Super! Das hat geklappt. Deine Klangdateien liegen jetzt im .raw-Format in diesem Ordner.
+
+Viel Spaß mit roomie!
 :::
 
 ::: convert when=fail end

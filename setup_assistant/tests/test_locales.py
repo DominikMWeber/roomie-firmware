@@ -5,6 +5,7 @@ import string
 import pytest
 
 from roomie_assistant import i18n
+from roomie_assistant.content import FLOWS
 from roomie_assistant.flow import build_script, menu_width
 from roomie_assistant.i18n import DEFAULT_LANG, Locale
 from roomie_assistant.ui.assistant import Assistant
@@ -13,8 +14,10 @@ from roomie_assistant.ui.layout import H, STAGE_H, STAGE_TOP, TEXT_LINES, TEXT_W
 from roomie_assistant.ui.theme import MONO_THEME
 
 LANGS = i18n.available()
-# Glyphen aus CP437, die Pythons cp437-Codec nicht abbildet (dort Steuerzeichen 0x10, 0x11, 0x1F)
-EXTRA_GLYPHS = "►◄▼"
+# Glyphen aus CP437, die Pythons cp437-Codec nicht abbildet (dort Steuerzeichen 0x10, 0x11, 0x1F,
+# 0x18, 0x19)
+PLACEHOLDERS = {"05_flash"}         # Kapitel ohne Aufgabe, bis ihr Inhalt fertig ist (Phase 5)
+EXTRA_GLYPHS = "►◄▼↑↓"
 
 
 def placeholders(text):
@@ -22,7 +25,7 @@ def placeholders(text):
 
 
 def structure(locale):
-    return [[(b.stage, b.action, b.when, b.end, b.finished,
+    return [[(b.stage, b.action, b.when, b.end, b.finished, b.only,
               [(len(box.items), box.numbered) for box in b.boxes])
              for b in ch.blocks] for ch in locale.chapters]
 
@@ -74,18 +77,20 @@ def test_titles_fit_on_screen(lang):
                  if box.ref == "steps")
     for item in steps.items:
         assert len(wrap_tokens(parse_markup(item), W - 4 - 4 - 3)) == 1, item
-    for key in ("hint.nav", "hint.confirm"):
+    for key in ("hint.nav", "hint.confirm", "hint.choose"):
         assert len(locale.ui(key) + "  " + locale.ui("hint.quit")) <= W - 2, key
 
 
+@pytest.mark.parametrize("flow", FLOWS)
 @pytest.mark.parametrize("lang", LANGS)
-def test_every_page_fits_its_stage(lang):
+def test_every_page_fits_its_stage(lang, flow):
     locale = Locale(lang)
     assistant = Assistant(None, MONO_THEME, 0, False, locale)
-    for entry in build_script(locale):
+    for entry in build_script(locale, flow):
         if entry["kind"] != "page":
             continue
         assistant.step, assistant.finished = entry["step"], entry["finished"]
+        assistant.total = entry["total"]
         assistant.hint = assistant.nav_hint()           # wie in Assistant.show()
         assistant.stage, assistant.page = entry["stage"], entry["lines"]
         assistant.reveal = sum(len(line) for line in entry["lines"])
@@ -101,6 +106,34 @@ def test_script_builds(lang):
     entries = build_script(Locale(lang))
     assert entries[-1]["end"] and entries[-1]["finished"]
     assert any(e["kind"] == "convert" for e in entries)
+
+
+@pytest.mark.parametrize("lang", LANGS)
+def test_flows_share_the_pages_up_to_the_start_menu(lang):
+    # Assistant.run() wechselt nach dem Startmenue die Seitenfolge, ohne den Index zu aendern
+    locale = Locale(lang)
+    scripts = {flow: build_script(locale, flow) for flow in FLOWS}
+    menu_at = [i for i, e in enumerate(scripts["full"]) if e.get("choose")]
+    assert len(menu_at) == 1
+    for flow, entries in scripts.items():
+        assert [e.get("choose") for e in entries].count(True) == 1, flow
+        strip = lambda e: {k: v for k, v in e.items() if k != "total"}
+        assert [strip(e) for e in entries[:menu_at[0] + 1]] == \
+            [strip(e) for e in scripts["full"][:menu_at[0] + 1]], flow
+
+
+@pytest.mark.parametrize("lang", LANGS)
+def test_steps_are_numbered_per_flow(lang):
+    locale = Locale(lang)
+    for flow, chapters in FLOWS.items():
+        entries = build_script(locale, flow)
+        cards = [e["stage"] for e in entries if e["kind"] == "page" and e["stage"][0] == "card"]
+        titled = [ch for ch in locale.flow_chapters(flow) if ch.title]
+        assert [c[1] for c in cards] == list(range(1, len(titled) + 1)), flow
+        assert [c[2] for c in cards] == [ch.title for ch in titled], flow
+        assert {e["total"] for e in entries} == {len(titled)}, flow
+        last = entries[-1]
+        assert last["end"], "%s endet nicht" % flow
 
 
 @pytest.mark.parametrize("env, requested, expected", [
@@ -134,15 +167,24 @@ def test_every_chapter_has_one_task_ending_with_a_question(lang):
     locale = Locale(lang)
     confirm_w = TEXT_W - menu_width(locale) - 1
     for chapter in locale.chapters:
-        tasks = [b for b in chapter.blocks if b.stage == "task"]
-        assert len(tasks) == 1, chapter.title or "Begrüßung"
-        last = tasks[0].texts[-1]
-        *instruction, question = last.split("\n")
-        assert question.endswith("?"), last
-        assert instruction and not instruction[-1].endswith("?"), "Aufforderung fehlt: %r" % last
-        assert len(wrap_tokens(parse_markup(last), confirm_w)) <= TEXT_LINES, last
         for block in chapter.blocks:
             assert not any("ENTER" in text for text in block.texts), block.texts
+    for flow in FLOWS:
+        for chapter in locale.flow_chapters(flow):
+            tasks = [b for b in chapter.blocks
+                     if b.stage == "task" and (not b.only or flow in b.only)]
+            if chapter.name in PLACEHOLDERS or (flow != "full" and not chapter.title):
+                assert not tasks, (flow, chapter.name)  # Begrüßung: Aufgabe nur im Komplettlauf
+                continue
+            assert len(tasks) == 1, (flow, chapter.name)
+            check_task_text(tasks[0].texts[-1], confirm_w)
+
+
+def check_task_text(last, confirm_w):
+    *instruction, question = last.split("\n")
+    assert question.endswith("?"), last
+    assert instruction and not instruction[-1].endswith("?"), "Aufforderung fehlt: %r" % last
+    assert len(wrap_tokens(parse_markup(last), confirm_w)) <= TEXT_LINES, last
 
 
 @pytest.mark.parametrize("lang", LANGS)
@@ -150,7 +192,7 @@ def test_confirm_pages_keep_text_clear_of_the_menu(lang):
     locale = Locale(lang)
     entries = [e for e in build_script(locale) if e["kind"] == "page"]
     confirm = [e for e in entries if e["confirm"]]
-    assert len(confirm) == len(locale.chapters)         # genau eine Frage je Kapitel
+    assert len(confirm) == len(FLOWS["full"])           # genau eine Frage je Kapitel
     assistant = Assistant(None, MONO_THEME, 0, False, locale)
     for entry in confirm:
         assistant.stage, assistant.page = entry["stage"], entry["lines"]
@@ -193,3 +235,17 @@ def test_title_screen_fits():
     chars = ["".join(row) for row in assistant.compose_title().chars]
     mascot_rows = [r for r in range(len(chars)) if "▀" in chars[r] or "█" in chars[r]]
     assert max(mascot_rows) < H - 1, "Maskottchen überdeckt 'DRÜCKE ENTER'"
+
+
+@pytest.mark.parametrize("keys, expected_flow, result", [
+    (["enter"], "full", "enter"),                       # erster Eintrag vorausgewählt
+    (["down", "enter"], "flash", "enter"),
+    (["down", "down", "enter"], "convert", "enter"),
+    (["up", "enter"], "convert", "enter"),              # ↑ springt vom ersten zum letzten
+    (["down", "back"], "full", "back"),                 # RÜCKTASTE: zurück, Ablauf bleibt
+])
+def test_wait_menu(monkeypatch, keys, expected_flow, result):
+    assistant = Assistant(FakeKeyboard(keys), MONO_THEME, 0, False, Locale(DEFAULT_LANG))
+    monkeypatch.setattr(assistant, "draw", lambda compose=None: None)
+    assert assistant.wait_menu() == result
+    assert assistant.flow == expected_flow

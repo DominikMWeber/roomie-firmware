@@ -9,7 +9,11 @@ Den allerersten Schritt hast Du bereits erfolgreich absolviert: Dieses Skript mi
 Python auszuführen. Gut gemacht!
 :::
 
-::: task
+::: choose
+Was möchtest Du heute mit mir erledigen?
+:::
+
+::: task only=full
 ## DAS BRAUCHST DU
 - 2x fertig aufgebaute roomies inkl. USB-Kabel
 - 2x SD-Karte mit mindestens 128 MB
@@ -20,7 +24,7 @@ Um loszulegen, brauchst Du die Dinge unten. Jetzt bist Du dran: Leg Dir bitte al
 Hast Du alles bereitgelegt?
 :::
 
-::: lists
+::: lists only=full
 ## DEINE 4 SCHRITTE {#steps}
 
 ---
@@ -28,6 +32,6 @@ Die folgenden Schritte werden wir gleich zusammen erledigen, damit Du Dein roomi
 kannst:
 :::
 
-::: mascot
+::: mascot only=full
 Lass' uns mit Schritt 1 beginnen!
 :::

@@ -71,10 +71,18 @@ class Locale:
             path = LOCALES_DIR / lang / name
             if not path.is_file():
                 path = LOCALES_DIR / DEFAULT_LANG / name
-            chapters.append(content.parse_chapter(path.read_text(encoding="utf-8"),
-                                                  "%s/%s" % (path.parent.name, name)))
-        self.chapters = content.resolve_boxes(chapters, self.texts["chapter.steplist_item"])
-        self.step_titles = [ch.title for ch in self.chapters if ch.title]
+            chapter = content.parse_chapter(path.read_text(encoding="utf-8"),
+                                            "%s/%s" % (path.parent.name, name))
+            chapter.name = Path(name).stem
+            chapters.append(chapter)
+        self.chapters = content.resolve_boxes(chapters, self.texts["chapter.steplist_item"],
+                                              content.FLOWS["full"])
+        # Schritte des kompletten Ablaufs (--chapter, Schrittliste der Begruessung)
+        self.step_titles = [ch.title for ch in self.chapters
+                            if ch.title and ch.name in content.FLOWS["full"]]
+
+    def flow_chapters(self, flow):
+        return [ch for ch in self.chapters if ch.name in content.FLOWS[flow]]
 
     def ui(self, key, **values):
         return self.texts[key].format(**values)

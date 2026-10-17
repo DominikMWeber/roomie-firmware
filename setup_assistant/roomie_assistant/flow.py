@@ -5,6 +5,7 @@ from .ui.layout import TEXT_LINES, TEXT_W
 
 MASCOT = ("mascot",)
 CONVERT = ("convert",)
+CHOOSE = ("choose",)
 
 
 def lists(*boxes):
@@ -17,7 +18,8 @@ class Script:
     def __init__(self):
         self.entries = []
 
-    def say(self, step, stage, *texts, when=None, end=False, finished=False, confirm_w=None):
+    def say(self, step, stage, *texts, when=None, end=False, finished=False, confirm_w=None,
+            choose=False):
         """confirm_w: letzte Seite endet mit dem JA-Kasten; ihr Text wird so schmal
         umgebrochen, dass er nicht unter den Auswahlkasten laeuft."""
         for n, text in enumerate(texts, 1):
@@ -27,14 +29,16 @@ class Script:
                 self.entries.append({"kind": "page", "step": step, "stage": stage,
                                      "lines": lines[k:k + TEXT_LINES], "wipe": False,
                                      "when": when, "end": False, "finished": finished,
-                                     "confirm": False})
+                                     "confirm": False, "choose": False})
         if end:
             self.entries[-1]["end"] = True
         if confirm_w:
             self.entries[-1]["confirm"] = True
+        if choose:                          # letzte Seite zeigt das Startmenue
+            self.entries[-1]["choose"] = True
 
-    def chapter(self, step, heading):
-        self.say(step, ("card", step), heading)
+    def chapter(self, step, title, heading):
+        self.say(step, ("card", step, title), heading)
         self.entries[-1]["wipe"] = True
 
     def convert(self, step):
@@ -46,15 +50,21 @@ def menu_width(locale):
     return 2 + 2 + len(locale.ui("choice.yes")) + 1
 
 
-def build_script(locale):
+def build_script(locale, flow="full"):
+    """Seitenfolge eines Ablaufs (content.FLOWS); Schritte werden je Ablauf durchgezaehlt.
+    Bis einschliesslich Startmenue ist sie fuer alle Ablaeufe gleich."""
     s = Script()
     confirm_w = TEXT_W - menu_width(locale) - 1
+    chapters = locale.flow_chapters(flow)
     step = 0
-    for chapter in locale.chapters:
+    for chapter in chapters:
         if chapter.title:
             step += 1
-            s.chapter(step, locale.ui("chapter.heading", n=step, title=chapter.title))
+            s.chapter(step, chapter.title,
+                      locale.ui("chapter.heading", n=step, title=chapter.title))
         for block in chapter.blocks:
+            if block.only and flow not in block.only:
+                continue
             if block.stage == "run":
                 s.convert(step)
                 continue
@@ -66,9 +76,14 @@ def build_script(locale):
                                 for k, box in enumerate(block.boxes)))
             elif block.stage == "convert":
                 stage = CONVERT
+            elif block.stage == "choose":
+                stage = CHOOSE
             else:
                 stage = MASCOT
             s.say(step, stage, *block.texts, when=block.when, end=block.end,
                   finished=block.finished,
-                  confirm_w=confirm_w if block.stage == "task" else None)
+                  confirm_w=confirm_w if block.stage == "task" else None,
+                  choose=block.stage == "choose")
+    for entry in s.entries:
+        entry["total"] = step               # Anzahl Schritte dieses Ablaufs
     return s.entries

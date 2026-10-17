@@ -13,6 +13,13 @@ wait = "Bitte warten..."
 start = "ENTER ► starten"
 quit = "STRG+C ► beenden"
 confirm = "ENTER ► bestätigen"
+choose = "↑↓ ► wählen   ENTER ► bestätigen"
+
+[start_menu]
+title = "WAS MÖCHTEST DU TUN?"
+full = "Kompletten Assistenten durchlaufen"
+flash = "Nur die Firmware flashen"
+convert = "Nur die Klangdateien konvertieren"
 
 [choice]
 yes = "JA"

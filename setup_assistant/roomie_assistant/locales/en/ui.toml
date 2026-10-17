@@ -13,6 +13,13 @@ wait = "Please wait..."
 start = "ENTER ► start"
 quit = "CTRL+C ► quit"
 confirm = "ENTER ► confirm"
+choose = "↑↓ ► choose   ENTER ► confirm"
+
+[start_menu]
+title = "WHAT DO YOU WANT TO DO?"
+full = "Go through the whole assistant"
+flash = "Only flash the firmware"
+convert = "Only convert the sound files"
 
 [choice]
 yes = "YES"

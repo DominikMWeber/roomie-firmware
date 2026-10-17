@@ -40,9 +40,10 @@ start phase 4 until they say so; fold their test feedback in first.
 - `roomie-logo-small.png` — the mascot reference (single teal blob, leaf ears, big eyes, open
   smile). `roomie-companions2.png` (two figures: dark robot + blob) was the earlier reference and
   is **no longer used** for the mascot.
-- `TODO_*` (empty files, names are the notes) — user's open ideas, not yet acted on: be less
-  hand-holding (e.g. SD formatting), a firmware flasher in the same style (= phase 5), and a
-  start-screen option to only flash or only convert (= another chapter order in `flow.py`).
+- `TODO_*` (empty files, names are the notes) — user's open ideas: be less hand-holding (e.g. SD
+  formatting), a firmware flasher in the same style (= phase 5). The start-screen option to only
+  flash or only convert is **done** (start menu, see below); its `TODO_` file is the user's to
+  delete.
   `TODO_Musik` + the untracked `NotJamMusicPack_ogg/`/`*.ogg`/`*.zip` files: background music,
   **parked by the user** — don't work on it, don't commit those files.
 
@@ -120,6 +121,18 @@ handling works, that Backspace arrives as `\x08`, and that language detection vi
   with the fixed cue **"Jetzt bist Du dran:"** ("Now it's your turn:") plus a task-specific
   request that points at the box below ("… befolge die Schritte unten!"). Info pages never use
   that cue.
+- **Start menu (user decision):** the mascot greets first (welcome pages before `::: choose`),
+  then a Pokémon-style menu on the stage offers three flows (`content.FLOWS`, in menu order):
+  **full** (all chapters), **flash** (welcome + `05_flash`, still a **placeholder** page until
+  phase 5 — the user chose to show the option already) and **convert** (welcome + step 3 only).
+  ↑/↓ + ENTER (`Assistant.wait_menu()`, `draw_choose()`), labels in `ui.toml` `[start_menu]`.
+  Blocks after the menu are limited with `only=full|flash|convert`; the page list up to and
+  including the menu must be identical in every flow (tested), because `run()` swaps the list
+  after the menu without moving the index. BACKSPACE in the menu goes back to the greeting;
+  BACKSPACE from a flow's first page returns to the menu, and a new choice switches the flow.
+  **Steps are renumbered per flow** ("SCHRITT 1/1" when only converting); the card stage carries
+  its title, each entry carries `total`. The convert-only flow has its own intro (without "Du
+  hast beide SD-Karten formatiert …") and ends on a mascot page after a successful conversion.
 - **JA confirmation at the end of every task (user decision):** the text page that belongs to a
   task ends with a task-specific question on its own line ("Hast Du beide SD-Karten erfolgreich
   formatiert?", a trailing `\` in the `.md` forces the break), and a Pokémon-style box with a
@@ -129,7 +142,7 @@ handling works, that Backspace arrives as `\x08`, and that language detection vi
   `flow.py` marks that page `confirm` and wraps it narrower (`menu_width()`) so text never runs
   under the box. History: a plain-text "Hast Du …? Dann drücke ENTER" version was rejected; a
   JA/NEIN box (NEIN = back, arrow keys) was built and then **cut to JA only** by the user — NEIN
-  only duplicated BACKSPACE. Don't bring back NEIN or arrow-key handling. Never next to an info
+  only duplicated BACKSPACE. Don't bring back NEIN. Never next to an info
   box. Enforced by `test_every_chapter_has_one_task_ending_with_a_question` (instruction before
   the question, everything on one page beside the box) and
   `test_confirm_pages_keep_text_clear_of_the_menu`.
@@ -188,7 +201,9 @@ list), `steps/convert.py` (sound file lookup; real conversion goes here, no UI c
 
 ## Gotchas found while building
 
-- **Read one key per poll** (POSIX `os.read(fd, 1)`, with escape sequences drained separately).
+- **Read one key per poll** (POSIX `os.read(fd, 1)`; after `ESC` read at most the 2 bytes of an
+  arrow sequence `[A`/`[B`/`OA`/`OB` → `up`/`down`, drain only other sequences; Windows:
+  `\xe0`/`\x00` + `H`/`P`). Arrow keys are only used by the start menu.
   Reading 64 bytes merged buffered keys, so `\r\r\x7f` became a single "back" and could loop
   forever between two pages.
 - **Flush input after non-interactive animations** (the wipe and the conversion) with
@@ -217,7 +232,7 @@ list), `steps/convert.py` (sound file lookup; real conversion goes here, no UI c
   `page`/`reveal`/`stage`, and dump `compose().chars` as text. Or render the canvas to a PNG with
   PIL plus DejaVu Sans Mono, drawing `▀` as two colored rectangles, to actually look at it.
 - **Navigation logic:** monkeypatch `draw`, `type_page`, `wait_key` (to pop scripted keys) and
-  `simulate_conversion`, then log `show()` calls. `wait_confirm()` is tested with a fake keyboard
+  `simulate_conversion`, then log `show()` calls. `wait_confirm()` and `wait_menu()` are tested with a fake keyboard
   (`tests/test_locales.py::FakeKeyboard`).
 - **End-to-end:** drive the real script through `pty.fork()`, send keys on a timer, and
   **SIGKILL the child on timeout** (a harness that only waits hangs forever). Never use

@@ -1,4 +1,4 @@
-"""Kapiteltexte einlesen (locales/<sprache>/NN_*.md, eine Datei pro Kapitel).
+r"""Kapiteltexte einlesen (locales/<sprache>/NN_*.md, eine Datei pro Kapitel).
 
 Format (kleine Markdown-Teilmenge):
 
@@ -24,26 +24,34 @@ Format (kleine Markdown-Teilmenge):
     ::: task                       wie lists, aber der letzte Kasten wird als Aufgabe
     ## KASTENTITEL                 gezeichnet (Doppelrahmen, "AUFGABE: "-Titel, Checkboxen),
     - Eintrag                      Kaesten darueber als Info; fuer alles, was der Nutzer tun
-                                   muss. Letzte Zeile: passendes "Drücke ENTER, sobald ..."
-    ---
-    Text.\
-    Drücke ENTER, sobald ...
+    ---                            muss. Die Seite endet mit einer Frage, danach kommt der
+    Jetzt bist Du dran: ...\       JA-Kasten zur Bestaetigung.
+    Hast Du ...?
     :::
 
+    ::: choose                     Auswahlmenue der Ablaeufe (FLOWS) auf der Buehne
     ::: convert when=ok            Buehne der Konvertierung; when=ok|fail
     ::: mascot finished end        finished = Abschlussbildschirm, end = ENTER beendet
     ::: run convert                fuehrt die Konvertierung aus (Block ohne Inhalt)
+    ::: mascot only=full           Block nur in diesen Ablaeufen (Komma-Liste, siehe FLOWS)
 
-Die Kasten-ID "steps" ist vordefiniert: die Liste aller Kapiteltitel.
+Die Kasten-ID "steps" ist vordefiniert: die Titel der Kapitel des kompletten Ablaufs.
 """
 
 import re
 from dataclasses import dataclass, field
 
-STAGES = ("mascot", "lists", "task", "convert", "run")
+STAGES = ("mascot", "lists", "task", "choose", "convert", "run")
 ACTIONS = ("convert",)
 WHEN = ("ok", "fail")
 STEPS_ID = "steps"
+
+# Ablaeufe, in der Reihenfolge des Startmenues: Kapitel (Dateinamen ohne .md) je Ablauf
+FLOWS = {
+    "full": ("00_welcome", "01_sounds", "02_sd_card", "03_convert", "04_rename"),
+    "flash": ("00_welcome", "05_flash"),
+    "convert": ("00_welcome", "03_convert"),
+}
 
 _COMMENT = re.compile(r"<!--.*?-->", re.S)
 _BOX = re.compile(r"^##\s*(.*?)\s*(?:\{#([\w-]+)\})?\s*$")
@@ -72,12 +80,14 @@ class Block:
     end: bool = False
     finished: bool = False
     action: str = None
+    only: tuple = ()            # leer: in allen Ablaeufen, sonst nur in diesen
 
 
 @dataclass
 class Chapter:
     title: str
     blocks: list
+    name: str = ""              # Dateiname ohne .md, z. B. "03_convert" (siehe FLOWS)
 
 
 def parse_chapter(text, source="<text>"):
@@ -156,6 +166,8 @@ def parse_opener(words, fail):
             block.end = True
         elif word == "finished":
             block.finished = True
+        elif word.startswith("only=") and set(word[5:].split(",")) <= set(FLOWS):
+            block.only = tuple(word[5:].split(","))
         else:
             fail("unbekannte Option '%s'" % word)
     if block.stage == "run" and block.action is None:
@@ -192,9 +204,11 @@ def parse_box_line(block, line, fail):
     box.numbered = numbered
 
 
-def resolve_boxes(chapters, step_item):
-    """Fuellt wiederverwendete Kaesten ({#id} ohne Eintraege) und die Schrittliste."""
-    titles = [ch.title for ch in chapters if ch.title]
+def resolve_boxes(chapters, step_item, step_chapters=None):
+    """Fuellt wiederverwendete Kaesten ({#id} ohne Eintraege) und die Schrittliste
+    (Titel der Kapitel in step_chapters, ohne Angabe: aller Kapitel)."""
+    titles = [ch.title for ch in chapters
+              if ch.title and (step_chapters is None or ch.name in step_chapters)]
     known = {STEPS_ID: Box("", [step_item.format(title=t) for t in titles], True)}
     for ch in chapters:
         for block in ch.blocks:
