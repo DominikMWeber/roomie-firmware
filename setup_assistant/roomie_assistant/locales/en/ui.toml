@@ -12,11 +12,10 @@ nav = "ENTER ► next   BACKSPACE ◄ back"
 wait = "Please wait..."
 start = "ENTER ► start"
 quit = "CTRL+C ► quit"
-choose = "↑↓ ► choose   ENTER ► confirm"
+confirm = "ENTER ► confirm"
 
 [choice]
 yes = "YES"
-no = "NO"
 
 [title_screen]
 subtitle = "~ Assistant Edition ~"

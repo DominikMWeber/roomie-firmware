@@ -28,7 +28,7 @@ class Assistant:
         self.page = []
         self.reveal = 0
         self.arrow = False
-        self.menu = None                # JA/NEIN-Auswahl: None, 0 (JA) oder 1 (NEIN)
+        self.menu = False               # JA-Kasten zur Bestaetigung einer Aufgabe sichtbar
         self.talk = False
         self.talk_ticks = 0
         self.hint = self.nav_hint()
@@ -99,7 +99,7 @@ class Assistant:
             remaining -= len(line)
         if self.arrow:
             cv.put(BOX_TOP + BOX_H - 1, W - 3, "▼", "frame")
-        if self.menu is not None:
+        if self.menu:
             self.draw_menu(cv)
 
         kind = self.stage[0]
@@ -117,13 +117,11 @@ class Assistant:
         return cv
 
     def draw_menu(self, cv):
-        """JA/NEIN-Kasten rechts im Gespraechsbalken (wie bei Pokemon)."""
+        """JA-Kasten rechts im Gespraechsbalken (wie bei Pokemon)."""
         mw = menu_width(self.locale)
         left = W - 2 - mw
-        cv.box(BOX_TOP + 1, left, 4, mw)
-        for i, key in enumerate(("choice.yes", "choice.no")):
-            marker = "► " if self.menu == i else "  "
-            cv.put(BOX_TOP + 2 + i, left + 1, marker + self.t(key))
+        cv.box(BOX_TOP + 1, left, 3, mw)
+        cv.put(BOX_TOP + 2, left + 1, "► " + self.t("choice.yes"))
 
     def draw_pixels(self, cv, top, left, pixels):
         color = "p.." in self.theme
@@ -253,31 +251,15 @@ class Assistant:
                 return key
             time.sleep(0.02)
 
-    def wait_choice(self):
-        """JA/NEIN-Auswahl mit Pfeiltasten + ENTER; liefert 'enter' (JA) oder 'back' (NEIN,
-        wirkt wie RUECKTASTE)."""
-        self.menu = 0
-        self.hint = self.t("hint.choose")
+    def wait_confirm(self):
+        """Aufgabe mit JA bestaetigen (ENTER); liefert 'enter' oder 'back' (RUECKTASTE)."""
+        self.menu = True
+        self.hint = self.t("hint.confirm")
         self.kb.flush()                     # Tasten von vorher nicht als Antwort werten
-        last = None
         try:
-            while True:
-                state = (self.menu, int((time.monotonic() - self.t0) * 2))
-                if state != last:
-                    self.draw()
-                    last = state
-                key = self.kb.poll()
-                if self.too_small:          # nicht blind antworten
-                    key = None
-                if key in ("up", "down"):
-                    self.menu = 1 - self.menu
-                elif key == "enter":
-                    return "enter" if self.menu == 0 else "back"
-                elif key == "back":
-                    return "back"
-                time.sleep(0.02)
+            return self.wait_key(arrow=False)
         finally:
-            self.menu = None
+            self.menu = False
             self.hint = self.nav_hint()
 
     # ---- Seiten ---------------------------------------------------------------
@@ -325,7 +307,7 @@ class Assistant:
             self.page = entry["lines"]
             self.reveal = sum(len(line) for line in self.page)
         if entry["confirm"]:
-            return self.wait_choice()
+            return self.wait_confirm()
         return self.wait_key()
 
     def visible(self, entry):

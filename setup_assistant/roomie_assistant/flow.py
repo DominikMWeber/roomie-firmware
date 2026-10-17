@@ -18,7 +18,7 @@ class Script:
         self.entries = []
 
     def say(self, step, stage, *texts, when=None, end=False, finished=False, confirm_w=None):
-        """confirm_w: letzte Seite endet mit der JA/NEIN-Auswahl; ihr Text wird so schmal
+        """confirm_w: letzte Seite endet mit dem JA-Kasten; ihr Text wird so schmal
         umgebrochen, dass er nicht unter den Auswahlkasten laeuft."""
         for n, text in enumerate(texts, 1):
             width = confirm_w if confirm_w and n == len(texts) else TEXT_W
@@ -42,8 +42,8 @@ class Script:
 
 
 def menu_width(locale):
-    """Breite des JA/NEIN-Kastens: Rahmen, "► ", laengste Beschriftung, Leerzeichen."""
-    return 2 + 2 + max(len(locale.ui("choice.yes")), len(locale.ui("choice.no"))) + 1
+    """Breite des JA-Kastens: Rahmen, "► ", Beschriftung, Leerzeichen."""
+    return 2 + 2 + len(locale.ui("choice.yes")) + 1
 
 
 def build_script(locale):

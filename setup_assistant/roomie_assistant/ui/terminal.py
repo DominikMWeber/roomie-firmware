@@ -24,13 +24,14 @@ class Keyboard:
             self._termios.tcsetattr(self._fd, self._termios.TCSADRAIN, self._old)
 
     def poll(self):
-        """'enter', 'back', 'up', 'down', 'key' oder None, falls nichts gedrueckt wurde."""
+        """'enter', 'back', 'key' oder None, falls nichts gedrueckt wurde."""
         if os.name == "nt":
             if not self._msvcrt.kbhit():
                 return None
             data = self._msvcrt.getwch()
             if data in ("\x00", "\xe0"):        # Pfeil-/Funktionstasten
-                return {"H": "up", "P": "down"}.get(self._msvcrt.getwch(), "key")
+                self._msvcrt.getwch()
+                return "key"
         else:
             import select
             ready, _, _ = select.select([self._fd], [], [], 0)
@@ -38,14 +39,6 @@ class Keyboard:
                 return None
             data = os.read(self._fd, 1).decode(errors="ignore")
             if data == "\x1b":                  # Escape-Sequenz (Pfeiltasten usw.)
-                seq = ""
-                while len(seq) < 2 and select.select([self._fd], [], [], 0.01)[0]:
-                    seq += os.read(self._fd, 1).decode(errors="ignore")
-                if seq in ("[A", "OA"):
-                    return "up"
-                if seq in ("[B", "OB"):
-                    return "down"
-                # andere Sequenzen (F-Tasten usw.) verwerfen
                 while select.select([self._fd], [], [], 0)[0]:
                     os.read(self._fd, 64)
                 return "key"

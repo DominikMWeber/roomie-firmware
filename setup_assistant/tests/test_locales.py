@@ -13,9 +13,8 @@ from roomie_assistant.ui.layout import H, STAGE_H, STAGE_TOP, TEXT_LINES, TEXT_W
 from roomie_assistant.ui.theme import MONO_THEME
 
 LANGS = i18n.available()
-# Glyphen aus CP437, die Pythons cp437-Codec nicht abbildet (dort Steuerzeichen 0x10, 0x11, 0x1F,
-# 0x18, 0x19)
-EXTRA_GLYPHS = "►◄▼↑↓"
+# Glyphen aus CP437, die Pythons cp437-Codec nicht abbildet (dort Steuerzeichen 0x10, 0x11, 0x1F)
+EXTRA_GLYPHS = "►◄▼"
 
 
 def placeholders(text):
@@ -75,7 +74,7 @@ def test_titles_fit_on_screen(lang):
                  if box.ref == "steps")
     for item in steps.items:
         assert len(wrap_tokens(parse_markup(item), W - 4 - 4 - 3)) == 1, item
-    for key in ("hint.nav", "hint.choose"):
+    for key in ("hint.nav", "hint.confirm"):
         assert len(locale.ui(key) + "  " + locale.ui("hint.quit")) <= W - 2, key
 
 
@@ -129,7 +128,7 @@ def test_every_chapter_has_one_task_ending_with_a_question(lang):
     # Regel: Was der Nutzer tun muss, steht in einem Aufgaben-Kasten (::: task). Die Textseite
     # dazu endet mit einer Bestaetigungsfrage ("Hast Du ...?") in einer eigenen Zeile ("\" im
     # .md); davor fordert sie ausdruecklich dazu auf, die Aufgabe/Schritte unten zu erledigen
-    # ("Jetzt bist Du dran: ..."), alles auf einer Seite neben der JA/NEIN-Auswahl.
+    # ("Jetzt bist Du dran: ..."), alles auf einer Seite neben dem JA-Kasten.
     # ENTER-Aufforderungen gibt es in den Texten nirgends mehr: Weiter zeigt das blinkende ▼,
     # Aufgaben bestaetigt die Auswahl.
     locale = Locale(lang)
@@ -156,9 +155,9 @@ def test_confirm_pages_keep_text_clear_of_the_menu(lang):
     for entry in confirm:
         assistant.stage, assistant.page = entry["stage"], entry["lines"]
         assistant.reveal = sum(len(line) for line in entry["lines"])
-        assistant.menu = None
+        assistant.menu = False
         plain_rows = ["".join(r) for r in assistant.compose().chars[1:5]]
-        assistant.menu = 0
+        assistant.menu = True
         menu_rows = ["".join(r) for r in assistant.compose().chars[1:5]]
         for before, after in zip(plain_rows, menu_rows):
             text = before[2:W - 2].rstrip()
@@ -177,18 +176,15 @@ class FakeKeyboard:
 
 
 @pytest.mark.parametrize("keys, expected", [
-    (["enter"], "enter"),                               # JA ist vorausgewählt
-    (["down", "enter"], "back"),                        # NEIN wirkt wie RÜCKTASTE
-    (["down", "up", "enter"], "enter"),
-    (["up", "enter"], "back"),                          # ↑ wechselt ebenfalls
-    (["back"], "back"),
+    (["enter"], "enter"),                               # JA
+    (["back"], "back"),                                 # RÜCKTASTE: eine Seite zurück
     ([None, "key", "enter"], "enter"),                  # andere Tasten ignorieren
 ])
-def test_wait_choice(monkeypatch, keys, expected):
+def test_wait_confirm(monkeypatch, keys, expected):
     assistant = Assistant(FakeKeyboard(keys), MONO_THEME, 0, False, Locale(DEFAULT_LANG))
     monkeypatch.setattr(assistant, "draw", lambda compose=None: None)
-    assert assistant.wait_choice() == expected
-    assert assistant.menu is None and assistant.hint == assistant.nav_hint()
+    assert assistant.wait_confirm() == expected
+    assert not assistant.menu and assistant.hint == assistant.nav_hint()
 
 
 
