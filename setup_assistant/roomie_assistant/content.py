@@ -8,7 +8,8 @@ Format (kleine Markdown-Teilmenge):
     ::: mascot                     ein Block = ein Gespraechsbalken-Abschnitt mit Buehne
     Erster Text. Zeilen eines Absatzes werden mit Leerzeichen verbunden.
 
-    Zweiter Text, beginnt auf einer neuen Seite.
+    Zweiter Text, beginnt auf einer neuen Seite. Ein "\" am Zeilenende\
+    erzwingt einen Zeilenumbruch auf derselben Seite.
     :::
 
     ::: lists                      Infokaesten auf der Buehne, Text nach "---"
@@ -82,7 +83,13 @@ def parse_chapter(text, source="<text>"):
 
     def end_para():
         if para:
-            block.texts.append(" ".join(para))
+            text = para[0]
+            for line in para[1:]:
+                if text.endswith("\\"):
+                    text = text[:-1].rstrip() + "\n" + line
+                else:
+                    text += " " + line
+            block.texts.append(text.rstrip("\\").rstrip())
             para.clear()
 
     for lineno, raw in enumerate(lines, 1):

@@ -22,7 +22,6 @@ the same language.
 8. Remove the SD card from the card reader
 
 ---
-Follow these steps for both SD cards:
-
+Follow these steps for both SD cards:\
 Press ENTER as soon as you have successfully formatted both SD cards.
 :::

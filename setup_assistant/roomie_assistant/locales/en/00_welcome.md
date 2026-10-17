@@ -15,8 +15,7 @@ You've already completed the very first step: running this script with Python. W
 - 1x card reader for your computer
 
 ---
-To get started, you'll need the following:
-
+To get started, you'll need the following:\
 Press ENTER as soon as you have everything ready.
 :::
 

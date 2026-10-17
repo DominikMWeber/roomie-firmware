@@ -16,8 +16,7 @@ Python auszuführen. Gut gemacht!
 - 1x Kartenlesegerät für Computer
 
 ---
-Um loszulegen, brauchst Du Folgendes:
-
+Um loszulegen, brauchst Du Folgendes:\
 Drücke ENTER, sobald Du alles bereitgelegt hast.
 :::
 

@@ -31,8 +31,7 @@ maximale Lautstärke jeder Klangdatei bei ca. 50%-60% des maximalen Wertebereich
 2. Achte bitte darauf, dass sich außer den 5 Klangdateien und diesem Assistenten keine weiteren Inhalte und Dateien im Ordner befinden.
 
 ---
-Wenn ich die Umwandlung für Dich erledigen soll, befolge die nachfolgenden Schritte:
-
+Wenn ich die Umwandlung für Dich erledigen soll, befolge die nachfolgenden Schritte:\
 Drücke ENTER, sobald Deine 5 Klangdateien in diesem Ordner liegen.
 :::
 

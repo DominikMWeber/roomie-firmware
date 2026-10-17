@@ -29,7 +29,8 @@ Text.
 :::
 
 ::: convert when=fail end
-Schade.
+Schade.\\
+Drücke ENTER.
 :::
 
 ::: lists finished
@@ -51,6 +52,7 @@ def test_parse_sample():
     assert lists.texts == ["Text."]
     assert (run.stage, run.action, run.texts) == ("run", "convert", [])
     assert (conv.when, conv.end, conv.finished) == ("fail", True, False)
+    assert conv.texts == ["Schade.\nDrücke ENTER."]
     assert again.finished and again.boxes[0].ref == "k" and again.boxes[0].items == []
 
 

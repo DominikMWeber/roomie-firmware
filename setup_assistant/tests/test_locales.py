@@ -8,7 +8,8 @@ from roomie_assistant import i18n
 from roomie_assistant.flow import build_script
 from roomie_assistant.i18n import DEFAULT_LANG, Locale
 from roomie_assistant.ui.assistant import Assistant
-from roomie_assistant.ui.layout import H, STAGE_H, STAGE_TOP, W
+from roomie_assistant.ui.canvas import parse_markup, wrap_tokens
+from roomie_assistant.ui.layout import H, STAGE_H, STAGE_TOP, TEXT_LINES, TEXT_W, W
 from roomie_assistant.ui.theme import MONO_THEME
 
 LANGS = i18n.available()
@@ -117,9 +118,13 @@ def test_choose_language(monkeypatch, env, requested, expected):
 
 @pytest.mark.parametrize("lang", LANGS)
 def test_every_chapter_waits_for_enter_with_its_info_visible(lang):
-    # Regel: Muss der Nutzer etwas tun, steht der Infokasten unten und oben ein passender Satz
-    # "Drücke ENTER, sobald ..." - als eigene Seite am Ende des Blocks.
+    # Regel: Muss der Nutzer etwas tun, steht der Infokasten unten, und die Textseite dazu endet
+    # mit einem passenden "Drücke ENTER, sobald ..." in einer eigenen Zeile ("\" im .md).
+    # Der Satz muss auf dieselbe Seite passen wie der Text davor.
     for chapter in Locale(lang).chapters:
-        # (jeder Text eines Blocks beginnt ohnehin auf einer neuen Seite)
-        assert any(b.stage == "lists" and "ENTER" in b.texts[-1] for b in chapter.blocks), \
-            chapter.title or "Begrüßung"
+        waits = [b for b in chapter.blocks if b.stage == "lists" and "ENTER" in b.texts[-1]]
+        assert waits, chapter.title or "Begrüßung"
+        for block in waits:
+            last = block.texts[-1]
+            assert len(wrap_tokens(parse_markup(last), TEXT_W)) <= TEXT_LINES, last
+            assert "ENTER" in last.split("\n")[-1], last
