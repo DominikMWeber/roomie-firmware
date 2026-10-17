@@ -69,6 +69,11 @@ def test_titles_fit_on_screen(lang):
     locale = Locale(lang)
     for title in locale.step_titles:
         assert len(title) <= W - 6, title
+    # Schrittliste der Begruessung: jeder Eintrag in einer Zeile (Kasten W-4, Rand 4, "1. ")
+    steps = next(box for ch in locale.chapters for b in ch.blocks for box in b.boxes
+                 if box.ref == "steps")
+    for item in steps.items:
+        assert len(wrap_tokens(parse_markup(item), W - 4 - 4 - 3)) == 1, item
     hint = locale.ui("hint.nav") + "  " + locale.ui("hint.quit")
     assert len(hint) <= W - 2
 
@@ -81,12 +86,14 @@ def test_every_page_fits_its_stage(lang):
         if entry["kind"] != "page":
             continue
         assistant.step, assistant.finished = entry["step"], entry["finished"]
+        assistant.hint = assistant.nav_hint()           # wie in Assistant.show()
         assistant.stage, assistant.page = entry["stage"], entry["lines"]
         assistant.reveal = sum(len(line) for line in entry["lines"])
         chars = assistant.compose().chars
         below_stage = "".join(chars[STAGE_TOP + STAGE_H])
         assert not below_stage.strip(), "Bühne läuft über: %r" % entry["lines"]
-        assert "".join(chars[H]).startswith(" " + locale.ui("hint.nav"))
+        nav_hint_shown = "".join(chars[H]).startswith(" " + locale.ui("hint.nav"))
+        assert nav_hint_shown == (entry["step"] == 0), "ENTER/RÜCKTASTE nur in der Begrüßung"
 
 
 @pytest.mark.parametrize("lang", LANGS)

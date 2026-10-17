@@ -20,7 +20,8 @@ press_enter = "► DRÜCKE ENTER ◄"
 [chapter]
 heading = "{n}. Schritt: {title}"
 card_label = "{n}. SCHRITT"
-steplist_item = "Schritt: {title}"
+steplist_item = "{title}"
+start_hint = "Drücke ENTER, um mit diesem Schritt zu starten."
 
 [convert]
 box_title = "KONVERTIERUNG · SIMULATION"

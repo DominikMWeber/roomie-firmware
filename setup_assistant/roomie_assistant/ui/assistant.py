@@ -30,7 +30,7 @@ class Assistant:
         self.arrow = False
         self.talk = False
         self.talk_ticks = 0
-        self.hint = self.t("hint.nav")
+        self.hint = self.nav_hint()
         self.last_size = None
         self.conv = None
         self.conv_result = None         # None, "ok" oder "fail"
@@ -60,6 +60,10 @@ class Assistant:
         cv = (compose or self.compose)()
         sys.stdout.write(cv.render(self.theme))
         sys.stdout.flush()
+
+    def nav_hint(self):
+        """Bedienhinweis (ENTER/RUECKTASTE) nur in der Begruessung, danach nicht mehr."""
+        return self.t("hint.nav") if self.step == 0 else ""
 
     def new_canvas(self, hint=None):
         cv = Canvas(W, H + 1)
@@ -248,6 +252,7 @@ class Assistant:
         """Zeigt eine Seite; liefert 'enter' oder 'back'."""
         self.step = entry["step"]
         self.finished = entry["finished"]
+        self.hint = self.nav_hint()
         if forward and entry["wipe"]:
             self.page = []
             for k in range(STAGE_H + 1):
@@ -336,7 +341,7 @@ class Assistant:
         conv["active"] = None
         if ok:
             conv["phase"] = self.t("convert.done", n=len(names), total=len(names))
-        self.hint = self.t("hint.nav")
+        self.hint = self.nav_hint()
         self.draw()
         self.kb.flush()
         return ok

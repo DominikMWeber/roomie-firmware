@@ -106,6 +106,14 @@ handling works, that Backspace arrives as `\x08`, and that language detection vi
   "sobald Du damit fertig bist". Enforced by
   `test_every_chapter_waits_for_enter_with_its_info_visible` (ENTER on the last line, whole text
   fits one page).
+- **Step start:** each step's first page (the title card) says, below the heading, "Drücke ENTER,
+  um mit diesem Schritt zu starten." (`chapter.start_hint`).
+- **Navigation hint only at the start:** the hint row shows "ENTER ► weiter   RÜCKTASTE ◄
+  zurück" only during the welcome chapter (`Assistant.nav_hint()`); from step 1 on it is empty
+  apart from "STRG+C ► beenden" (and "Bitte warten..." during the conversion).
+- **Step overview** ("DEINE 4 SCHRITTE"): numbered titles without a "Schritt: " prefix, each on
+  one line; the box fits 53 characters per title, and the longest German title is exactly 53.
+  Tested.
 - `**bold**` and `*italic*` in texts both render as inverted highlights. They are **not**
   uppercased, because file names like `in.raw` must keep their case.
 
