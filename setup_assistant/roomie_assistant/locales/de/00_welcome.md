@@ -17,8 +17,7 @@ Python auszuführen. Gut gemacht!
 
 ---
 Um loszulegen, brauchst Du Folgendes:\
-Hast Du alles bereitgelegt?\
-Dann drücke ENTER, um fortzufahren.
+Hast Du alles bereitgelegt?
 :::
 
 ::: lists

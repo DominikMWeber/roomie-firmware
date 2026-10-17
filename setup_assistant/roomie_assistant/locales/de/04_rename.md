@@ -30,8 +30,7 @@ bestimmte Namen bekommen:
 - Kopiere die Klangdateien im .raw-Format auf beide SD-Karten
 
 ---
-Hast Du die Klangdateien umbenannt und auf beide SD-Karten kopiert?\
-Dann drücke ENTER, um fortzufahren.
+Hast Du die Klangdateien umbenannt und auf beide SD-Karten kopiert?
 :::
 
 ::: mascot finished end

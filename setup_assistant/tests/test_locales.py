@@ -13,8 +13,9 @@ from roomie_assistant.ui.layout import H, STAGE_H, STAGE_TOP, TEXT_LINES, TEXT_W
 from roomie_assistant.ui.theme import MONO_THEME
 
 LANGS = i18n.available()
-# Glyphen aus CP437, die Pythons cp437-Codec nicht abbildet (dort Steuerzeichen 0x10, 0x11, 0x1F)
-EXTRA_GLYPHS = "►◄▼"
+# Glyphen aus CP437, die Pythons cp437-Codec nicht abbildet (dort Steuerzeichen 0x10, 0x11, 0x1F,
+# 0x18, 0x19)
+EXTRA_GLYPHS = "►◄▼↑↓"
 
 
 def placeholders(text):
@@ -74,8 +75,8 @@ def test_titles_fit_on_screen(lang):
                  if box.ref == "steps")
     for item in steps.items:
         assert len(wrap_tokens(parse_markup(item), W - 4 - 4 - 3)) == 1, item
-    hint = locale.ui("hint.nav") + "  " + locale.ui("hint.quit")
-    assert len(hint) <= W - 2
+    for key in ("hint.nav", "hint.choose"):
+        assert len(locale.ui(key) + "  " + locale.ui("hint.quit")) <= W - 2, key
 
 
 @pytest.mark.parametrize("lang", LANGS)
@@ -124,20 +125,66 @@ def test_choose_language(monkeypatch, env, requested, expected):
 
 
 @pytest.mark.parametrize("lang", LANGS)
-def test_every_chapter_has_one_task_ending_with_a_confirmation(lang):
+def test_every_chapter_has_one_task_ending_with_a_question(lang):
     # Regel: Was der Nutzer tun muss, steht in einem Aufgaben-Kasten (::: task). Die Textseite
-    # dazu endet mit einer Bestaetigungsfrage ("Hast Du ...?") und darunter "Dann drücke ENTER,
-    # um fortzufahren." (Zeilenumbruch per "\" im .md), alles auf derselben Seite.
+    # dazu endet mit einer Bestaetigungsfrage ("Hast Du ...?") in einer eigenen Zeile ("\" im
+    # .md); danach kommt die JA/NEIN-Auswahl, deshalb keine ENTER-Aufforderung mehr.
     # Info-Kaesten fordern nie zum Weitermachen auf.
     for chapter in Locale(lang).chapters:
         tasks = [b for b in chapter.blocks if b.stage == "task"]
         assert len(tasks) == 1, chapter.title or "Begrüßung"
-        lines = tasks[0].texts[-1].split("\n")
-        assert len(lines) >= 2 and lines[-2].endswith("?") and "ENTER" in lines[-1], lines
-        assert len(wrap_tokens(parse_markup(tasks[0].texts[-1]), TEXT_W)) <= TEXT_LINES, lines
+        last = tasks[0].texts[-1]
+        assert last.split("\n")[-1].endswith("?"), last
+        assert not any("ENTER" in text for text in tasks[0].texts), tasks[0].texts
         for block in chapter.blocks:
             if block.stage == "lists":
                 assert not any("ENTER" in text for text in block.texts), block.texts
+
+
+@pytest.mark.parametrize("lang", LANGS)
+def test_confirm_pages_keep_text_clear_of_the_menu(lang):
+    locale = Locale(lang)
+    entries = [e for e in build_script(locale) if e["kind"] == "page"]
+    confirm = [e for e in entries if e["confirm"]]
+    assert len(confirm) == len(locale.chapters)         # genau eine Frage je Kapitel
+    assistant = Assistant(None, MONO_THEME, 0, False, locale)
+    for entry in confirm:
+        assistant.stage, assistant.page = entry["stage"], entry["lines"]
+        assistant.reveal = sum(len(line) for line in entry["lines"])
+        assistant.menu = None
+        plain_rows = ["".join(r) for r in assistant.compose().chars[1:5]]
+        assistant.menu = 0
+        menu_rows = ["".join(r) for r in assistant.compose().chars[1:5]]
+        for before, after in zip(plain_rows, menu_rows):
+            text = before[2:W - 2].rstrip()
+            assert after.startswith(before[:2 + len(text)]), "Menü überdeckt Text: %r" % text
+
+
+class FakeKeyboard:
+    def __init__(self, keys):
+        self.keys = list(keys)
+
+    def poll(self):
+        return self.keys.pop(0) if self.keys else None
+
+    def flush(self):
+        pass
+
+
+@pytest.mark.parametrize("keys, expected", [
+    (["enter"], "enter"),                               # JA ist vorausgewählt
+    (["down", "enter"], "back"),                        # NEIN wirkt wie RÜCKTASTE
+    (["down", "up", "enter"], "enter"),
+    (["up", "enter"], "back"),                          # ↑ wechselt ebenfalls
+    (["back"], "back"),
+    ([None, "key", "enter"], "enter"),                  # andere Tasten ignorieren
+])
+def test_wait_choice(monkeypatch, keys, expected):
+    assistant = Assistant(FakeKeyboard(keys), MONO_THEME, 0, False, Locale(DEFAULT_LANG))
+    monkeypatch.setattr(assistant, "draw", lambda compose=None: None)
+    assert assistant.wait_choice() == expected
+    assert assistant.menu is None and assistant.hint == assistant.nav_hint()
+
 
 
 def test_title_screen_fits():

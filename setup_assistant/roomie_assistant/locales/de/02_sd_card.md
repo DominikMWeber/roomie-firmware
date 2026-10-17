@@ -23,6 +23,5 @@ SD-Karten die gleiche Sprache sprechen.
 
 ---
 Befolge die nachfolgenden Schritte für beide SD-Karten:\
-Hast Du beide SD-Karten erfolgreich formatiert?\
-Dann drücke ENTER, um fortzufahren.
+Hast Du beide SD-Karten erfolgreich formatiert?
 :::

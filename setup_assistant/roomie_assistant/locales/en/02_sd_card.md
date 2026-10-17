@@ -23,6 +23,5 @@ the same language.
 
 ---
 Follow these steps for both SD cards:\
-Have you successfully formatted both SD cards?\
-Then press ENTER to continue.
+Have you successfully formatted both SD cards?
 :::

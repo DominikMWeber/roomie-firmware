@@ -46,6 +46,5 @@ ready.
 > Allowed formats: **MP3, WAV, FLAC, OGG, AAC, M4A**
 
 ---
-Do you have all 5 sounds as files on your computer?\
-Then press ENTER to continue.
+Do you have all 5 sounds as files on your computer?
 :::

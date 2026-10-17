@@ -31,15 +31,14 @@ about 50%-60% of the maximum range.
 
 ---
 If you'd like me to do the conversion for you, follow these steps:\
-Are your 5 sound files in this folder?\
-Then press ENTER to continue with the conversion.
+Are your 5 sound files in this folder?
 :::
 
 ::: run convert
 :::
 
 ::: convert when=ok
-Great! That worked. Press ENTER to continue with the last step.
+Great! That worked. On to the last step!
 :::
 
 ::: convert when=fail end

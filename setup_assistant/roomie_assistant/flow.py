@@ -17,15 +17,21 @@ class Script:
     def __init__(self):
         self.entries = []
 
-    def say(self, step, stage, *texts, when=None, end=False, finished=False):
-        for text in texts:
-            lines = wrap_tokens(parse_markup(text), TEXT_W)
+    def say(self, step, stage, *texts, when=None, end=False, finished=False, confirm_w=None):
+        """confirm_w: letzte Seite endet mit der JA/NEIN-Auswahl; ihr Text wird so schmal
+        umgebrochen, dass er nicht unter den Auswahlkasten laeuft."""
+        for n, text in enumerate(texts, 1):
+            width = confirm_w if confirm_w and n == len(texts) else TEXT_W
+            lines = wrap_tokens(parse_markup(text), width)
             for k in range(0, len(lines), TEXT_LINES):
                 self.entries.append({"kind": "page", "step": step, "stage": stage,
                                      "lines": lines[k:k + TEXT_LINES], "wipe": False,
-                                     "when": when, "end": False, "finished": finished})
+                                     "when": when, "end": False, "finished": finished,
+                                     "confirm": False})
         if end:
             self.entries[-1]["end"] = True
+        if confirm_w:
+            self.entries[-1]["confirm"] = True
 
     def chapter(self, step, heading):
         self.say(step, ("card", step), heading)
@@ -35,8 +41,14 @@ class Script:
         self.entries.append({"kind": "convert", "step": step})
 
 
+def menu_width(locale):
+    """Breite des JA/NEIN-Kastens: Rahmen, "► ", laengste Beschriftung, Leerzeichen."""
+    return 2 + 2 + max(len(locale.ui("choice.yes")), len(locale.ui("choice.no"))) + 1
+
+
 def build_script(locale):
     s = Script()
+    confirm_w = TEXT_W - menu_width(locale) - 1
     step = 0
     for chapter in locale.chapters:
         if chapter.title:
@@ -58,5 +70,6 @@ def build_script(locale):
             else:
                 stage = MASCOT
             s.say(step, stage, *block.texts, when=block.when, end=block.end,
-                  finished=block.finished)
+                  finished=block.finished,
+                  confirm_w=confirm_w if block.stage == "task" else None)
     return s.entries

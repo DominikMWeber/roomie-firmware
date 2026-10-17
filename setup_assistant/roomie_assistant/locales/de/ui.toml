@@ -12,6 +12,11 @@ nav = "ENTER ► weiter   RÜCKTASTE ◄ zurück"
 wait = "Bitte warten..."
 start = "ENTER ► starten"
 quit = "STRG+C ► beenden"
+choose = "↑↓ ► wählen   ENTER ► bestätigen"
+
+[choice]
+yes = "JA"
+no = "NEIN"
 
 [title_screen]
 subtitle = "~ Assistenten-Edition ~"

@@ -33,15 +33,14 @@ Wertebereichs befindet.
 
 ---
 Wenn ich die Umwandlung für Dich erledigen soll, befolge die nachfolgenden Schritte:\
-Liegen Deine 5 Klangdateien in diesem Ordner?\
-Dann drücke ENTER, um mit der Umwandlung fortzufahren.
+Liegen Deine 5 Klangdateien in diesem Ordner?
 :::
 
 ::: run convert
 :::
 
 ::: convert when=ok
-Super! Das hat geklappt. Drücke ENTER, um mit dem letzten Schritt fortzufahren.
+Super! Das hat geklappt. Weiter geht's mit dem letzten Schritt!
 :::
 
 ::: convert when=fail end

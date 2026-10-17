@@ -111,19 +111,27 @@ handling works, that Backspace arrives as `\x08`, and that language detection vi
   box is the task; boxes above it are drawn as info (step 4: DATEINAMEN info + SO GEHT'S task).
   Exactly one task per chapter, and it must carry **all info needed to do it** (user decision;
   e.g. the 5-sounds task lists durations *and* allowed formats — use `> note` lines in a box for
-  info that isn't a checkbox item). A yes/no question menu was proposed and **rejected as too
-  much** — keep it to the box styling.
+  info that isn't a checkbox item).
 - **Info pages announce, task pages instruct (user decision):** texts outside a task box are
   phrased as a preview ("In diesem Schritt wirst Du Dir gleich …", "Als Nächstes müssen wir
   gleich …", "Die Klangdateien müssen später …"), never as an imperative, so the user only feels
   asked to act on a task page.
-- **Confirmation at the end of every task (user decision):** the text page that belongs to a
-  task ends with a task-specific question on its own line and, below it, the ENTER line
-  ("Hast Du beide SD-Karten erfolgreich formatiert?" / "Dann drücke ENTER, um fortzufahren."),
-  on the **same page** as the lead-in text (a trailing `\` in the `.md` forces each line
-  break). Plain text only — a JA/NEIN menu was rejected as too much. Never next to an info box.
-  Enforced by `test_every_chapter_has_one_task_ending_with_a_confirmation` (question line ends
-  with "?", ENTER on the last line, whole text fits one page).
+- **JA/NEIN confirmation at the end of every task (user decision):** the text page that belongs
+  to a task ends with a task-specific question on its own line ("Hast Du beide SD-Karten
+  erfolgreich formatiert?", a trailing `\` in the `.md` forces the break), and a Pokémon-style
+  JA/NEIN box opens at the right of the dialog box (`Assistant.wait_choice()`, `draw_menu()`).
+  ↑/↓ select, ENTER confirms, JA is preselected; **JA = next page, NEIN = one page back, exactly
+  like BACKSPACE**. Keys pressed before the menu appears are flushed. The hint row shows
+  `hint.choose` meanwhile. `flow.py` marks that page `confirm` and wraps it narrower
+  (`menu_width()`) so text never runs under the box. No "Drücke ENTER …" on task pages (the
+  menu replaces it); a plain-text "Hast Du …? Dann drücke ENTER" version was tried first and
+  rejected by the user. Never next to an info box. Enforced by
+  `test_every_chapter_has_one_task_ending_with_a_question` and
+  `test_confirm_pages_keep_text_clear_of_the_menu`.
+- **Only necessary ENTER prompts (user decision):** remaining ones are the welcome's "Mit ENTER
+  kannst Du Dich … klicken" (teaches the controls), the title card's "Drücke ENTER, um mit
+  diesem Schritt zu starten" (explicitly requested), and the failure page's "Drücke ENTER, um
+  mich zu beenden" (ENTER quits there). Elsewhere ▼ already says "continue".
 - **Step start:** each step's first page (the title card) says, below the heading, "Drücke ENTER,
   um mit diesem Schritt zu starten." (`chapter.start_hint`).
 - **Navigation hint only at the start:** the hint row shows "ENTER ► weiter   RÜCKTASTE ◄
@@ -176,7 +184,9 @@ list), `steps/convert.py` (sound file lookup; real conversion goes here, no UI c
 
 ## Gotchas found while building
 
-- **Read one key per poll** (POSIX `os.read(fd, 1)`, with escape sequences drained separately).
+- **Read one key per poll** (POSIX `os.read(fd, 1)`; after `ESC` read at most the 2 bytes of an
+  arrow sequence `[A`/`[B`/`OA`/`OB` → `up`/`down`, drain only other sequences; Windows:
+  `\xe0`/`\x00` + `H`/`P`).
   Reading 64 bytes merged buffered keys, so `\r\r\x7f` became a single "back" and could loop
   forever between two pages.
 - **Flush input after non-interactive animations** (the wipe and the conversion) with
@@ -205,7 +215,8 @@ list), `steps/convert.py` (sound file lookup; real conversion goes here, no UI c
   `page`/`reveal`/`stage`, and dump `compose().chars` as text. Or render the canvas to a PNG with
   PIL plus DejaVu Sans Mono, drawing `▀` as two colored rectangles, to actually look at it.
 - **Navigation logic:** monkeypatch `draw`, `type_page`, `wait_key` (to pop scripted keys) and
-  `simulate_conversion`, then log `show()` calls.
+  `simulate_conversion`, then log `show()` calls. `wait_choice()` is tested with a fake keyboard
+  (`tests/test_locales.py::FakeKeyboard`). In a pty, send arrow keys as `\x1b[B`.
 - **End-to-end:** drive the real script through `pty.fork()`, send keys on a timer, and
   **SIGKILL the child on timeout** (a harness that only waits hangs forever). Never use
   `pkill -f roomie-assistant...`: the pattern matches the invoking shell's own command line and
