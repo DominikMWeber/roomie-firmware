@@ -1,8 +1,15 @@
 # user_scripts — roomie-Assistent
 
 End-user helper scripts that ship alongside the firmware (not part of the PlatformIO build).
-Currently one: `roomie-assistant.py`, a terminal assistant that walks a user through preparing
-their roomie's SD cards and sound files.
+Currently one: the `roomie_assistant` package, a terminal assistant that walks a user through
+preparing their roomie's SD cards and sound files.
+
+**Roadmap** (approved plan, phases done in order): 1. package/module split ✔, 2. texts moved to
+`locales/de/*.md` (one file per chapter, not per page — pages only exist after wrapping) +
+`ui.toml`, 3. English, 4. real conversion via PyAV, 5. firmware flasher (esptool, firmware files
+bundled in the assistant ZIP, flashed as separate images at their offsets so `nvs` survives),
+6. delivery as ZIP + `start-windows.bat`/`start-mac-linux.sh` that install uv if missing and run
+`uv run --frozen roomie-assistant`.
 
 ## Files
 
@@ -10,7 +17,10 @@ their roomie's SD cards and sound files.
   the success/failure branch come from here. Texts were spell-checked only. The wording is the
   user's own, so **don't rephrase it**. `[nächster Screen]` and `<...>` lines are stage directions,
   not UI text.
-- `roomie-assistant.py` — the prototype implementing that spec.
+- `roomie_assistant/` — the prototype implementing that spec (see "Architecture").
+- `pyproject.toml`, `.python-version`, `uv.lock` (tracked) — uv project; run with
+  `uv run roomie-assistant`, or without uv via `python -m roomie_assistant`. Re-run `uv lock`
+  after changing dependencies. uv installs the package editable, so `APP_DIR` stays this folder.
 - `roomie-logo-small.png` — the mascot reference (single teal blob, leaf ears, big eyes, open
   smile). `roomie-companions2.png` (two figures: dark robot + blob) was the earlier reference and
   is **no longer used** for the mascot.
@@ -25,7 +35,8 @@ box titled `KONVERTIERUNG · SIMULATION`, no files written). Real conversion tar
 and firmware: `.raw`, PCM signed 16-bit, mono, 16 kHz (the firmware's system rate), peak
 normalized to ~50–60 % of full scale. Output names: `in.raw`, `out.raw`, `startup.raw`,
 `reject.raw`, `notify.raw`. Input formats: MP3, WAV, FLAC, OGG, AAC, M4A. Exactly 5 input files
-expected in the script's own folder.
+expected in the assistant's folder (`APP_DIR` in `roomie_assistant/__init__.py` = the folder
+containing the package, i.e. the ZIP root).
 
 **Not yet tested on real Windows**, the main target (the spec talks about Windows Explorer and
 "Dieser PC"). Only tested on Linux via a pty harness. In particular, check that `msvcrt` key
@@ -33,9 +44,10 @@ handling works and that Backspace arrives as `\x08`.
 
 ## Hard constraints
 
-- **Python standard library only** (≥ 3.8). End users just run `python roomie-assistant.py`, so
-  no `pip install`. Pillow was used only offline, to design the sprite; it is not a runtime
-  dependency.
+- **Runs via uv** (Python ≥ 3.11, pinned in `.python-version`); uv fetches Python and the
+  dependencies, so third-party packages are fine as long as they ship wheels for Windows, macOS
+  and Linux (planned: `av`, `esptool`, `pyserial`). The code so far is still stdlib-only. Pillow
+  was used only offline, to design the sprite; it is not a runtime dependency.
 - Must work in the Windows console (Win10+): VT mode is enabled via `SetConsoleMode` with
   `ENABLE_VIRTUAL_TERMINAL_PROCESSING`. A double-click start keeps the window open on a crash.
 - Stick to glyphs present in Consolas/CP437: `╔═╗║╚╝ ▀▄█░▓ ► ◄ ▼ ■ ·`. Avoid emoji, `…`, `●`, `▶`.
@@ -68,7 +80,13 @@ handling works and that Backspace arrives as `\x08`.
 - `**bold**` and `*italic*` in texts both render as inverted highlights. They are **not**
   uppercased, because file names like `in.raw` must keep their case.
 
-## Architecture of roomie-assistant.py
+## Architecture of roomie_assistant
+
+Modules: `cli.py` (argparse, `run()` entry point), `flow.py` (the page list), `steps/convert.py`
+(sound file lookup; real conversion goes here, no UI code), `ui/layout.py` (screen grid),
+`ui/theme.py`, `ui/sprites.py`, `ui/canvas.py` (markup, wrapping, `Canvas`),
+`ui/terminal.py` (`Keyboard`, `Screen`, VT mode), `ui/assistant.py` (`Assistant`). Rule:
+`steps/*` never touch the terminal; `ui/*` knows nothing about audio/esptool details.
 
 - `build_script()` turns the spec into a **flat list of pages**. One page is one dialog box full
   of text, plus the stage to show. Long texts are split into several pages automatically. Special
@@ -102,7 +120,7 @@ handling works and that Backspace arrives as `\x08`.
 
 ## Testing (no real terminal available to Claude)
 
-- **Layout:** import the module with `sys.dont_write_bytecode = True` (otherwise `__pycache__`
+- **Layout:** import the package with `sys.dont_write_bytecode = True` (otherwise `__pycache__`
   lands in this folder). Build an `Assistant(None, theme, 0, False)`, set
   `page`/`reveal`/`stage`, and dump `compose().chars` as text. Or render the canvas to a PNG with
   PIL plus DejaVu Sans Mono, drawing `▀` as two colored rectangles, to actually look at it.
