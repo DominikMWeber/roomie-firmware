@@ -113,12 +113,17 @@ handling works, that Backspace arrives as `\x08`, and that language detection vi
   e.g. the 5-sounds task lists durations *and* allowed formats — use `> note` lines in a box for
   info that isn't a checkbox item). A yes/no question menu was proposed and **rejected as too
   much** — keep it to the box styling.
-- **"Press ENTER when done" rule (user decision):** the text page that belongs to a task ends
-  with a task-specific "Drücke ENTER, sobald …" on its **own line on the same page** (a trailing
-  `\` in the `.md` forces the line break) — so the user knows ENTER makes the info below
-  disappear and moves on. Never a separate page just for the ENTER sentence after a lead-in
-  text, never a generic "sobald Du damit fertig bist", never next to an info box. Enforced by
-  `test_every_chapter_has_one_task_ending_with_enter`.
+- **Info pages announce, task pages instruct (user decision):** texts outside a task box are
+  phrased as a preview ("In diesem Schritt wirst Du Dir gleich …", "Als Nächstes müssen wir
+  gleich …", "Die Klangdateien müssen später …"), never as an imperative, so the user only feels
+  asked to act on a task page.
+- **Confirmation at the end of every task (user decision):** the text page that belongs to a
+  task ends with a task-specific question on its own line and, below it, the ENTER line
+  ("Hast Du beide SD-Karten erfolgreich formatiert?" / "Dann drücke ENTER, um fortzufahren."),
+  on the **same page** as the lead-in text (a trailing `\` in the `.md` forces each line
+  break). Plain text only — a JA/NEIN menu was rejected as too much. Never next to an info box.
+  Enforced by `test_every_chapter_has_one_task_ending_with_a_confirmation` (question line ends
+  with "?", ENTER on the last line, whole text fits one page).
 - **Step start:** each step's first page (the title card) says, below the heading, "Drücke ENTER,
   um mit diesem Schritt zu starten." (`chapter.start_hint`).
 - **Navigation hint only at the start:** the hint row shows "ENTER ► weiter   RÜCKTASTE ◄

@@ -19,9 +19,9 @@ roomie can't read your sound files just yet, because roomie needs them in the fo
 But don't worry: you don't have to convert the sound files to *this* format yourself - I'll do
 the conversion for you now.
 
-If you're a pro, though, feel free to use an audio editor such as *Audacity* and convert the
-sound files yourself. Edit them so that the peak volume of each sound file is at about 50%-60% of
-the maximum range.
+If you're a pro, though, you can also convert the sound files yourself with an audio editor
+such as *Audacity*. In that case, edit them so that the peak volume of each sound file is at
+about 50%-60% of the maximum range.
 :::
 
 ::: task
@@ -31,7 +31,8 @@ the maximum range.
 
 ---
 If you'd like me to do the conversion for you, follow these steps:\
-Press ENTER as soon as your 5 sound files are in this folder.
+Are your 5 sound files in this folder?\
+Then press ENTER to continue with the conversion.
 :::
 
 ::: run convert

@@ -20,9 +20,10 @@ Klangdateien nämlich im folgenden Format:
 Aber keine Angst: Du brauchst die Klangdateien nicht selbst in *dieses* Format konvertieren -
 die Umwandlung mache ich jetzt für Dich.
 
-Falls Du aber ein Profi bist, verwende gerne ein Audiobearbeitungsprogramm wie beispielsweise
-*Audacity* und wandle die Klangdateien selbst um. Bearbeite die Audiodateien so, dass sich die
-maximale Lautstärke jeder Klangdatei bei ca. 50%-60% des maximalen Wertebereichs befindet.
+Falls Du aber ein Profi bist, kannst Du die Klangdateien auch selbst mit einem
+Audiobearbeitungsprogramm wie beispielsweise *Audacity* umwandeln. Dann solltest Du sie so
+bearbeiten, dass sich die maximale Lautstärke jeder Klangdatei bei ca. 50%-60% des maximalen
+Wertebereichs befindet.
 :::
 
 ::: task
@@ -32,7 +33,8 @@ maximale Lautstärke jeder Klangdatei bei ca. 50%-60% des maximalen Wertebereich
 
 ---
 Wenn ich die Umwandlung für Dich erledigen soll, befolge die nachfolgenden Schritte:\
-Drücke ENTER, sobald Deine 5 Klangdateien in diesem Ordner liegen.
+Liegen Deine 5 Klangdateien in diesem Ordner?\
+Dann drücke ENTER, um mit der Umwandlung fortzufahren.
 :::
 
 ::: run convert

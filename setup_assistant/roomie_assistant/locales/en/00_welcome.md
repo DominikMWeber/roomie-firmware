@@ -16,14 +16,15 @@ You've already completed the very first step: running this script with Python. W
 
 ---
 To get started, you'll need the following:\
-Press ENTER as soon as you have everything ready.
+Do you have everything ready?\
+Then press ENTER to continue.
 :::
 
 ::: lists
 ## YOUR 4 STEPS {#steps}
 
 ---
-These are the steps we still need to do together before you can use your roomie:
+These are the steps we'll do together in a moment, so that you can use your roomie:
 :::
 
 ::: mascot

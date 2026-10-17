@@ -4,7 +4,8 @@
 # Hol' Dir Deine Lieblingsklänge!
 
 ::: mascot
-Als Erstes musst Du Dir ein paar Klänge besorgen, damit roomie diese abspielen kann. Im Internet
+In diesem Schritt wirst Du Dir gleich ein paar Klänge besorgen, damit roomie diese abspielen
+kann. Im Internet
 findest Du beispielsweise kostenfreie Klangdateien zur freien Nutzung. Bitte verstoße hierbei
 nicht gegen rechtliche Vorgaben wie beispielsweise das Urheberrecht.
 :::
@@ -18,7 +19,7 @@ nicht gegen rechtliche Vorgaben wie beispielsweise das Urheberrecht.
 5. Kurzer Klang für "Anstupser" (Spieldauer <5 Sekunden)
 
 ---
-Insgesamt brauchst Du **5 Klangdateien** mit folgenden Spieldauern:
+Insgesamt wirst Du **5 Klangdateien** mit folgenden Spieldauern brauchen:
 :::
 
 ::: lists
@@ -31,7 +32,7 @@ Insgesamt brauchst Du **5 Klangdateien** mit folgenden Spieldauern:
 - M4A
 
 ---
-Achte darauf, dass die Klangdateien in einem der folgenden Formate vorliegen: **MP3, WAV, FLAC,
+Die Klangdateien müssen später in einem der folgenden Formate vorliegen: **MP3, WAV, FLAC,
 OGG, AAC, M4A**.
 :::
 
@@ -46,5 +47,6 @@ und starte den roomie-Assistenten nochmal neu, wenn Du so weit bist.
 > Erlaubte Formate: **MP3, WAV, FLAC, OGG, AAC, M4A**
 
 ---
-Drücke ENTER, sobald Du alle 5 Klänge als Dateien auf Deinem Computer bereit hast.
+Hast Du alle 5 Klänge als Dateien auf Deinem Computer?\
+Dann drücke ENTER, um fortzufahren.
 :::

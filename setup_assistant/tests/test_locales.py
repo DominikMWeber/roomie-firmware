@@ -124,16 +124,17 @@ def test_choose_language(monkeypatch, env, requested, expected):
 
 
 @pytest.mark.parametrize("lang", LANGS)
-def test_every_chapter_has_one_task_ending_with_enter(lang):
+def test_every_chapter_has_one_task_ending_with_a_confirmation(lang):
     # Regel: Was der Nutzer tun muss, steht in einem Aufgaben-Kasten (::: task). Die Textseite
-    # dazu endet mit einem passenden "Drücke ENTER, sobald ..." in einer eigenen Zeile ("\" im
-    # .md), das mit dem Text davor auf dieselbe Seite passt. Info-Kaesten fordern nie dazu auf.
+    # dazu endet mit einer Bestaetigungsfrage ("Hast Du ...?") und darunter "Dann drücke ENTER,
+    # um fortzufahren." (Zeilenumbruch per "\" im .md), alles auf derselben Seite.
+    # Info-Kaesten fordern nie zum Weitermachen auf.
     for chapter in Locale(lang).chapters:
         tasks = [b for b in chapter.blocks if b.stage == "task"]
         assert len(tasks) == 1, chapter.title or "Begrüßung"
-        last = tasks[0].texts[-1]
-        assert "ENTER" in last.split("\n")[-1], last
-        assert len(wrap_tokens(parse_markup(last), TEXT_W)) <= TEXT_LINES, last
+        lines = tasks[0].texts[-1].split("\n")
+        assert len(lines) >= 2 and lines[-2].endswith("?") and "ENTER" in lines[-1], lines
+        assert len(wrap_tokens(parse_markup(tasks[0].texts[-1]), TEXT_W)) <= TEXT_LINES, lines
         for block in chapter.blocks:
             if block.stage == "lists":
                 assert not any("ENTER" in text for text in block.texts), block.texts

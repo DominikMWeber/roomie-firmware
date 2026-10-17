@@ -17,8 +17,8 @@ erstellt habe.
 5. Kurzer Klang für "Anstupser": **notify.raw**
 
 ---
-Damit ich Deine Klangdateien den jeweiligen Funktionen zuordnen kann, müssen sie ganz bestimmte
-Namen besitzen:
+Damit ich Deine Klangdateien den jeweiligen Funktionen zuordnen kann, müssen sie gleich ganz
+bestimmte Namen bekommen:
 :::
 
 ::: task
@@ -30,7 +30,8 @@ Namen besitzen:
 - Kopiere die Klangdateien im .raw-Format auf beide SD-Karten
 
 ---
-Drücke ENTER, sobald Du die Klangdateien umbenannt und auf beide SD-Karten kopiert hast.
+Hast Du die Klangdateien umbenannt und auf beide SD-Karten kopiert?\
+Dann drücke ENTER, um fortzufahren.
 :::
 
 ::: mascot finished end

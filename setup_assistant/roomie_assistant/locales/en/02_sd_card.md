@@ -6,7 +6,7 @@
 ::: mascot
 Great! So you've already picked your sounds and have them ready as files.
 
-Next, you need to format the SD cards. This makes sure that your roomie and the SD cards speak
+Next, we'll format the SD cards. This makes sure that your roomie and the SD cards speak
 the same language.
 :::
 
@@ -23,5 +23,6 @@ the same language.
 
 ---
 Follow these steps for both SD cards:\
-Press ENTER as soon as you have successfully formatted both SD cards.
+Have you successfully formatted both SD cards?\
+Then press ENTER to continue.
 :::

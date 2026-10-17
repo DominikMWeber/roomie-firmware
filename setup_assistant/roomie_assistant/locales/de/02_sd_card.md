@@ -6,7 +6,7 @@
 ::: mascot
 Super! Deine Klangdateien hast Du also bereits ausgesucht und als Dateien verfügbar.
 
-Als Nächstes musst Du die SD-Karten formatieren. Dies stellt sicher, dass Dein roomie und die
+Als Nächstes müssen wir gleich die SD-Karten formatieren. Dies stellt sicher, dass Dein roomie und die
 SD-Karten die gleiche Sprache sprechen.
 :::
 
@@ -23,5 +23,6 @@ SD-Karten die gleiche Sprache sprechen.
 
 ---
 Befolge die nachfolgenden Schritte für beide SD-Karten:\
-Drücke ENTER, sobald Du beide SD-Karten erfolgreich formatiert hast.
+Hast Du beide SD-Karten erfolgreich formatiert?\
+Dann drücke ENTER, um fortzufahren.
 :::

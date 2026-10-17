@@ -16,7 +16,7 @@ Almost done! In this folder you'll now find five new sound files that I created 
 5. Short sound for a "nudge": **notify.raw**
 
 ---
-So that I can match your sound files to their functions, they need very specific names:
+So that I can match your sound files to their functions, they'll need very specific names:
 :::
 
 ::: task
@@ -28,7 +28,8 @@ So that I can match your sound files to their functions, they need very specific
 - Copy the .raw sound files onto both SD cards
 
 ---
-Press ENTER as soon as you have renamed the sound files and copied them onto both SD cards.
+Have you renamed the sound files and copied them onto both SD cards?\
+Then press ENTER to continue.
 :::
 
 ::: mascot finished end

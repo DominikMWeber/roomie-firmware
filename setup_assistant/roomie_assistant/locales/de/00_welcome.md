@@ -17,14 +17,15 @@ Python auszuführen. Gut gemacht!
 
 ---
 Um loszulegen, brauchst Du Folgendes:\
-Drücke ENTER, sobald Du alles bereitgelegt hast.
+Hast Du alles bereitgelegt?\
+Dann drücke ENTER, um fortzufahren.
 :::
 
 ::: lists
 ## DEINE 4 SCHRITTE {#steps}
 
 ---
-Die folgenden Schritte müssen wir jetzt noch zusammen erledigen, damit Du Dein roomie verwenden
+Die folgenden Schritte werden wir gleich zusammen erledigen, damit Du Dein roomie verwenden
 kannst:
 :::
 

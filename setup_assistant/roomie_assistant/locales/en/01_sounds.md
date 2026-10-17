@@ -4,7 +4,7 @@
 # Get your favourite sounds!
 
 ::: mascot
-First of all, you need a few sounds for roomie to play. On the internet you can find, for
+In this step, you'll get a few sounds for roomie to play. On the internet you can find, for
 example, sound files that are free to use. Please make sure not to break any laws, such as
 copyright.
 :::
@@ -18,7 +18,7 @@ copyright.
 5. Short sound for a "nudge" (duration <5 seconds)
 
 ---
-In total you need **5 sound files** with the following durations:
+In total, you'll need **5 sound files** with the following durations:
 :::
 
 ::: lists
@@ -31,7 +31,7 @@ In total you need **5 sound files** with the following durations:
 - M4A
 
 ---
-Make sure your sound files are in one of the following formats: **MP3, WAV, FLAC, OGG, AAC,
+Your sound files will need to be in one of the following formats: **MP3, WAV, FLAC, OGG, AAC,
 M4A**.
 :::
 
@@ -46,5 +46,6 @@ ready.
 > Allowed formats: **MP3, WAV, FLAC, OGG, AAC, M4A**
 
 ---
-Press ENTER as soon as you have all 5 sounds ready as files on your computer.
+Do you have all 5 sounds as files on your computer?\
+Then press ENTER to continue.
 :::
