@@ -27,5 +27,5 @@ These are the steps we'll do together in a moment, so that you can use your room
 :::
 
 ::: mascot
-Let's start with step 1! Press ENTER to click your way through this assistant.
+Let's start with step 1!
 :::

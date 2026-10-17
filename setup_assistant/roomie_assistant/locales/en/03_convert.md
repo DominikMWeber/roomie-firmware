@@ -43,5 +43,5 @@ Great! That worked. On to the last step!
 
 ::: convert when=fail end
 Oh no! That didn't work. Please check again whether your sound files meet the requirements we
-talked about. Press ENTER to close me. Then please start me again.
+talked about, and then please start me again.
 :::

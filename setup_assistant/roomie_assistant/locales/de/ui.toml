@@ -29,7 +29,6 @@ task_prefix = "AUFGABE: "
 heading = "{n}. Schritt: {title}"
 card_label = "{n}. SCHRITT"
 steplist_item = "{title}"
-start_hint = "Drücke ENTER, um mit diesem Schritt zu starten."
 
 [convert]
 box_title = "KONVERTIERUNG · SIMULATION"

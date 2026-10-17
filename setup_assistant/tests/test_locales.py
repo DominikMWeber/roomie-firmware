@@ -128,17 +128,15 @@ def test_choose_language(monkeypatch, env, requested, expected):
 def test_every_chapter_has_one_task_ending_with_a_question(lang):
     # Regel: Was der Nutzer tun muss, steht in einem Aufgaben-Kasten (::: task). Die Textseite
     # dazu endet mit einer Bestaetigungsfrage ("Hast Du ...?") in einer eigenen Zeile ("\" im
-    # .md); danach kommt die JA/NEIN-Auswahl, deshalb keine ENTER-Aufforderung mehr.
-    # Info-Kaesten fordern nie zum Weitermachen auf.
+    # .md); danach kommt die JA/NEIN-Auswahl. ENTER-Aufforderungen gibt es in den Texten
+    # nirgends mehr: Weiter zeigt das blinkende ▼, Aufgaben bestaetigt die Auswahl.
     for chapter in Locale(lang).chapters:
         tasks = [b for b in chapter.blocks if b.stage == "task"]
         assert len(tasks) == 1, chapter.title or "Begrüßung"
         last = tasks[0].texts[-1]
         assert last.split("\n")[-1].endswith("?"), last
-        assert not any("ENTER" in text for text in tasks[0].texts), tasks[0].texts
         for block in chapter.blocks:
-            if block.stage == "lists":
-                assert not any("ENTER" in text for text in block.texts), block.texts
+            assert not any("ENTER" in text for text in block.texts), block.texts
 
 
 @pytest.mark.parametrize("lang", LANGS)

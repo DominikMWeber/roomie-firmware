@@ -29,5 +29,5 @@ kannst:
 :::
 
 ::: mascot
-Lass' uns mit Schritt 1 beginnen! Mit ENTER kannst Du Dich durch diesen Assistenten klicken.
+Lass' uns mit Schritt 1 beginnen!
 :::

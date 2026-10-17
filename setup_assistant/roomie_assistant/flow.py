@@ -53,8 +53,7 @@ def build_script(locale):
     for chapter in locale.chapters:
         if chapter.title:
             step += 1
-            s.chapter(step, locale.ui("chapter.heading", n=step, title=chapter.title)
-                      + "\n" + locale.ui("chapter.start_hint"))
+            s.chapter(step, locale.ui("chapter.heading", n=step, title=chapter.title))
         for block in chapter.blocks:
             if block.stage == "run":
                 s.convert(step)

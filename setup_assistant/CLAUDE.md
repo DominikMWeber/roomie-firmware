@@ -128,12 +128,11 @@ handling works, that Backspace arrives as `\x08`, and that language detection vi
   rejected by the user. Never next to an info box. Enforced by
   `test_every_chapter_has_one_task_ending_with_a_question` and
   `test_confirm_pages_keep_text_clear_of_the_menu`.
-- **Only necessary ENTER prompts (user decision):** remaining ones are the welcome's "Mit ENTER
-  kannst Du Dich … klicken" (teaches the controls), the title card's "Drücke ENTER, um mit
-  diesem Schritt zu starten" (explicitly requested), and the failure page's "Drücke ENTER, um
-  mich zu beenden" (ENTER quits there). Elsewhere ▼ already says "continue".
-- **Step start:** each step's first page (the title card) says, below the heading, "Drücke ENTER,
-  um mit diesem Schritt zu starten." (`chapter.start_hint`).
+- **No "Drücke ENTER" prompts in the texts at all (user decision):** the blinking ▼ says
+  "continue", the JA/NEIN box confirms tasks, and the welcome's hint row teaches ENTER/BACKSPACE.
+  The welcome's "Mit ENTER kannst Du Dich … klicken", the title cards' "Drücke ENTER, um mit
+  diesem Schritt zu starten" and the failure page's "Drücke ENTER, um mich zu beenden" were all
+  removed. Enforced by the rule test (no "ENTER" in any chapter text).
 - **Navigation hint only at the start:** the hint row shows "ENTER ► weiter   RÜCKTASTE ◄
   zurück" only during the welcome chapter (`Assistant.nav_hint()`); from step 1 on it is empty
   apart from "STRG+C ► beenden" (and "Bitte warten..." during the conversion).

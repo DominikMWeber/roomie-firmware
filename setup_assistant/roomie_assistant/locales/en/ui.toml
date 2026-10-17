@@ -29,7 +29,6 @@ task_prefix = "TASK: "
 heading = "Step {n}: {title}"
 card_label = "STEP {n}"
 steplist_item = "{title}"
-start_hint = "Press ENTER to start this step."
 
 [convert]
 box_title = "CONVERSION · SIMULATION"

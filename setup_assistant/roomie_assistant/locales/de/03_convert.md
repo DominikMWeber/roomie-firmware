@@ -45,5 +45,5 @@ Super! Das hat geklappt. Weiter geht's mit dem letzten Schritt!
 
 ::: convert when=fail end
 Schade! Das hat nicht geklappt. Bitte prüfe nochmal, ob Deine Klangdateien die besprochenen
-Voraussetzungen erfüllen. Drücke ENTER, um mich zu beenden. Starte mich dann bitte nochmal neu.
+Voraussetzungen erfüllen, und starte mich dann bitte nochmal neu.
 :::
