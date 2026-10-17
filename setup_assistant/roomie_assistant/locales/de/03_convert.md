@@ -25,7 +25,7 @@ Falls Du aber ein Profi bist, verwende gerne ein Audiobearbeitungsprogramm wie b
 maximale Lautstärke jeder Klangdatei bei ca. 50%-60% des maximalen Wertebereichs befindet.
 :::
 
-::: lists
+::: task
 ## VORBEREITUNG
 1. Lege Deine 5 Klangdateien im selben Ordner wie diesen Assistenten ab. Der Dateiname der einzelnen Dateien ist erst mal egal.
 2. Achte bitte darauf, dass sich außer den 5 Klangdateien und diesem Assistenten keine weiteren Inhalte und Dateien im Ordner befinden.

@@ -97,14 +97,16 @@ class Canvas:
         for c in range(self.width):
             self.styles[row][c] = style
 
-    def box(self, top, left, height, width, title=None):
-        self.put(top, left, "╔" + "═" * (width - 2) + "╗", "frame")
+    def box(self, top, left, height, width, title=None, single=False):
+        """Doppelrahmen (Standard); single=True: einfacher Rahmen, Titel nicht invertiert."""
+        tl, h, tr, v, bl, br = "┌─┐│└┘" if single else "╔═╗║╚╝"
+        self.put(top, left, tl + h * (width - 2) + tr, "frame")
         for r in range(top + 1, top + height - 1):
-            self.put(r, left, "║" + " " * (width - 2) + "║", "frame")
+            self.put(r, left, v + " " * (width - 2) + v, "frame")
             self.put(r, left + 1, " " * (width - 2), "bg")
-        self.put(top + height - 1, left, "╚" + "═" * (width - 2) + "╝", "frame")
+        self.put(top + height - 1, left, bl + h * (width - 2) + br, "frame")
         if title:
-            self.put(top, left + 2, " %s " % title, "title")
+            self.put(top, left + 2, " %s " % title, "bg" if single else "title")
 
     def render(self, theme):
         out = []

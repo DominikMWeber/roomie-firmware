@@ -17,6 +17,9 @@ quit = "CTRL+C ► quit"
 subtitle = "~ Assistant Edition ~"
 press_enter = "► PRESS ENTER ◄"
 
+[box]
+task_prefix = "TASK: "
+
 [chapter]
 heading = "Step {n}: {title}"
 card_label = "STEP {n}"

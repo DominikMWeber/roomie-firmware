@@ -81,6 +81,13 @@ def test_errors_name_file_and_line(text, line, message):
         parse_chapter(text, "x.md")
 
 
+def test_task_block_parses_like_lists():
+    block = parse_chapter("::: task\n## INFO\n- a\n## TUN\n- b\n---\nLos.\\\nENTER.\n:::\n").blocks[0]
+    assert block.stage == "task"
+    assert [box.title for box in block.boxes] == ["INFO", "TUN"]
+    assert block.texts == ["Los.\nENTER."]
+
+
 def test_unknown_box_reference():
     with pytest.raises(ContentError, match="bevor er definiert"):
         resolve_boxes([parse_chapter("::: lists\n## {#nope}\n---\nT\n:::\n")], "{title}")

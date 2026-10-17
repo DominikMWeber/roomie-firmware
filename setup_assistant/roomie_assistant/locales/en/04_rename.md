@@ -19,7 +19,7 @@ Almost done! In this folder you'll now find five new sound files that I created 
 So that I can match your sound files to their functions, they need very specific names:
 :::
 
-::: lists
+::: task
 ## {#raw_names}
 
 ## HOW TO

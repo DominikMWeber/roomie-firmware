@@ -127,19 +127,25 @@ class Assistant:
     def draw_lists(self, cv, boxes_spec):
         width = W - 4
         boxes = []
-        for title, items, numbered in boxes_spec:
+        for title, items, numbered, task in boxes_spec:
             body = []
             for n, item in enumerate(items, 1):
-                prefix = "%d. " % n if numbered else "► "
+                if task:
+                    prefix = "[ ] "
+                else:
+                    prefix = "%d. " % n if numbered else "► "
                 wrapped = wrap_tokens(parse_markup(item), width - 4 - len(prefix))
                 for j, line in enumerate(wrapped):
                     lead = prefix if j == 0 else " " * len(prefix)
                     body.append(plain(lead, "dim") + line)
-            boxes.append((title, body))
-        total = sum(len(body) + 2 for _, body in boxes)
+            if task:
+                title = self.t("box.task_prefix") + title
+            boxes.append((title, body, task))
+        total = sum(len(body) + 2 for _, body, _ in boxes)
         row = STAGE_TOP + max(0, (STAGE_H - total) // 2)
-        for title, body in boxes:
-            cv.box(row, 2, len(body) + 2, width, title)
+        for title, body, task in boxes:
+            # Aufgabe: Doppelrahmen + Checkboxen; Info: einfacher Rahmen
+            cv.box(row, 2, len(body) + 2, width, title, single=not task)
             for i, line in enumerate(body):
                 cv.put_tokens(row + 1 + i, 4, line)
             row += len(body) + 2

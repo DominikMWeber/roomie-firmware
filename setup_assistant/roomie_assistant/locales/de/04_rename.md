@@ -21,7 +21,7 @@ Damit ich Deine Klangdateien den jeweiligen Funktionen zuordnen kann, müssen si
 Namen besitzen:
 :::
 
-::: lists
+::: task
 ## {#raw_names}
 
 ## SO GEHT'S

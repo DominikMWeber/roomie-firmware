@@ -98,14 +98,19 @@ handling works, that Backspace arrives as `\x08`, and that language detection vi
 - **"Nerdy" progress bar** (wording from the spec): one HP-bar-style `KONV:[████░░░]` per file,
   plus a current-phase line (decode → resample 16 kHz → downmix mono → normalize → write s16le)
   and a scrolling hex-dump line.
-- **"Press ENTER when done" rule (user decision):** wherever the user has to *do* something, the
-  info box stays on the stage and the text page that belongs to it ends with a task-specific
-  "Drücke ENTER, sobald …" on its **own line on the same page** (a trailing `\` in the `.md`
-  forces the line break) — so the user knows ENTER makes the info below disappear and moves on.
-  Never a separate page just for the ENTER sentence after a lead-in text, never a generic
-  "sobald Du damit fertig bist". Enforced by
-  `test_every_chapter_waits_for_enter_with_its_info_visible` (ENTER on the last line, whole text
-  fits one page).
+- **Info vs. task (user decision):** the user must see at a glance whether a page only informs
+  or asks them to *do* something. **Info boxes** (`::: lists`): single frame `┌─┐`, plain title,
+  `►`/`1.` items. **Task boxes** (`::: task`): double frame, inverted title prefixed
+  "AUFGABE: " (`box.task_prefix`), `[ ]` checkbox items. In a `::: task` block only the **last**
+  box is the task; boxes above it are drawn as info (step 4: DATEINAMEN info + SO GEHT'S task).
+  Exactly one task per chapter. A yes/no question menu was proposed and **rejected as too
+  much** — keep it to the box styling.
+- **"Press ENTER when done" rule (user decision):** the text page that belongs to a task ends
+  with a task-specific "Drücke ENTER, sobald …" on its **own line on the same page** (a trailing
+  `\` in the `.md` forces the line break) — so the user knows ENTER makes the info below
+  disappear and moves on. Never a separate page just for the ENTER sentence after a lead-in
+  text, never a generic "sobald Du damit fertig bist", never next to an info box. Enforced by
+  `test_every_chapter_has_one_task_ending_with_enter`.
 - **Step start:** each step's first page (the title card) says, below the heading, "Drücke ENTER,
   um mit diesem Schritt zu starten." (`chapter.start_hint`).
 - **Navigation hint only at the start:** the hint row shows "ENTER ► weiter   RÜCKTASTE ◄

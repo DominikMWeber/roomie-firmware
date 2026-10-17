@@ -17,6 +17,9 @@ quit = "STRG+C ► beenden"
 subtitle = "~ Assistenten-Edition ~"
 press_enter = "► DRÜCKE ENTER ◄"
 
+[box]
+task_prefix = "AUFGABE: "
+
 [chapter]
 heading = "{n}. Schritt: {title}"
 card_label = "{n}. SCHRITT"

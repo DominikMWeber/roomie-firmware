@@ -24,7 +24,7 @@ sound files yourself. Edit them so that the peak volume of each sound file is at
 the maximum range.
 :::
 
-::: lists
+::: task
 ## PREPARATION
 1. Put your 5 sound files in the same folder as this assistant. The file names don't matter for now.
 2. Please make sure that the folder contains nothing except the 5 sound files and this assistant.

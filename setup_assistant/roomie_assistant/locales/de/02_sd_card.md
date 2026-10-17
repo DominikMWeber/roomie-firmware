@@ -10,7 +10,7 @@ Als Nächstes musst Du die SD-Karten formatieren. Dies stellt sicher, dass Dein 
 SD-Karten die gleiche Sprache sprechen.
 :::
 
-::: lists
+::: task
 ## SD-KARTE FORMATIEREN
 1. Verbinde das Kartenlesegerät mit Deinem Computer
 2. Stecke die SD-Karte in das Kartenlesegerät

@@ -47,8 +47,12 @@ def build_script(locale):
             if block.stage == "run":
                 s.convert(step)
                 continue
-            if block.stage == "lists":
-                stage = lists(*((box.title, box.items, box.numbered) for box in block.boxes))
+            if block.stage in ("lists", "task"):
+                # in einem task-Block ist nur der letzte Kasten die Aufgabe, darueber: Info
+                last = len(block.boxes) - 1
+                stage = lists(*((box.title, box.items, box.numbered,
+                                 block.stage == "task" and k == last)
+                                for k, box in enumerate(block.boxes)))
             elif block.stage == "convert":
                 stage = CONVERT
             else:

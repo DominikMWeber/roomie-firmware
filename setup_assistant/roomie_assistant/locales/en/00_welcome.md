@@ -8,7 +8,7 @@ can read and play them!
 You've already completed the very first step: running this script with Python. Well done!
 :::
 
-::: lists
+::: task
 ## WHAT YOU NEED
 - 2x fully assembled roomies incl. USB cable
 - 2x SD card with at least 128 MB

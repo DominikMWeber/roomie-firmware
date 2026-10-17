@@ -10,7 +10,7 @@ Next, you need to format the SD cards. This makes sure that your roomie and the 
 the same language.
 :::
 
-::: lists
+::: task
 ## FORMAT THE SD CARD
 1. Connect the card reader to your computer
 2. Insert the SD card into the card reader

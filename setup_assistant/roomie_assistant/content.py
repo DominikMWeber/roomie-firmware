@@ -20,6 +20,15 @@ Format (kleine Markdown-Teilmenge):
     Text.
     :::
 
+    ::: task                       wie lists, aber der letzte Kasten wird als Aufgabe
+    ## KASTENTITEL                 gezeichnet (Doppelrahmen, "AUFGABE: "-Titel, Checkboxen),
+    - Eintrag                      Kaesten darueber als Info; fuer alles, was der Nutzer tun
+                                   muss. Letzte Zeile: passendes "Drücke ENTER, sobald ..."
+    ---
+    Text.\
+    Drücke ENTER, sobald ...
+    :::
+
     ::: convert when=ok            Buehne der Konvertierung; when=ok|fail
     ::: mascot finished end        finished = Abschlussbildschirm, end = ENTER beendet
     ::: run convert                fuehrt die Konvertierung aus (Block ohne Inhalt)
@@ -30,7 +39,7 @@ Die Kasten-ID "steps" ist vordefiniert: die Liste aller Kapiteltitel.
 import re
 from dataclasses import dataclass, field
 
-STAGES = ("mascot", "lists", "convert", "run")
+STAGES = ("mascot", "lists", "task", "convert", "run")
 ACTIONS = ("convert",)
 WHEN = ("ok", "fail")
 STEPS_ID = "steps"
@@ -108,7 +117,7 @@ def parse_chapter(text, source="<text>"):
 
         if line == ":::":
             end_para()
-            if in_boxes and block.stage == "lists":
+            if in_boxes:
                 fail(lineno, "'---' fehlt vor dem Text")
             if block.stage == "run" and (block.texts or block.boxes):
                 fail(lineno, "'::: run' darf keinen Inhalt haben")
@@ -120,7 +129,7 @@ def parse_chapter(text, source="<text>"):
             parse_box_line(block, line, lambda m: fail(lineno, m))
             if line == "---":
                 if not block.boxes:
-                    fail(lineno, "'::: lists' ohne Kasten")
+                    fail(lineno, "'::: %s' ohne Kasten" % block.stage)
                 in_boxes = False
         elif not line:
             end_para()
@@ -149,7 +158,7 @@ def parse_opener(words, fail):
             fail("unbekannte Option '%s'" % word)
     if block.stage == "run" and block.action is None:
         fail("'::: run' braucht eine Aktion: %s" % ", ".join(ACTIONS))
-    return block, block.stage == "lists"
+    return block, block.stage in ("lists", "task")
 
 
 def parse_box_line(block, line, fail):
