@@ -43,6 +43,7 @@ ready.
 
 ::: task
 ## {#sounds}
+> Allowed formats: **MP3, WAV, FLAC, OGG, AAC, M4A**
 
 ---
 Press ENTER as soon as you have all 5 sounds ready as files on your computer.

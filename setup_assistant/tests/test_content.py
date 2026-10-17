@@ -88,6 +88,17 @@ def test_task_block_parses_like_lists():
     assert block.texts == ["Los.\nENTER."]
 
 
+def test_box_notes_are_per_occurrence():
+    chapters = [parse_chapter("::: lists\n## K {#k}\n- a\n> erst\n---\nT\n:::\n"
+                              "::: task\n## {#k}\n> zwei\n---\nT\n:::\n")]
+    resolve_boxes(chapters, "{title}")
+    first, reused = (b.boxes[0] for b in chapters[0].blocks)
+    assert (first.items, first.notes) == (["a"], ["erst"])
+    assert (reused.items, reused.notes) == (["a"], ["zwei"])
+    with pytest.raises(ContentError, match="unter den Einträgen"):
+        parse_chapter("::: lists\n## K\n> n\n- a\n---\nT\n:::\n")
+
+
 def test_unknown_box_reference():
     with pytest.raises(ContentError, match="bevor er definiert"):
         resolve_boxes([parse_chapter("::: lists\n## {#nope}\n---\nT\n:::\n")], "{title}")

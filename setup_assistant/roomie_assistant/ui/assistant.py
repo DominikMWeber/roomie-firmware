@@ -127,7 +127,7 @@ class Assistant:
     def draw_lists(self, cv, boxes_spec):
         width = W - 4
         boxes = []
-        for title, items, numbered, task in boxes_spec:
+        for title, items, numbered, task, notes in boxes_spec:
             body = []
             for n, item in enumerate(items, 1):
                 if task:
@@ -138,6 +138,8 @@ class Assistant:
                 for j, line in enumerate(wrapped):
                     lead = prefix if j == 0 else " " * len(prefix)
                     body.append(plain(lead, "dim") + line)
+            for note in notes:
+                body.extend(wrap_tokens(parse_markup(note), width - 4))
             if task:
                 title = self.t("box.task_prefix") + title
             boxes.append((title, body, task))

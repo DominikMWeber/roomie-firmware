@@ -43,6 +43,7 @@ und starte den roomie-Assistenten nochmal neu, wenn Du so weit bist.
 
 ::: task
 ## {#sounds}
+> Erlaubte Formate: **MP3, WAV, FLAC, OGG, AAC, M4A**
 
 ---
 Drücke ENTER, sobald Du alle 5 Klänge als Dateien auf Deinem Computer bereit hast.

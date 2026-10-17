@@ -15,7 +15,8 @@ Format (kleine Markdown-Teilmenge):
     ::: lists                      Infokaesten auf der Buehne, Text nach "---"
     ## KASTENTITEL {#id}           {#id} optional: Kasten spaeter wiederverwenden
     1. nummerierter Eintrag        (oder "- Eintrag" fuer Aufzaehlung)
-    ## {#id}                       wiederverwendeter Kasten (ohne Eintraege)
+    > Hinweis                      Zeile ohne Aufzaehlung/Checkbox unter den Eintraegen
+    ## {#id}                       wiederverwendeter Kasten (ohne Eintraege, Hinweise erlaubt)
     ---
     Text.
     :::
@@ -59,6 +60,7 @@ class Box:
     items: list
     numbered: bool
     ref: str = None             # gesetzt: Eintraege kommen aus dem Kasten mit dieser ID
+    notes: list = field(default_factory=list)   # "> Hinweis" unter den Eintraegen, je Vorkommen
 
 
 @dataclass
@@ -172,6 +174,11 @@ def parse_box_line(block, line, fail):
     if not block.boxes:
         fail("Eintrag vor der ersten '##'-Überschrift")
     box = block.boxes[-1]
+    if line.startswith("> "):
+        box.notes.append(line[2:].strip())
+        return
+    if box.notes:
+        fail("Hinweise ('> ') stehen unter den Einträgen, nicht dazwischen")
     num = _NUMBERED.match(line)
     if num:
         item, numbered = num.group(1), True

@@ -103,7 +103,9 @@ handling works, that Backspace arrives as `\x08`, and that language detection vi
   `►`/`1.` items. **Task boxes** (`::: task`): double frame, inverted title prefixed
   "AUFGABE: " (`box.task_prefix`), `[ ]` checkbox items. In a `::: task` block only the **last**
   box is the task; boxes above it are drawn as info (step 4: DATEINAMEN info + SO GEHT'S task).
-  Exactly one task per chapter. A yes/no question menu was proposed and **rejected as too
+  Exactly one task per chapter, and it must carry **all info needed to do it** (user decision;
+  e.g. the 5-sounds task lists durations *and* allowed formats — use `> note` lines in a box for
+  info that isn't a checkbox item). A yes/no question menu was proposed and **rejected as too
   much** — keep it to the box styling.
 - **"Press ENTER when done" rule (user decision):** the text page that belongs to a task ends
   with a task-specific "Drücke ENTER, sobald …" on its **own line on the same page** (a trailing
