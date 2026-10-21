@@ -10,7 +10,8 @@ preparing their roomie's SD cards and sound files (and, from phase 5, flashing t
    after wrapping) + `ui.toml`
 3. ✔ English + language selection
 4. ✔ real conversion via PyAV (see "Sound conversion"); the simulation stays as `--simulate`
-5. ✔ (code; **not yet tested on a real roomie**) firmware flasher, see "Firmware flasher". The
+5. ✔ firmware flasher, see "Firmware flasher"; **verified on real hardware** by the user
+   (2026-10-21, native USB). The
    German chapter text is still Claude's placeholder; the user writes it.
 6. delivery as ZIP + `start-windows.bat`/`start-mac-linux.sh` that install uv if missing and run
    `uv run --frozen roomie-assistant`; a release workflow builds the ZIP
@@ -58,8 +59,8 @@ question — see "Design language"). Phase 4 was started at the user's request o
 
 ## Status: prototype
 
-User guidance, design language, the real sound conversion and the firmware flasher (untested
-on hardware, placeholder texts). Conversion target, per the texts and firmware: `.raw`, PCM
+User guidance, design language, the real sound conversion and the firmware flasher (works on
+real hardware; its chapter texts are still placeholders). Conversion target, per the texts and firmware: `.raw`, PCM
 signed 16-bit, mono, 16 kHz (the firmware's system rate), peak normalized to ~50–60 % of full scale. Output names: `in.raw`, `out.raw`, `startup.raw`,
 `reject.raw`, `notify.raw`. Input formats: MP3, WAV, FLAC, OGG, AAC, M4A. **Renaming comes
 before converting** (user decision): the user names the 5 input files `in`/`out`/`startup`/
