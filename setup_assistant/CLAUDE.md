@@ -21,12 +21,10 @@ question — see "Design language"). Phase 4 was started at the user's request o
 
 ## TODO
 
-- [ ] **One roomie per run** (user decision, 2026-10-21): the whole assistant handles a single
-  roomie per run (flasher included). The texts still talk about two roomies / both SD cards and
-  must be rewritten by the user: `00_intro_full.md` ("2x fertig aufgebaute roomies",
-  "2x SD-Karte"), `02_sd_card.md` ("beide SD-Karten"), `03_convert.md` ("beide SD-Karten
-  erfolgreich formatiert"), `04_copy.md` (task, "Auf Deinen SD-Karten …"), `05_flash.md`
-  (full-flow task "Stecke die SD-Karte …" is already singular), plus the English translations.
+- [x] **One roomie per run** (user decision, 2026-10-21): the whole assistant handles a single
+  roomie per run (flasher included); all texts were switched to the singular ("1x fertig
+  aufgebauter roomie", "die SD-Karte", …). Setting up a second roomie = running it again (the
+  converted `.raw` files are still in the folder).
 - [ ] **CI packaging of the firmware for the flasher** (phase 6): `release.yml` publishes only
   `firmware.bin` today. The release must build the assistant ZIP with `firmware/` =
   `bootloader.bin`, `partitions.bin`, `ota_data_initial.bin`, `firmware.bin` + `flash.json`

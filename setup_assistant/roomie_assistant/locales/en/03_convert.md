@@ -12,7 +12,7 @@
 - mono
 
 ---
-You've successfully formatted both SD cards, well done! Now it gets a little more technical:
+You've successfully formatted the SD card, well done! Now it gets a little more technical:
 roomie can't read your sound files just yet, because roomie needs them in the following format:
 :::
 

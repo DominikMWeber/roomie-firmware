@@ -3,8 +3,8 @@
 
 ::: task
 ## WHAT YOU NEED
-- 2x fully assembled roomies incl. USB cable
-- 2x SD card with at least 128 MB
+- 1x fully assembled roomie incl. USB cable
+- 1x SD card with at least 128 MB
 - 1x card reader for your computer
 
 ---

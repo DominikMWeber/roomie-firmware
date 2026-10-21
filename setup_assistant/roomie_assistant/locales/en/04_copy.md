@@ -1,7 +1,7 @@
 <!-- Translation of locales/de (the German original is authoritative).
      Format: see roomie_assistant/content.py -->
 
-# Copy your sounds onto the SD cards!
+# Copy your sounds onto the SD card!
 
 ::: mascot
 Almost done! Now we have your sound files!
@@ -11,14 +11,14 @@ Almost done! Now we have your sound files!
 ## {#raw_names}
 
 ## HOW TO
-- Copy the .raw sound files onto both SD cards
+- Copy the .raw sound files onto the SD card
 
 ---
-Now it's your turn: copy the sound files onto both SD cards as described below!\
-Once the sound files are on both SD cards, choose DONE.
+Now it's your turn: copy the sound files onto the SD card as described below!\
+Once the sound files are on the SD card, choose DONE.
 :::
 
 ::: mascot
-Congratulations! Each of your SD cards should now contain 5 sound files in .raw format. Now all
+Congratulations! Your SD card should now contain 5 sound files in .raw format. Now all
 that's missing is the firmware for your roomie!
 :::

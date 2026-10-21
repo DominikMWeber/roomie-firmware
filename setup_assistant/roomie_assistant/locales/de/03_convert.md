@@ -12,7 +12,7 @@
 - mono
 
 ---
-Du hast beide SD-Karten erfolgreich formatiert, gut gemacht! Jetzt wird es noch ein bisschen
+Du hast die SD-Karte erfolgreich formatiert, gut gemacht! Jetzt wird es noch ein bisschen
 technischer: Deine Klangdateien kann roomie leider noch nicht lesen, roomie benötigt die
 Klangdateien nämlich im folgenden Format:
 :::
