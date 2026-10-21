@@ -6,10 +6,11 @@ import sys
 import time
 
 from ..content import FLOWS
-from ..flow import CONVERT, MASCOT, build_script, menu_width
+from ..flow import CONVERT, FLASH, MASCOT, build_script, menu_width
 from .. import APP_DIR
 from ..steps.convert import (DEMO_FILES, MAX_SECONDS, SOUND_NAMES, ConvertError, convert_file,
                              find_sound_files)
+from ..steps.flash import FlashError, find_ports, flash, load_firmware
 from .canvas import Canvas, parse_markup, plain, wrap_tokens
 from .layout import BOX_H, BOX_TOP, H, STAGE_H, STAGE_TOP, TEXT_W, W
 from .sprites import SPRITE_W, sprite_pixels, wordmark_pixels
@@ -42,7 +43,8 @@ class Assistant:
         self.last_size = None
         self.too_small = False          # window smaller than W x H: message instead of the picture
         self.conv = None
-        self.conv_result = None         # None, "ok", "partial" (files were missing) or "fail"
+        self.result = None              # result of the last ::: run: None, "ok", "partial"
+                                        # (conversion: files were missing) or "fail"
         self.answers = {}               # ::: ask: ids of the answers -> chosen id
 
     # ---- Time-based animations -------------------------------------------
@@ -123,8 +125,8 @@ class Assistant:
                              [self.t("start_menu." + flow) for flow in FLOWS])
         elif kind == "ask":
             self.draw_choice(cv, self.stage[1], self.stage[2])
-        elif kind == "convert":
-            self.draw_convert(cv, self.conv)
+        elif kind in ("convert", "flash"):
+            self.draw_progress(cv, self.conv)
         return cv
 
     def draw_menu(self, cv):
@@ -206,14 +208,15 @@ class Assistant:
         badges = "  ".join("■" if n <= step else "·" for n in range(1, self.total + 1))
         cv.put(top + 6, (W - len(badges)) // 2, badges, "dim")
 
-    def draw_convert(self, cv, conv):
+    def draw_progress(self, cv, conv):
+        """Progress box of the conversion or the flasher: one bar per file."""
         if conv is None:
             return
         width = W - 4
         lines = []
         for i, name in enumerate(conv["names"]):
             marker = "►" if conv["active"] == i else " "
-            line = plain("%s%d. %-16.16s %s" % (marker, i + 1, name, self.t("convert.bar_label")))
+            line = plain("%s%d. %-20.20s %s" % (marker, i + 1, name, conv["label"]))
             if conv["progress"][i] is None:     # length unknown: moving block
                 pos = int((time.monotonic() - self.t0) * 12) % 26
                 pos = 26 - pos if pos > 13 else pos
@@ -234,8 +237,7 @@ class Assistant:
         lines.append(plain(conv["hexline"], "dim"))
 
         top = STAGE_TOP + (STAGE_H - len(lines) - 2) // 2
-        title = self.t("convert.box_title_sim" if self.simulate else "convert.box_title")
-        cv.box(top, 2, len(lines) + 2, width, title)
+        cv.box(top, 2, len(lines) + 2, width, conv["title"])
         for i, line in enumerate(lines):
             cv.put_tokens(top + 1 + i, 4, line)
 
@@ -297,7 +299,7 @@ class Assistant:
         key = self.wait_choice(options, self.answers.get(options))
         if key == "enter":
             self.answers[options] = options[self.choice]
-            self.conv_result = None
+            self.result = None
         return key
 
     def wait_choice(self, options, current):
@@ -391,8 +393,8 @@ class Assistant:
         return self.wait_key()
 
     def applies(self, entry):
-        """when= is met: by the conversion result or by an answer to a question."""
-        return entry["when"] in (None, self.conv_result, *self.answers.values())
+        """when= is met: by the result of the last ::: run or by an answer to a question."""
+        return entry["when"] in (None, self.result, *self.answers.values())
 
     def visible(self, entry):
         return entry["kind"] == "page" and self.applies(entry)
@@ -418,9 +420,10 @@ class Assistant:
         BACKSPACE was pressed on the first page."""
         while i < len(script):
             entry = script[i]
-            if entry["kind"] == "convert":
+            if entry["kind"] == "run":
                 if self.applies(entry):
-                    self.conv_result = self.convert_sounds()
+                    action = {"convert": self.convert_sounds, "flash": self.flash_firmware}
+                    self.result = action[entry["action"]]()
                 i += 1
                 continue
             if not self.visible(entry):
@@ -444,14 +447,20 @@ class Assistant:
 
     # ---- Conversion --------------------------------------------------------
 
-    def start_conversion(self, names):
-        conv = {"names": names, "progress": [0] * len(names), "active": 0,
-                "failed": None, "skipped": set(), "phase": "", "hexline": ""}
+    def start_job(self, names, stage, prefix, title):
+        """Shows the progress box (stage CONVERT/FLASH) and types the intro "<prefix>.intro"."""
+        conv = {"names": names, "progress": [0] * len(names), "active": None,
+                "failed": None, "skipped": set(), "phase": "", "hexline": "",
+                "title": title, "label": self.t(prefix + ".bar_label")}
         self.conv = conv
-        self.stage = CONVERT
+        self.stage = stage
         self.hint = self.t("hint.wait")
-        self.type_page(wrap_tokens(parse_markup(self.t("convert.intro")), TEXT_W))
+        self.type_page(wrap_tokens(parse_markup(self.t(prefix + ".intro")), TEXT_W))
         return conv
+
+    def start_conversion(self, names):
+        title = self.t("convert.box_title_sim" if self.simulate else "convert.box_title")
+        return self.start_job(names, CONVERT, "convert", title)
 
     def finish_conversion(self, conv, ok):
         """Returns "ok", "partial" (missing files were skipped) or "fail"."""
@@ -588,3 +597,99 @@ class Assistant:
             if not ok:
                 break
         return self.finish_conversion(conv, ok)
+
+    # ---- Flasher ------------------------------------------------------------
+
+    PORT_WAIT_SECONDS = 30                  # how long to look for a roomie on USB
+    FIRMWARE_DIR = "firmware"               # in self.folder: images + flash.json
+
+    def flash_firmware(self):
+        """Waits for a roomie on USB and flashes the bundled firmware (steps/flash.py);
+        returns "ok" or "fail". The reason for a failure is on the phase line."""
+        if self.simulate:
+            return self.simulate_flash()
+        try:
+            firmware = load_firmware(self.folder / self.FIRMWARE_DIR)
+        except FlashError:
+            conv = self.start_job([], FLASH, "flash", self.t("flash.box_title"))
+            conv["phase"] = self.t("flash.no_firmware")
+            return self.finish_flash(conv, False)
+        names = [image.path.name for image in firmware.images]
+        conv = self.start_job(names, FLASH, "flash", self.t("flash.box_title"))
+        port = self.wait_for_port(conv)
+        if port is None:
+            conv["phase"] = self.t("flash.no_device")
+            return self.finish_flash(conv, False)
+        conv["hexline"] = self.t("flash.port", port=port, version=firmware.version)
+        last_draw = [0.0]
+
+        def on_event(phase, index, frac):
+            if phase == "write":
+                conv["active"] = index
+                conv["progress"][index] = int(frac * 100)
+                image = firmware.images[index]
+                conv["phase"] = self.t("flash.write", name=image.path.name,
+                                       address="0x%05x" % image.address)
+            else:
+                conv["active"] = None
+                conv["phase"] = self.t("flash." + phase, port=port)
+            now = time.monotonic()
+            if phase != "write" or frac in (0.0, 1.0) or now - last_draw[0] >= 0.03:
+                last_draw[0] = now
+                self.draw()
+
+        try:
+            flash(port, firmware, on_event)
+        except FlashError as e:
+            conv["failed"] = conv["active"]
+            conv["phase"] = self.t("flash." + e.kind, port=port)
+            detail = e.detail.strip().splitlines()
+            conv["hexline"] = detail[0][:W - 8] if detail else ""   # esptool's own message
+            return self.finish_flash(conv, False)
+        conv["phase"] = self.t("flash.done", version=firmware.version)
+        return self.finish_flash(conv, True)
+
+    def wait_for_port(self, conv):
+        """Looks for a roomie on USB for PORT_WAIT_SECONDS; returns its port or None."""
+        end = time.monotonic() + self.PORT_WAIT_SECONDS
+        while True:
+            ports = find_ports()
+            if ports:
+                return ports[0]
+            remaining = end - time.monotonic()
+            if remaining <= 0:
+                return None
+            conv["phase"] = self.t("flash.waiting", seconds=int(remaining + 0.99))
+            self.draw()
+            self.sleep_poll(0.25)               # ignore keys meanwhile
+
+    def finish_flash(self, conv, ok):
+        conv["active"] = None
+        self.hint = self.t("hint.nav")
+        self.draw()
+        self.kb.flush()                     # discard keys pressed while flashing
+        return "ok" if ok else "fail"
+
+    def simulate_flash(self):
+        """--simulate: the flasher's progress box without a roomie; --simulate-failure fails
+        while writing the app."""
+        names = ["bootloader.bin", "partitions.bin", "ota_data_initial.bin", "firmware.bin"]
+        conv = self.start_job(names, FLASH, "flash", self.t("flash.box_title_sim"))
+        conv["hexline"] = self.t("flash.port", port="SIMULATION", version="v0.0.0")
+        for phase in ("connect", "stub"):
+            conv["phase"] = self.t("flash." + phase, port="SIMULATION")
+            self.draw()
+            self.sleep_poll(0.5)
+        for i, name in enumerate(names):
+            conv["active"] = i
+            conv["phase"] = self.t("flash.write", name=name, address="0x%05x" % 0)
+            while conv["progress"][i] < 100:
+                conv["progress"][i] = min(100, conv["progress"][i] + random.randint(2, 9))
+                if self.simulate_failure and i == 3 and conv["progress"][i] >= 50:
+                    conv["failed"] = i
+                    conv["phase"] = self.t("flash.failed", port="SIMULATION")
+                    return self.finish_flash(conv, False)
+                self.draw()
+                self.sleep_poll(0.04)           # ignore keys meanwhile
+        conv["phase"] = self.t("flash.done", version="v0.0.0")
+        return self.finish_flash(conv, True)

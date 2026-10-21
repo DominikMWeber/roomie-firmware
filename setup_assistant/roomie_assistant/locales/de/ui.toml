@@ -17,7 +17,7 @@ choose = "↑↓ ► wählen   ENTER ► bestätigen   RÜCKTASTE ◄ zurück"
 
 [start_menu]
 title = "WAS MÖCHTEST DU TUN?"
-full = "Kompletten Assistenten durchlaufen"
+full = "roomie das erste Mal in Betrieb nehmen"
 flash = "Nur die Firmware flashen"
 convert = "Nur die Klangdateien konvertieren"
 
@@ -51,6 +51,24 @@ missing = "überspringe {name}: nicht gefunden"
 none = "Abbruch: keine Klangdateien gefunden"
 skipped = "FEHLT"
 done = "fertig: {n}/{total} Dateien -> *.raw"
+
+[flash]
+box_title = "FIRMWARE FLASHEN"
+box_title_sim = "FIRMWARE FLASHEN · SIMULATION"
+intro = "Ich spiele jetzt die Firmware auf Deinen roomie. Bitte zieh das Kabel nicht ab..."
+bar_label = "FLASH:"
+waiting = "suche roomie an USB ... (noch {seconds} s)"
+port = "Port: {port}   Firmware: {version}"
+connect = "verbinde mit {port} ..."
+stub = "lade Flash-Helfer in den roomie ..."
+write = "schreibe {name} -> {address}"
+reset = "starte roomie neu ..."
+done = "fertig: Firmware {version} geflasht"
+no_firmware = "Abbruch: keine Firmware im Assistenten gefunden"
+no_device = "Abbruch: kein roomie an USB gefunden"
+permission = "Abbruch: keine Berechtigung für {port} (Linux: Gruppe dialout)"
+busy = "Abbruch: {port} wird von einem anderen Programm benutzt"
+failed = "Abbruch: Flashen fehlgeschlagen"
 
 [screen]
 too_small = "Fenster zu klein! Bitte auf mindestens {min_w}x{min_h} Zeichen vergrößern (aktuell {w}x{h})."

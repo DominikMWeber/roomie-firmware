@@ -16,7 +16,6 @@ from roomie_assistant.ui.theme import MONO_THEME
 LANGS = i18n.available()
 # CP437 glyphs that Python's cp437 codec doesn't map (there they are control characters 0x10,
 # 0x11, 0x1F, 0x18, 0x19)
-PLACEHOLDERS = {"05_flash"}         # chapters without a task until their content is done (phase 5)
 EXTRA_GLYPHS = "►◄▼↑↓"
 
 
@@ -105,7 +104,7 @@ def test_every_page_fits_its_stage(lang, flow):
 def test_script_builds(lang):
     entries = build_script(Locale(lang))
     assert entries[-1]["end"] and entries[-1]["finished"]
-    assert any(e["kind"] == "convert" for e in entries)
+    assert any(e["kind"] == "run" and e["action"] == "convert" for e in entries)
 
 
 @pytest.mark.parametrize("lang", LANGS)
@@ -178,9 +177,6 @@ def test_every_chapter_has_one_task_ending_with_the_done_prompt(lang):
                 tasks = [b for b in chapter.blocks
                          if b.stage == "task" and (not b.only or flow in b.only)
                          and b.when in (None, answer)]
-                if chapter.name in PLACEHOLDERS:
-                    assert not tasks, (flow, chapter.name)
-                    continue
                 assert len(tasks) == 1, (flow, chapter.name, answer)
                 check_task_text(tasks[0].texts[-1], confirm_w, locale.ui("choice.done"))
 
@@ -265,10 +261,10 @@ def test_wait_menu(monkeypatch, keys, expected_flow, result):
 def test_wait_ask(monkeypatch, keys, answer, result):
     assistant = Assistant(FakeKeyboard(keys), MONO_THEME, 0, False, Locale(DEFAULT_LANG))
     monkeypatch.setattr(assistant, "draw", lambda compose=None: None)
-    assistant.conv_result = "ok"
+    assistant.result = "ok"
     assert assistant.wait_ask(("nopro", "pro")) == result
     assert assistant.answers.get(("nopro", "pro")) == answer
-    assert assistant.conv_result == (None if answer else "ok")  # new answer: convert again
+    assert assistant.result == (None if answer else "ok")  # new answer: convert again
 
 
 @pytest.mark.parametrize("flow", ["full", "convert"])

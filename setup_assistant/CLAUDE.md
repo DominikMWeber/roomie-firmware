@@ -10,18 +10,32 @@ preparing their roomie's SD cards and sound files (and, from phase 5, flashing t
    after wrapping) + `ui.toml`
 3. ✔ English + language selection
 4. ✔ real conversion via PyAV (see "Sound conversion"); the simulation stays as `--simulate`
-5. firmware flasher as the last chapter: esptool's Python API, firmware files bundled in the
-   assistant ZIP by CI (`bootloader.bin` 0x0, `partitions.bin` 0x8000, `ota_data_initial.bin`
-   0xe000, app 0x10000 + a `flash.json`), flashed as **separate images, not `merge-bin`** (that
-   pads gaps with 0xFF and would wipe `nvs` at 0x9000 = WiFi credentials). Port detection via
-   `serial.tools.list_ports` for both USB-UART bridges (CP210x/CH34x/FTDI) and the S3's native
-   USB-CDC (`303A:1001`). The German chapter text is written by the user.
+5. ✔ (code; **not yet tested on a real roomie**) firmware flasher, see "Firmware flasher". The
+   German chapter text is still Claude's placeholder; the user writes it.
 6. delivery as ZIP + `start-windows.bat`/`start-mac-linux.sh` that install uv if missing and run
    `uv run --frozen roomie-assistant`; a release workflow builds the ZIP
 
 After phase 3 (2026-10-17) the user tested the assistant and the work turned into UX iteration
 from that feedback (task boxes, ERLEDIGT confirmation, one large screen size, start menu, Profi
 question — see "Design language"). Phase 4 was started at the user's request on 2026-10-21.
+
+## TODO
+
+- [ ] **One roomie per run** (user decision, 2026-10-21): the whole assistant handles a single
+  roomie per run (flasher included). The texts still talk about two roomies / both SD cards and
+  must be rewritten by the user: `00_intro_full.md` ("2x fertig aufgebaute roomies",
+  "2x SD-Karte"), `02_sd_card.md` ("beide SD-Karten"), `03_convert.md` ("beide SD-Karten
+  erfolgreich formatiert"), `04_copy.md` (task + "Stecke die beiden SD-Karten in Deine beiden
+  roomies"), plus the English translations.
+- [ ] **CI packaging of the firmware for the flasher** (phase 6): `release.yml` publishes only
+  `firmware.bin` today. The release must build the assistant ZIP with `firmware/` =
+  `bootloader.bin`, `partitions.bin`, `ota_data_initial.bin`, `firmware.bin` + `flash.json`
+  (made by `tools/package_firmware.py` from `.pio/build/roomie/`), from a clean tag only
+  (refuse `-dirty`, like `build.yml`).
+- [ ] **Windows on ARM** (phase 6): `cryptography` (needed by esptool) has no `win_arm64` wheel,
+  so uv would try to compile it and fail. The Windows start script should run an x64 Python
+  there (emulated), e.g. `UV_PYTHON=cpython-3.12-windows-x86_64-none`. Also: esptool is
+  sdist-only on PyPI, so uv builds it on first run (needs internet; pure Python, works).
 
 ## Files
 
@@ -46,8 +60,8 @@ question — see "Design language"). Phase 4 was started at the user's request o
 
 ## Status: prototype
 
-User guidance, design language and the real sound conversion; the firmware flasher (phase 5)
-is still a placeholder page. Conversion target, per the texts and firmware: `.raw`, PCM
+User guidance, design language, the real sound conversion and the firmware flasher (untested
+on hardware, placeholder texts). Conversion target, per the texts and firmware: `.raw`, PCM
 signed 16-bit, mono, 16 kHz (the firmware's system rate), peak normalized to ~50–60 % of full scale. Output names: `in.raw`, `out.raw`, `startup.raw`,
 `reject.raw`, `notify.raw`. Input formats: MP3, WAV, FLAC, OGG, AAC, M4A. **Renaming comes
 before converting** (user decision): the user names the 5 input files `in`/`out`/`startup`/
@@ -97,6 +111,47 @@ handling works, that Backspace arrives as `\x08`, and that language detection vi
 - Dependency: `av` (19.x; wheels for Windows x64/arm64, macOS x86_64 ≥ 11 / **arm64 ≥ 14**,
   Linux). Tests generate their audio with the stdlib `wave` module and PyAV's encoders
   (`libmp3lame`, `aac`, `vorbis` needs `strict=experimental`, `libopus` at 48 kHz, `flac`).
+
+## Firmware flasher (`steps/flash.py`, chapter `05_flash.md`)
+
+User decisions (2026-10-21): the final product uses the ESP32-S3's **native USB-CDC**
+(USB-Serial/JTAG) port; the flasher is meant for the **initial image**, all later updates go
+via SD card, but flashing an update with the assistant must work too (not recommended). **No
+version check** before flashing, just flash over whatever is installed. One roomie per run.
+The BOOT button exists but needs the housing opened — emergency only, not part of the flow.
+
+- Firmware comes from `<APP_DIR>/firmware/` (gitignored): the four images + `flash.json`
+  (`{"version", "chip": "esp32s3", "images": [{"address": "0x...", "file"}]}`), written by
+  `tools/package_firmware.py <.pio/build/roomie> firmware` (version from the `FW_VERSION`
+  marker in `firmware.bin`; refuses `-N-gHASH`/`-dirty` builds unless `--allow-dev`).
+  Addresses: `bootloader.bin` 0x0, `partitions.bin` 0x8000, `ota_data_initial.bin` 0xe000,
+  `firmware.bin` 0x10000. **Separate images, never `merge-bin`, never erase**: `nvs` at 0x9000
+  (WiFi credentials, SD-update retry history) lies in between and must survive.
+  `ota_data_initial.bin` is always written so the board boots the new `app0` even if it ran
+  from `app1` after an SD-card update.
+- `find_ports()`: serial ports with USB vendor id `0x303A` (Espressif). `flash(port, firmware,
+  on_event)`: esptool 5 API (`connect_esp(port, chip="esp32s3")` → `run_stub` →
+  `attach_flash` → one `write_flash(..., skip_flashed=True)` per image (unchanged regions,
+  e.g. the bootloader, are skipped) → `reset_chip("hard-reset")`). Progress comes from a
+  custom esptool logger's `progress_bar()` → `on_event("write", index, fraction)`.
+  Errors → `FlashError(kind)`: `permission` (Linux `dialout`), `busy` (port open elsewhere;
+  on Windows "Access is denied" means busy), `failed`; classified from the underlying OS
+  error, because esptool's `FatalError` text always says "busy or doesn't exist".
+- UI: `Assistant.flash_firmware()` waits up to `PORT_WAIT_SECONDS` = 30 for a port, then
+  flashes live (no replay; it takes ~10–20 s) in the same progress box as the conversion
+  (`draw_progress()`, `FLASH:[...]` per image, phase line, port/version line; on failure
+  esptool's first error line instead). Result `ok`/`fail` → `when=` pages; BACKSPACE from the
+  fail page returns to the task and ERLEDIGT retries. `--simulate` also fakes the flasher.
+- Generic `::: run <action>` (`convert`, `flash`); `Assistant.result` holds the last result.
+- Caveats to remember: a flasher-written image gets **no bootloader rollback** (otadata is
+  reset, the image isn't "pending verify"); a broken one is fixed by flashing again. Downgrades
+  are possible. A newer `firmware.bin` on the SD card overrules the flasher at the next boot.
+  If `partitions.csv` ever moves `nvs`, flashing loses the WiFi setup. Secure boot / flash
+  encryption would change all of this. If the firmware crash-loops or sleeps, the native USB
+  port may vanish → only the BOOT button helps.
+- **Gotcha:** esptool's `log` is a proxy to a global logger; after `log.set_logger(...)` with a
+  `TemplateLogger`, it wraps it in an adapter that has no `set_logger()`, so restoring via
+  `log` fails. `flash()` saves `esp_pylib.logger.EspLog.instance` and puts it back.
 
 ## Hard constraints
 
@@ -159,7 +214,7 @@ handling works, that Backspace arrives as `\x08`, and that language detection vi
   `►`/`1.` items. **Task boxes** (`::: task`): double frame, inverted title prefixed
   "AUFGABE: " (`box.task_prefix`), `[ ]` checkbox items. In a `::: task` block only the **last**
   box is the task; boxes above it are drawn as info (step 3: DATEINAMEN info + VORBEREITUNG task).
-  Exactly one task per chapter (exception: the placeholder `05_flash`; the welcome has none),
+  Exactly one task per chapter (per answer of a `::: ask`; the welcome has none),
   and it must carry **all info needed to do it**
   (user decision;
   e.g. the 5-sounds task lists durations *and* allowed formats — use `> note` lines in a box for
@@ -176,8 +231,8 @@ handling works, that Backspace arrives as `\x08`, and that language detection vi
 - **Start menu (user decision):** a hub, not a step. `00_welcome.md` (`content.WELCOME`, in no
   flow) is only the greeting, ending in `::: choose`: a Pokémon-style menu on the stage offering
   three flows (`content.FLOWS`, in menu order): **full** (`00_intro_full` = things you need +
-  step overview, then all steps), **flash** (`05_flash`, still a **placeholder** page until
-  phase 5 — the user chose to show the option already) and **convert** (step 3 only). Each flow
+  step overview, then all steps), **flash** (`05_flash`, the firmware flasher; placeholder
+  texts until the user writes them) and **convert** (step 3 only). Each flow
   is its own page list; an untitled chapter at its start is its intro and isn't counted as a
   step. ↑/↓ + ENTER (`Assistant.wait_menu()`, `draw_choose()`), labels in `ui.toml`
   `[start_menu]`. BACKSPACE in the menu goes back to the greeting; BACKSPACE from a flow's first
@@ -231,7 +286,7 @@ handling works, that Backspace arrives as `\x08`, and that language detection vi
   "ENTER ► starten". History: the hint used to disappear after the welcome; the user called
   that a bug.
 - **Step overview** ("DEINE 4 SCHRITTE", full flow only): numbered titles of the full flow's
-  chapters (`{#steps}`, not the flash placeholder), without a "Schritt: " prefix, each on one
+  chapters (`{#steps}`, not the flasher chapter), without a "Schritt: " prefix, each on one
   line (89 characters per title fit). Tested.
 - `**bold**` and `*italic*` in texts both render as inverted highlights. They are **not**
   uppercased, because file names like `in.raw` must keep their case.
@@ -287,7 +342,7 @@ conversion, no UI code),
   `0`–`5` are drawn, as a block silhouette.
 - CLI (English option names, by user decision; help text is localized): `--lang de|en`,
   `--speed fast|medium|slow`, `--colors green|off`, `--chapter N` (start at step N),
-  `--simulate`, `--simulate-failure`. `--lang` is pre-parsed first so the help is already in that language.
+  `--simulate`, `--simulate-failure` (both cover conversion and flasher). `--lang` is pre-parsed first so the help is already in that language.
 - **Language selection** (`i18n.choose()`): `--lang`, else the system language (Windows:
   `GetUserDefaultUILanguage()`, i.e. the display language; POSIX: `LANGUAGE`, `LC_ALL`,
   `LC_MESSAGES`, `LANG`), else **English** for any language without a translation. `de` stays the
@@ -325,7 +380,9 @@ conversion, no UI code),
   actually composed), the task/ERLEDIGT-prompt/no-ENTER rules, the ERLEDIGT box never covers text, only
   the welcome ends with the menu, steps are renumbered per flow, `wait_confirm()`/`wait_menu()`
   key handling, language detection; `test_convert.py`: every input format, trimming, fading,
-  normalizing, errors, and the Assistant's conversion run; `test_canvas.py`: wrapping. Run them
+  normalizing, errors, and the Assistant's conversion run; `test_flash.py`: manifest, port
+  filter, flashing with a faked esptool (addresses, `skip_flashed`, progress, reset), error
+  classification, the Assistant's flash run; `test_canvas.py`: wrapping. Run them
   after any text edit — they're the translator's
   safety net.
 - **Refactoring check:** before moving code or texts, dump all pages and `compose()` canvases

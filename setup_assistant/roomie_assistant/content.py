@@ -37,8 +37,10 @@ Format (a small Markdown subset):
     ---                            also works for "::: run convert when=nopro").
     Question text.
     ::: convert when=ok            conversion stage; when=ok|partial|fail
+    ::: flash when=ok              flasher stage (progress box of the last flash run)
     ::: mascot finished end        finished = final screen, end = ENTER quits
-    ::: run convert                runs the conversion (block without content)
+    ::: run convert                runs the conversion (block without content); also
+                                   "::: run flash" (flashes the firmware)
     ::: mascot only=full           block only in these flows (comma list, see FLOWS)
 
 The box id "steps" is predefined: the chapter titles of the full flow.
@@ -47,8 +49,8 @@ The box id "steps" is predefined: the chapter titles of the full flow.
 import re
 from dataclasses import dataclass, field
 
-STAGES = ("mascot", "lists", "task", "choose", "ask", "convert", "run")
-ACTIONS = ("convert",)
+STAGES = ("mascot", "lists", "task", "choose", "ask", "convert", "flash", "run")
+ACTIONS = ("convert", "flash")
 WHEN = ("ok", "partial", "fail")   # conversion result; partial = files were missing
 STEPS_ID = "steps"
 

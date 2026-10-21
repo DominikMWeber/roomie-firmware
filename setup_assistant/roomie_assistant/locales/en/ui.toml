@@ -17,7 +17,7 @@ choose = "↑↓ ► choose   ENTER ► confirm   BACKSPACE ◄ back"
 
 [start_menu]
 title = "WHAT DO YOU WANT TO DO?"
-full = "Go through the whole assistant"
+full = "Set up roomie for the first time"
 flash = "Only flash the firmware"
 convert = "Only convert the sound files"
 
@@ -51,6 +51,24 @@ missing = "skipping {name}: not found"
 none = "Aborted: no sound files found"
 skipped = "MISS"
 done = "done: {n}/{total} files -> *.raw"
+
+[flash]
+box_title = "FLASHING FIRMWARE"
+box_title_sim = "FLASHING FIRMWARE · SIMULATION"
+intro = "I'm putting the firmware onto your roomie now. Please don't unplug the cable..."
+bar_label = "FLASH:"
+waiting = "looking for a roomie on USB ... ({seconds} s left)"
+port = "Port: {port}   Firmware: {version}"
+connect = "connecting to {port} ..."
+stub = "loading the flash helper into the roomie ..."
+write = "writing {name} -> {address}"
+reset = "restarting the roomie ..."
+done = "done: firmware {version} flashed"
+no_firmware = "Aborted: no firmware found in the assistant"
+no_device = "Aborted: no roomie found on USB"
+permission = "Aborted: no permission for {port} (Linux: dialout group)"
+busy = "Aborted: {port} is in use by another program"
+failed = "Aborted: flashing failed"
 
 [screen]
 too_small = "Window too small! Please enlarge it to at least {min_w}x{min_h} characters (currently {w}x{h})."

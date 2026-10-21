@@ -5,6 +5,7 @@ from .ui.layout import TEXT_LINES, TEXT_W
 
 MASCOT = ("mascot",)
 CONVERT = ("convert",)
+FLASH = ("flash",)
 CHOOSE = ("choose",)
 
 
@@ -45,8 +46,9 @@ class Script:
         self.say(step, ("card", step, title), "")
         self.entries[-1]["wipe"] = True
 
-    def convert(self, step, when=None):
-        self.entries.append({"kind": "convert", "step": step, "when": when})
+    def run(self, step, action, when=None):
+        """Runs an action ("convert", "flash"); its result is the when= condition after it."""
+        self.entries.append({"kind": "run", "action": action, "step": step, "when": when})
 
 
 def menu_width(locale):
@@ -69,7 +71,7 @@ def build_script(locale, flow="full"):
             if block.only and flow not in block.only:
                 continue
             if block.stage == "run":
-                s.convert(step, block.when)
+                s.run(step, block.action, block.when)
                 continue
             if block.stage in ("lists", "task"):
                 # in a task block only the last box is the task; the ones above are info
@@ -79,6 +81,8 @@ def build_script(locale, flow="full"):
                                 for k, box in enumerate(block.boxes)))
             elif block.stage == "convert":
                 stage = CONVERT
+            elif block.stage == "flash":
+                stage = FLASH
             elif block.stage == "choose":
                 stage = CHOOSE
             elif block.stage == "ask":
