@@ -36,7 +36,7 @@ Format (kleine Markdown-Teilmenge):
     - pro: Ich bin ein Profi       "::: task when=pro" (nur nach dieser Antwort gezeigt;
     ---                            gilt auch fuer "::: run convert when=nopro").
     Text mit der Frage.
-    ::: convert when=ok            Buehne der Konvertierung; when=ok|fail
+    ::: convert when=ok            Buehne der Konvertierung; when=ok|partial|fail
     ::: mascot finished end        finished = Abschlussbildschirm, end = ENTER beendet
     ::: run convert                fuehrt die Konvertierung aus (Block ohne Inhalt)
     ::: mascot only=full           Block nur in diesen Ablaeufen (Komma-Liste, siehe FLOWS)
@@ -49,7 +49,7 @@ from dataclasses import dataclass, field
 
 STAGES = ("mascot", "lists", "task", "choose", "ask", "convert", "run")
 ACTIONS = ("convert",)
-WHEN = ("ok", "fail")
+WHEN = ("ok", "partial", "fail")   # Ergebnis der Konvertierung; partial = Dateien fehlten
 STEPS_ID = "steps"
 
 # Begruessung mit dem Startmenue; gehoert zu keinem Ablauf
@@ -57,7 +57,7 @@ WELCOME = "00_welcome"
 # Ablaeufe, in der Reihenfolge des Startmenues: Kapitel (Dateinamen ohne .md) je Ablauf.
 # Kapitel ohne Titel (Einleitung) zaehlen nicht als Schritt.
 FLOWS = {
-    "full": ("00_intro_full", "01_sounds", "02_sd_card", "03_convert", "04_rename"),
+    "full": ("00_intro_full", "01_sounds", "02_sd_card", "03_convert", "04_copy"),
     "flash": ("05_flash",),
     "convert": ("03_convert",),
 }

@@ -3,7 +3,8 @@
 from .theme import RESET
 
 # --------------------------------------------------------------------------
-# Text: **fett** / *kursiv* werden hervorgehoben, Umbruch wortweise
+# Text: **fett** / *kursiv* werden hervorgehoben, Umbruch wortweise; mehrere Leerzeichen
+# hintereinander bleiben innerhalb einer Zeile erhalten (zum Ausrichten von Listen)
 # --------------------------------------------------------------------------
 
 def parse_markup(text, base="bg", highlight="hl"):
@@ -33,19 +34,20 @@ def wrap_tokens(tokens, width):
 
     lines = []
     for para in paragraphs:
-        words, cur = [], []
+        words, cur, gap = [], [], 0         # gap: Leerzeichen vor dem Wort
         for tok in para:
             if tok[0] == " ":
                 if cur:
-                    words.append(cur)
-                    cur = []
+                    words.append((gap, cur))
+                    cur, gap = [], 0
+                gap += 1
             else:
                 cur.append(tok)
         if cur:
-            words.append(cur)
+            words.append((gap, cur))
 
         line = []
-        for word in words:
+        for gap, word in words:
             while len(word) > width:
                 if line:
                     lines.append(line)
@@ -56,9 +58,9 @@ def wrap_tokens(tokens, width):
                 continue
             if not line:
                 line = list(word)
-            elif len(line) + 1 + len(word) <= width:
+            elif len(line) + gap + len(word) <= width:
                 space_style = line[-1][1] if line[-1][1] == word[0][1] else "bg"
-                line.append((" ", space_style))
+                line.extend([(" ", space_style)] * gap)
                 line.extend(word)
             else:
                 lines.append(line)

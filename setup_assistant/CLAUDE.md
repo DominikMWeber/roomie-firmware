@@ -9,8 +9,7 @@ preparing their roomie's SD cards and sound files (and, from phase 5, flashing t
 2. ✔ texts moved to `locales/de/*.md` (one file per chapter, not per page — pages only exist
    after wrapping) + `ui.toml`
 3. ✔ English + language selection
-4. real conversion via PyAV (`av` wheels bundle FFmpeg; `av.AudioResampler(format="s16",
-   layout="mono", rate=16000)`, then peak-normalize to ~55 %); keep the simulation as an option
+4. ✔ real conversion via PyAV (see "Sound conversion"); the simulation stays as `--simulate`
 5. firmware flasher as the last chapter: esptool's Python API, firmware files bundled in the
    assistant ZIP by CI (`bootloader.bin` 0x0, `partitions.bin` 0x8000, `ota_data_initial.bin`
    0xe000, app 0x10000 + a `flash.json`), flashed as **separate images, not `merge-bin`** (that
@@ -20,10 +19,9 @@ preparing their roomie's SD cards and sound files (and, from phase 5, flashing t
 6. delivery as ZIP + `start-windows.bat`/`start-mac-linux.sh` that install uv if missing and run
    `uv run --frozen roomie-assistant`; a release workflow builds the ZIP
 
-**Paused after phase 3** (2026-10-17): the user is testing the assistant as it stands. Don't
-start phase 4 until they say so; fold their test feedback in first. Since then the work has been
-UX iteration from that feedback (task boxes, ERLEDIGT confirmation, one large screen size, start
-menu — see "Design language"); phase 4 has **not** started.
+After phase 3 (2026-10-17) the user tested the assistant and the work turned into UX iteration
+from that feedback (task boxes, ERLEDIGT confirmation, one large screen size, start menu, Profi
+question — see "Design language"). Phase 4 was started at the user's request on 2026-10-21.
 
 ## Files
 
@@ -51,12 +49,14 @@ menu — see "Design language"); phase 4 has **not** started.
 
 ## Status: prototype
 
-User guidance and design language only. **Sound conversion is simulated** (fake progress bars,
-box titled `KONVERTIERUNG · SIMULATION`, no files written). Real conversion target, per the texts
-and firmware: `.raw`, PCM signed 16-bit, mono, 16 kHz (the firmware's system rate), peak
-normalized to ~50–60 % of full scale. Output names: `in.raw`, `out.raw`, `startup.raw`,
-`reject.raw`, `notify.raw`. Input formats: MP3, WAV, FLAC, OGG, AAC, M4A. Exactly 5 input files
-expected in the assistant's folder (`APP_DIR` in `roomie_assistant/__init__.py` = the folder
+User guidance, design language and the real sound conversion; the firmware flasher (phase 5)
+is still a placeholder page. Conversion target, per the texts and firmware: `.raw`, PCM
+signed 16-bit, mono, 16 kHz (the firmware's system rate), peak normalized to ~50–60 % of full scale. Output names: `in.raw`, `out.raw`, `startup.raw`,
+`reject.raw`, `notify.raw`. Input formats: MP3, WAV, FLAC, OGG, AAC, M4A. **Renaming comes
+before converting** (user decision): the user names the 5 input files `in`/`out`/`startup`/
+`reject`/`notify` + their original extension, so the converter knows each file's function
+(length limit) and writes `in.raw` etc. directly (`steps/convert.py`: `SOUND_NAMES`). Exactly
+5 input files expected in the assistant's folder (`APP_DIR` in `roomie_assistant/__init__.py` = the folder
 containing the package, i.e. the ZIP root).
 
 **Not yet tested on real Windows**, the main target (the texts talk about Windows Explorer and
@@ -64,11 +64,48 @@ containing the package, i.e. the ZIP root).
 handling works, that Backspace arrives as `\x08`, and that language detection via
 `GetUserDefaultUILanguage()` picks the right language.
 
+## Sound conversion (`steps/convert.py`)
+
+- `find_sound_files(folder)` → `{name: path}` for `in`/`out`/`startup`/`reject`/`notify` with an
+  `AUDIO_EXTENSIONS` suffix (case-insensitive). The format list (MP3, WAV, FLAC, OGG, AAC, M4A)
+  was reviewed and kept by the user; PyAV's bundled FFmpeg also decodes Opus-in-OGG, ALAC,
+  AIFF, WMA.
+- `convert_file(src, dst, max_seconds)` is a generator of `(phase, fraction, bytes)` events:
+  `decode` (fraction from the decoded samples vs. the file's length, capped at the trim length;
+  `None` if the file reports no length), `trim`, `normalize`, `write`. It picks the first audio
+  stream (MP3/M4A cover art is a video stream), resamples with
+  `av.AudioResampler(format="s16", layout="mono", rate=16000)`, stops decoding at
+  `MAX_SECONDS` (step 1's playing times: 90/90/3/3/10 s) and fades the cut out over 50 ms,
+  peak-normalizes to `PEAK` = 55 % (louder or quieter; silence stays silence) and writes
+  little-endian. Stdlib `array` only, no numpy. Errors → `ConvertError` (FFmpeg errors, no audio
+  stream, no samples).
+- It's fast (a 2-minute MP3 in ~0.2 s), so a live bar would only flash. `Assistant.replay()`
+  therefore converts each file first and then **replays its real events** over
+  `REPLAY_SECONDS` = 0.8 s, with time slots per phase (`PHASE_WEIGHT`, so one-event phases
+  like normalize stay readable). Bar: decode 0–80 %, trim/normalize 85 %, write 85–100 %; the
+  hex line shows the actual resampled/written bytes. Unknown length → a bouncing `███` block
+  in the bar instead of a percentage (user: "if progress per file is not possible show a
+  moving ascii icon"). **Missing files are skipped** (user decision: converting only 1 or 2
+  files must work): row shows `FEHLT`, phase line `convert.missing` for `SKIP_SECONDS`, the
+  rest continues, "fertig: 2/5". Only *no* file at all (`convert.none`) or an unreadable one
+  (`convert.aborted`, stops the run) lead to the `when=fail` page. `convert_sounds()` returns
+  `"ok"`/`"partial"`/`"fail"` = `conv_result`. Why `partial` needs a warning: the firmware's
+  `audio_playback_init()` opens all five `.raw` files at boot and `system_init()` fails if one
+  is missing — a partial set only works for *replacing* sounds on cards that already have all
+  five (the user's use case: update a single sound). So `when=partial` pages (both flows,
+  Claude's draft text) say so and point to BACKSPACE (back to the task, ERLEDIGT re-converts).
+- `--simulate` (or `--simulate-failure`) keeps the old fake run on `DEMO_FILES`, box titled
+  `… · SIMULATION`. `Assistant.folder` (default `APP_DIR`) is where files are read/written;
+  tests point it at `tmp_path`.
+- Dependency: `av` (19.x; wheels for Windows x64/arm64, macOS x86_64 ≥ 11 / **arm64 ≥ 14**,
+  Linux). Tests generate their audio with the stdlib `wave` module and PyAV's encoders
+  (`libmp3lame`, `aac`, `vorbis` needs `strict=experimental`, `libopus` at 48 kHz, `flac`).
+
 ## Hard constraints
 
 - **Runs via uv** (Python ≥ 3.11, pinned in `.python-version`); uv fetches Python and the
   dependencies, so third-party packages are fine as long as they ship wheels for Windows, macOS
-  and Linux (planned: `av`, `esptool`, `pyserial`). The code so far is still stdlib-only. Pillow
+  and Linux (`av`; planned: `esptool`, `pyserial`). Pillow
   was used only offline, to design the sprite; it is not a runtime dependency.
 - Must work in the Windows console (Win10+): VT mode is enabled via `SetConsoleMode` with
   `ENABLE_VIRTUAL_TERMINAL_PROCESSING`. A double-click start keeps the window open on a crash.
@@ -118,13 +155,13 @@ handling works, that Backspace arrives as `\x08`, and that language detection vi
   title, progress badges) centered on the whole screen, with the blinking ▼ on the card's bottom
   frame. The old "n. Schritt: title" dialog text (`chapter.heading`) was removed.
 - **"Nerdy" progress bar** (wording from the spec): one HP-bar-style `KONV:[████░░░]` per file,
-  plus a current-phase line (decode → resample 16 kHz → downmix mono → normalize → write s16le)
-  and a scrolling hex-dump line.
+  plus a current-phase line (decode → 16 kHz mono, trim, normalize, write s16le) and a hex-dump
+  line of the real bytes (see "Sound conversion").
 - **Info vs. task (user decision):** the user must see at a glance whether a page only informs
   or asks them to *do* something. **Info boxes** (`::: lists`): single frame `┌─┐`, plain title,
   `►`/`1.` items. **Task boxes** (`::: task`): double frame, inverted title prefixed
   "AUFGABE: " (`box.task_prefix`), `[ ]` checkbox items. In a `::: task` block only the **last**
-  box is the task; boxes above it are drawn as info (step 4: DATEINAMEN info + SO GEHT'S task).
+  box is the task; boxes above it are drawn as info (step 3: DATEINAMEN info + VORBEREITUNG task).
   Exactly one task per chapter (exception: the placeholder `05_flash`; the welcome has none),
   and it must carry **all info needed to do it**
   (user decision;
@@ -157,14 +194,16 @@ handling works, that Backspace arrives as `\x08`, and that language detection vi
   hast beide SD-Karten formatiert …") and ends on a mascot page after a successful conversion.
 - **Profi question in step 3 (user request):** after the "Falls Du aber ein Profi bist …" page,
   a `::: ask` menu (same look/keys as the start menu, `draw_choice()`/`wait_choice()`) asks
-  "Ich bin kein Profi" / "Ich bin ein Profi". `nopro` → VORBEREITUNG task + conversion; `pro` →
-  a task to convert the files themselves (ZIELFORMAT + 16 kHz + 50–60 % peak + save in this
-  folder), the conversion is skipped, and the convert-only flow ends on its own finished page.
+  "Ich bin kein Profi" / "Ich bin ein Profi". `nopro` → DATEINAMEN info (names without
+  extension, `{#names}`) + VORBEREITUNG task (put in folder, rename) + conversion; `pro` → a
+  task with the `.raw` names (`{#raw_names}`, reused in step 4) to convert and save the files
+  themselves, the conversion is skipped, and the convert-only flow ends on its own finished
+  page. Step 4 (`04_copy.md`, "Kopiere Deine Klänge auf die SD-Karten!") only copies the
+  `.raw` files; it used to be the rename step, until renaming moved before the conversion.
   Mechanism: an ask's option ids become `when=` conditions for later blocks of the same chapter
   (`Assistant.answers`, `applies()`); answering resets `conv_result`. The task rule is "one task
-  per answer". The question and the pro-path texts are Claude's draft, **not yet reviewed** by
-  the user. Open: step 4's "… die ich für Dich erstellt habe" / "Finde die von mir erzeugten
-  Klangdateien" is wrong for pros.
+  per answer". The question, the pro-path texts, the rename task items and step 4's new title
+  and task text are Claude's draft, **not yet reviewed** by the user.
 - **ERLEDIGT confirmation at the end of every task (user decision):** the text page that belongs
   to a task ends, on its own line (a trailing `\` in the `.md` forces the break), with a
   task-specific prompt to choose the button: "Wenn Du beide SD-Karten formatiert hast, wähle
@@ -199,14 +238,17 @@ handling works, that Backspace arrives as `\x08`, and that language detection vi
   line (89 characters per title fit). Tested.
 - `**bold**` and `*italic*` in texts both render as inverted highlights. They are **not**
   uppercased, because file names like `in.raw` must keep their case.
+- **Aligned lists (user decision):** runs of spaces typed in a text are kept within a line
+  (`wrap_tokens()`), so the DATEINAMEN lists are aligned by hand in the `.md` ("Anruf:   **in**").
+  Spaces at a line break are dropped. Translators align their own lists the same way.
 
 ## Architecture of roomie_assistant
 
 Modules: `cli.py` (argparse, `run()` entry point), `i18n.py` (`Locale`: loads `ui.toml` +
 chapters, `locale.ui("hint.nav", ...)`), `content.py` (chapter `.md` parser → `Chapter`/`Block`/
 `Box`, resolves reused boxes `{#id}` and the generated `{#steps}` list; `FLOWS` = which chapter
-files each flow uses), `flow.py` (the page list), `steps/convert.py` (sound file lookup; real
-conversion goes here, no UI code),
+files each flow uses), `flow.py` (the page list), `steps/convert.py` (sound file lookup and
+conversion, no UI code),
 `ui/layout.py` (screen grid),
 `ui/theme.py`, `ui/sprites.py`, `ui/canvas.py` (markup, wrapping, `Canvas`),
 `ui/terminal.py` (`Keyboard`, `Screen`, VT mode), `ui/assistant.py` (`Assistant`). Rule:
@@ -244,7 +286,7 @@ conversion goes here, no UI code),
   `0`–`5` are drawn, as a block silhouette.
 - CLI (English option names, by user decision; help text is localized): `--lang de|en`,
   `--speed fast|medium|slow`, `--colors green|off`, `--chapter N` (start at step N),
-  `--simulate-failure`. `--lang` is pre-parsed first so the help is already in that language.
+  `--simulate`, `--simulate-failure`. `--lang` is pre-parsed first so the help is already in that language.
 - **Language selection** (`i18n.choose()`): `--lang`, else the system language (Windows:
   `GetUserDefaultUILanguage()`, i.e. the display language; POSIX: `LANGUAGE`, `LC_ALL`,
   `LC_MESSAGES`, `LANG`), else **English** for any language without a translation. `de` stays the
@@ -281,7 +323,9 @@ conversion goes here, no UI code),
   `►◄▼↑↓`), step titles fit the screen, every page's stage fits in every flow (each page is
   actually composed), the task/ERLEDIGT-prompt/no-ENTER rules, the ERLEDIGT box never covers text, only
   the welcome ends with the menu, steps are renumbered per flow, `wait_confirm()`/`wait_menu()`
-  key handling, language detection. Run them after any text edit — they're the translator's
+  key handling, language detection; `test_convert.py`: every input format, trimming, fading,
+  normalizing, errors, and the Assistant's conversion run; `test_canvas.py`: wrapping. Run them
+  after any text edit — they're the translator's
   safety net.
 - **Refactoring check:** before moving code or texts, dump all pages and `compose()` canvases
   (chars, styles and `render()` output, for every theme) to JSON, and diff after. Phases 1 and 2
@@ -291,7 +335,7 @@ conversion goes here, no UI code),
   `page`/`reveal`/`stage`, and dump `compose().chars` as text. Or render the canvas to a PNG with
   PIL plus DejaVu Sans Mono, drawing `▀` as two colored rectangles, to actually look at it.
 - **Navigation logic:** monkeypatch `draw`, `type_page`, `wait_key` (to pop scripted keys) and
-  `simulate_conversion`, then log `show()` calls. `wait_confirm()` and `wait_menu()` are tested
+  `convert_sounds`, then log `show()` calls. `wait_confirm()` and `wait_menu()` are tested
   with a fake keyboard (`tests/test_locales.py::FakeKeyboard`). In a pty, send arrow keys as
   `\x1b[A`/`\x1b[B`; a captured stream also holds frames drawn *before* a key was processed, so
   check the last frame (e.g. split on the header `ROOMIE-ASSISTENT`), not the whole stream.

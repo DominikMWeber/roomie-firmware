@@ -1,7 +1,8 @@
 """Kommandozeile und Start.
 
     uv run roomie-assistant [--lang de|en] [--speed fast|medium|slow]
-                            [--colors green|off] [--chapter N] [--simulate-failure]
+                            [--colors green|off] [--chapter N] [--simulate]
+                            [--simulate-failure]
     (ohne uv: python -m roomie_assistant ...)
 
 Bedienung: ENTER = weiter, RUECKTASTE = eine Seite zurueck, STRG+C = beenden.
@@ -40,6 +41,7 @@ def main():
                         help=t("cli.colors_help"))
     parser.add_argument("--chapter", type=int, choices=range(len(locale.step_titles) + 1),
                         default=0, help=t("cli.chapter_help"))
+    parser.add_argument("--simulate", action="store_true", help=t("cli.simulate_help"))
     parser.add_argument("--simulate-failure", action="store_true", help=t("cli.failure_help"))
     args = parser.parse_args()
 
@@ -54,7 +56,7 @@ def main():
     try:
         with Keyboard() as kb, Screen():
             Assistant(kb, theme, SPEED[args.speed], args.simulate_failure,
-                      locale).run(args.chapter)
+                      locale, simulate=args.simulate).run(args.chapter)
     except KeyboardInterrupt:
         print(t("cli.goodbye"))
         return 130

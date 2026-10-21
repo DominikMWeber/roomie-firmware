@@ -289,7 +289,7 @@ def test_pro_skips_the_conversion(monkeypatch, flow, answer):
         return "enter"
 
     monkeypatch.setattr(assistant, "show", show)
-    monkeypatch.setattr(assistant, "simulate_conversion", lambda: converted.append(1) or True)
+    monkeypatch.setattr(assistant, "convert_sounds", lambda: converted.append(1) or "ok")
     assert assistant.play(script, ask) == "done"
     assert bool(converted) == (answer == "nopro")
     confirm = [e for e in shown if e["confirm"] and e["step"] == shown[0]["step"]]
@@ -297,3 +297,28 @@ def test_pro_skips_the_conversion(monkeypatch, flow, answer):
     if flow == "convert":
         assert shown[-1]["end"] and shown[-1]["finished"]
 
+
+
+@pytest.mark.parametrize("flow", ["full", "convert"])
+def test_partial_conversion_warns_and_backspace_returns_to_the_task(monkeypatch, flow):
+    locale = Locale(DEFAULT_LANG)
+    assistant = Assistant(None, MONO_THEME, 0, False, locale)
+    script = build_script(locale, flow)
+    ask = next(i for i, e in enumerate(script) if e.get("ask"))
+    shown, keys = [], iter(["enter"] * 3 + ["back"] + ["enter"] * 40)
+
+    def show(entry, forward):
+        shown.append(entry)
+        if entry["ask"]:
+            assistant.answers[entry["ask"]] = "nopro"
+        return next(keys)
+
+    monkeypatch.setattr(assistant, "show", show)
+    monkeypatch.setattr(assistant, "convert_sounds", lambda: "partial")
+    assert assistant.play(script, ask) == "done"
+    # Frage, Dateinamen, Aufgabe, Warnung, RÜCKTASTE -> Aufgabe, ERLEDIGT -> neu umwandeln
+    # -> Warnung
+    assert [e["when"] for e in shown[:6]] == [None, "nopro", "nopro", "partial", "nopro", "partial"]
+    assert shown[4]["confirm"]
+    if flow == "convert":
+        assert shown[-1]["when"] == "partial" and shown[-1]["end"]

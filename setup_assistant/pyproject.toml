@@ -3,7 +3,9 @@ name = "roomie-assistant"
 version = "0.1.0"
 description = "Terminal-Assistent zur Einrichtung der roomie-Klangdateien"
 requires-python = ">=3.11"
-dependencies = []
+dependencies = [
+    "av>=18.1.0",
+]
 
 [project.scripts]
 roomie-assistant = "roomie_assistant.cli:run"

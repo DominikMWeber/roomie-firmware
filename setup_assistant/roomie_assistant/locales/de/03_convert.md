@@ -42,15 +42,33 @@ Audiobearbeitungsprogramm wie beispielsweise *Audacity* umwandeln.
 Möchtest Du die Klangdateien selbst umwandeln, oder soll ich das für Dich übernehmen?
 :::
 
+::: lists when=nopro
+## DATEINAMEN {#names}
+1. Klang für einen eingehenden Anruf:   **in**
+2. Klang für ausgehenden Anruf:         **out**
+3. Kurzer Klang nach Hochfahren:        **startup**
+4. Kurzer Klang beim Ablehnen:          **reject**
+5. Kurzer Klang für "Anstupser":        **notify**
+> Die Dateiendung (z. B. *.mp3*) bleibt, wie sie ist: aus *klingel.mp3* wird *in.mp3*.
+
+---
+Damit ich Deine Klangdateien den jeweiligen Funktionen zuordnen kann, müssen sie gleich ganz
+bestimmte Namen bekommen:
+:::
+
 ::: task when=nopro
+## {#names}
+> Die Dateiendung (z. B. *.mp3*) bleibt, wie sie ist: aus *klingel.mp3* wird *in.mp3*.
+
 ## VORBEREITUNG
-1. Lege Deine 5 Klangdateien im selben Ordner wie diesen Assistenten ab. Der Dateiname der einzelnen Dateien ist erst mal egal.
-2. Achte bitte darauf, dass sich außer den 5 Klangdateien und diesem Assistenten keine weiteren Inhalte und Dateien im Ordner befinden.
+1. Lege Deine 5 Klangdateien im selben Ordner wie diesen Assistenten ab.
+2. Benenne sie wie oben beschrieben um.
+3. Achte bitte darauf, dass sich außer den 5 Klangdateien und diesem Assistenten keine weiteren Inhalte und Dateien im Ordner befinden.
 
 ---
 Jetzt bist Du dran: Wenn ich die Umwandlung für Dich erledigen soll, befolge die Schritte
 unten!\
-Wenn Deine 5 Klangdateien in diesem Ordner liegen, wähle ERLEDIGT.
+Wenn Deine 5 Klangdateien umbenannt in diesem Ordner liegen, wähle ERLEDIGT.
 :::
 
 ::: run convert when=nopro
@@ -60,8 +78,28 @@ Wenn Deine 5 Klangdateien in diesem Ordner liegen, wähle ERLEDIGT.
 Super! Das hat geklappt. Weiter geht's mit dem letzten Schritt!
 :::
 
+<!-- Warnung bei fehlenden Dateien: Entwurf von Claude, bitte prüfen/umformulieren -->
+::: convert when=partial only=full
+Das hat geklappt, aber nicht alle 5 Klangdateien waren da. Die fehlenden habe ich übersprungen.
+
+Achtung: Dein roomie startet nur, wenn alle 5 Klangdateien auf der SD-Karte liegen. Wenn Du nur
+einzelne Klänge austauschen möchtest und die anderen schon auf der SD-Karte sind, ist das in
+Ordnung. Sonst geh mit RÜCKTASTE zurück und lege die fehlenden Klangdateien in diesen Ordner.
+:::
+
 ::: mascot when=ok only=convert finished end
 Super! Das hat geklappt. Deine Klangdateien liegen jetzt im .raw-Format in diesem Ordner.
+
+Viel Spaß mit roomie!
+:::
+
+::: convert when=partial only=convert finished end
+Das hat geklappt, aber nicht alle 5 Klangdateien waren da. Die fehlenden habe ich übersprungen,
+die anderen liegen jetzt im .raw-Format in diesem Ordner.
+
+Achtung: Dein roomie startet nur, wenn alle 5 Klangdateien auf der SD-Karte liegen. Wenn Du nur
+einzelne Klänge austauschen möchtest und die anderen schon auf der SD-Karte sind, ist das in
+Ordnung. Sonst geh mit RÜCKTASTE zurück und lege die fehlenden Klangdateien in diesen Ordner.
 
 Viel Spaß mit roomie!
 :::
@@ -72,12 +110,17 @@ Voraussetzungen erfüllen, und starte mich dann bitte nochmal neu.
 :::
 
 ::: task when=pro
-## {#target}
+## DATEINAMEN {#raw_names}
+1. Klang für einen eingehenden Anruf:   **in.raw**
+2. Klang für ausgehenden Anruf:         **out.raw**
+3. Kurzer Klang nach Hochfahren:        **startup.raw**
+4. Kurzer Klang beim Ablehnen:          **reject.raw**
+5. Kurzer Klang für "Anstupser":        **notify.raw**
 
 ## SO GEHT'S
-- Wandle Deine 5 Klangdateien mit einem Audiobearbeitungsprogramm wie *Audacity* ins Zielformat oben um, mit einer Abtastrate von 16 kHz.
+- Wandle Deine 5 Klangdateien mit einem Audiobearbeitungsprogramm wie *Audacity* ins Zielformat um: .raw, PCM, 16 kHz, signed 16-bit, mono.
 - Bearbeite sie so, dass die maximale Lautstärke jeder Klangdatei bei ca. 50%-60% des maximalen Wertebereichs liegt.
-- Speichere die fertigen .raw-Dateien im selben Ordner wie diesen Assistenten.
+- Speichere die fertigen Dateien unter den Namen oben im selben Ordner wie diesen Assistenten.
 
 ---
 Jetzt bist Du dran: Wandle Deine Klangdateien wie unten beschrieben selbst um!\

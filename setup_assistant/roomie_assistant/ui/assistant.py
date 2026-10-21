@@ -7,14 +7,16 @@ import time
 
 from ..content import FLOWS
 from ..flow import CONVERT, MASCOT, build_script, menu_width
-from ..steps.convert import find_sound_files
+from .. import APP_DIR
+from ..steps.convert import (DEMO_FILES, MAX_SECONDS, SOUND_NAMES, ConvertError, convert_file,
+                             find_sound_files)
 from .canvas import Canvas, parse_markup, plain, wrap_tokens
 from .layout import BOX_H, BOX_TOP, H, STAGE_H, STAGE_TOP, TEXT_W, W
 from .sprites import SPRITE_W, sprite_pixels, wordmark_pixels
 from .theme import RESET
 
 class Assistant:
-    def __init__(self, keyboard, theme, char_delay, simulate_failure, locale):
+    def __init__(self, keyboard, theme, char_delay, simulate_failure, locale, simulate=False):
         self.kb = keyboard
         self.locale = locale
         self.t = locale.ui
@@ -24,6 +26,8 @@ class Assistant:
         self.theme = theme
         self.delay = char_delay
         self.simulate_failure = simulate_failure
+        self.simulate = simulate or simulate_failure    # Konvertierung nur vorspielen
+        self.folder = APP_DIR           # hier liegen die Klangdateien, hierhin die .raw-Dateien
         self.t0 = time.monotonic()
         self.step = 0
         self.finished = False
@@ -38,7 +42,7 @@ class Assistant:
         self.last_size = None
         self.too_small = False          # Fenster kleiner als W x H: Hinweis statt Bild
         self.conv = None
-        self.conv_result = None         # None, "ok" oder "fail"
+        self.conv_result = None         # None, "ok", "partial" (Dateien fehlten) oder "fail"
         self.answers = {}               # ::: ask: ids der Antworten -> gewaehlte id
 
     # ---- Zeit-basierte Animationen ---------------------------------------
@@ -209,21 +213,29 @@ class Assistant:
         lines = []
         for i, name in enumerate(conv["names"]):
             marker = "►" if conv["active"] == i else " "
-            filled = conv["progress"][i] * 16 // 100
             line = plain("%s%d. %-16.16s %s" % (marker, i + 1, name, self.t("convert.bar_label")))
-            line += plain("[") + plain("█" * filled, "full") + plain("░" * (16 - filled), "empty")
-            line += plain("] ")
-            if conv["failed"] == i:
-                line += plain(self.t("convert.error"), "hl")
+            if conv["progress"][i] is None:     # Laenge unbekannt: wandernder Block
+                pos = int((time.monotonic() - self.t0) * 12) % 26
+                pos = 26 - pos if pos > 13 else pos
+                line += plain("[") + plain("░" * pos, "empty") + plain("███", "full")
+                line += plain("░" * (13 - pos), "empty") + plain("]     ")
             else:
+                filled = conv["progress"][i] * 16 // 100
+                line += plain("[") + plain("█" * filled, "full")
+                line += plain("░" * (16 - filled), "empty") + plain("] ")
                 line += plain("%3d%%" % conv["progress"][i])
+            if conv["failed"] == i:
+                line = line[:len(line) - 4] + plain(self.t("convert.error"), "hl")
+            elif i in conv["skipped"]:
+                line = line[:len(line) - 4] + plain(self.t("convert.skipped"), "dim")
             lines.append(line)
         lines.append([])
         lines.append(plain("> " + conv["phase"]))
         lines.append(plain(conv["hexline"], "dim"))
 
         top = STAGE_TOP + (STAGE_H - len(lines) - 2) // 2
-        cv.box(top, 2, len(lines) + 2, width, self.t("convert.box_title"))
+        title = self.t("convert.box_title_sim" if self.simulate else "convert.box_title")
+        cv.box(top, 2, len(lines) + 2, width, title)
         for i, line in enumerate(lines):
             cv.put_tokens(top + 1 + i, 4, line)
 
@@ -409,7 +421,7 @@ class Assistant:
             entry = script[i]
             if entry["kind"] == "convert":
                 if self.applies(entry):
-                    self.conv_result = "ok" if self.simulate_conversion() else "fail"
+                    self.conv_result = self.convert_sounds()
                 i += 1
                 continue
             if not self.visible(entry):
@@ -431,15 +443,122 @@ class Assistant:
             i += 1
         return "done"
 
-    def simulate_conversion(self):
-        """Prototyp: nur der nerdige Ladebalken, keine echte Umwandlung."""
-        names, _ = find_sound_files()
+    # ---- Konvertierung ----------------------------------------------------
+
+    def start_conversion(self, names):
         conv = {"names": names, "progress": [0] * len(names), "active": 0,
-                "failed": None, "phase": "", "hexline": ""}
+                "failed": None, "skipped": set(), "phase": "", "hexline": ""}
         self.conv = conv
         self.stage = CONVERT
         self.hint = self.t("hint.wait")
         self.type_page(wrap_tokens(parse_markup(self.t("convert.intro")), TEXT_W))
+        return conv
+
+    def finish_conversion(self, conv, ok):
+        """Liefert "ok", "partial" (fehlende Dateien uebersprungen) oder "fail"."""
+        conv["active"] = None
+        if ok:
+            total = len(conv["names"])
+            conv["phase"] = self.t("convert.done", n=total - len(conv["skipped"]), total=total)
+        self.hint = self.t("hint.nav")
+        self.draw()
+        self.kb.flush()                     # Tasten waehrend der Umwandlung verwerfen
+        if not ok:
+            return "fail"
+        return "partial" if conv["skipped"] else "ok"
+
+    def convert_sounds(self):
+        """Wandelt die gefundenen der 5 Klangdateien um (steps/convert.py), fehlende werden
+        uebersprungen; liefert "ok", "partial" (mindestens eine fehlte) oder "fail" (keine
+        gefunden oder eine unlesbar). Jede Datei wird erst umgewandelt (dauert meist nur Sekundenbruchteile), dann werden
+        ihre echten Fortschrittsereignisse in REPLAY_SECONDS vorgespielt, damit man den
+        Balken sieht."""
+        if self.simulate:
+            return self.simulate_conversion()
+        found = find_sound_files(self.folder)
+        names = [found[n].name if n in found else n + ".*" for n in SOUND_NAMES]
+        conv = self.start_conversion(names)
+        if not found:
+            conv["skipped"] = set(range(len(names)))
+            conv["phase"] = self.t("convert.none")
+            return self.finish_conversion(conv, False)
+        for i, name in enumerate(SOUND_NAMES):
+            conv["active"] = i
+            if name not in found:
+                conv["skipped"].add(i)
+                conv["phase"] = self.t("convert.missing", name=names[i])
+                self.draw()
+                self.sleep_poll(self.SKIP_SECONDS)  # lesbar stehen lassen
+                continue
+            events, error = [], False
+            try:
+                for event in convert_file(found[name], self.folder / (name + ".raw"),
+                                          MAX_SECONDS[name]):
+                    events.append(event)
+            except ConvertError:
+                error = True
+            self.replay(conv, i, events, names[i], name)
+            if error:
+                conv["failed"] = i
+                conv["phase"] = self.t("convert.aborted", name=names[i])
+                return self.finish_conversion(conv, False)
+            conv["progress"][i] = 100
+        return self.finish_conversion(conv, True)
+
+    REPLAY_SECONDS = 0.8
+    SKIP_SECONDS = 0.4                      # so lange steht "ueberspringe ..." mindestens
+    # Anteil an REPLAY_SECONDS je Phase; auch eine Phase aus nur einem Ereignis (Kuerzen,
+    # Normalisieren) bleibt so lange genug stehen, um sie zu lesen
+    PHASE_WEIGHT = {"decode": 6, "trim": 1, "normalize": 1, "write": 2}
+
+    def replay(self, conv, i, events, src, name):
+        """Spielt die Ereignisse einer Datei zeitlich gestreckt ab (Phase, Prozent, Hexdump).
+        Fortschritt: Dekodieren 0..80 %, Kuerzen/Normalisieren 85 %, Schreiben 85..100 %."""
+        runs = []                           # aufeinanderfolgende Ereignisse derselben Phase
+        for event in events:
+            if runs and runs[-1][0] == event[0]:
+                runs[-1][1].append(event)
+            else:
+                runs.append((event[0], [event]))
+        weight = sum(self.PHASE_WEIGHT[phase] for phase, _ in runs)
+        offset = {"decode": 0, "write": 0}
+        for phase, run in runs:
+            duration = self.REPLAY_SECONDS * self.PHASE_WEIGHT[phase] / weight
+            start = time.monotonic()
+            shown = -1
+            while True:
+                elapsed = time.monotonic() - start
+                k = min(len(run) - 1, int(elapsed / duration * len(run)))
+                for _, frac, data in run[shown + 1:k + 1]:
+                    self.apply_event(conv, i, phase, frac, src, name)
+                    if data:
+                        conv["hexline"] = "%06x: " % offset[phase] + " ".join(
+                            "%02x" % b for b in data[:16])
+                        offset[phase] += len(data)
+                shown = k
+                self.draw()
+                if k == len(run) - 1 and elapsed >= duration:
+                    break
+                self.sleep_poll(0.03)           # Tasten waehrenddessen ignorieren
+
+    def apply_event(self, conv, i, phase, frac, src, name):
+        if phase == "decode":
+            conv["phase"] = self.t("convert.decode", name=src)
+            conv["progress"][i] = None if frac is None else int(frac * 80)
+        elif phase == "trim":
+            conv["phase"] = self.t("convert.trim", seconds=MAX_SECONDS[name])
+            conv["progress"][i] = 85
+        elif phase == "normalize":
+            conv["phase"] = self.t("convert.normalize")
+            conv["progress"][i] = 85
+        else:
+            conv["phase"] = self.t("convert.write", out=name + ".raw")
+            conv["progress"][i] = 85 + int(frac * 15)
+
+    def simulate_conversion(self):
+        """--simulate: nur der nerdige Ladebalken, keine echte Umwandlung."""
+        names = DEMO_FILES
+        conv = self.start_conversion(names)
         ok = True
         offset = 0
         for i, name in enumerate(names):
@@ -456,7 +575,7 @@ class Assistant:
                 elif p < 85:
                     conv["phase"] = self.t("convert.normalize")
                 else:
-                    conv["phase"] = self.t("convert.write")
+                    conv["phase"] = self.t("convert.write", out=name.rsplit(".", 1)[0] + ".raw")
                 offset += 16
                 conv["hexline"] = "%06x: " % offset + " ".join(
                     "%02x" % random.randrange(256) for _ in range(16))
@@ -469,10 +588,4 @@ class Assistant:
                 self.sleep_poll(0.04)           # Tasten waehrenddessen ignorieren
             if not ok:
                 break
-        conv["active"] = None
-        if ok:
-            conv["phase"] = self.t("convert.done", n=len(names), total=len(names))
-        self.hint = self.t("hint.nav")
-        self.draw()
-        self.kb.flush()
-        return ok
+        return self.finish_conversion(conv, ok)
