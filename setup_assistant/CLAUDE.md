@@ -129,7 +129,8 @@ handling works, that Backspace arrives as `\x08`, and that language detection vi
   and it must carry **all info needed to do it**
   (user decision;
   e.g. the 5-sounds task lists durations *and* allowed formats — use `> note` lines in a box for
-  info that isn't a checkbox item).
+  info that isn't a checkbox item; each note is its own paragraph with an empty row above it,
+  user decision).
 - **Info pages announce, task pages instruct (user decision):** texts outside a task box are
   phrased as a preview ("In diesem Schritt wirst Du Dir gleich …", "Als Nächstes müssen wir
   gleich …", "Die Klangdateien müssen später …"), never as an imperative, so the user only feels
@@ -180,11 +181,13 @@ handling works, that Backspace arrives as `\x08`, and that language detection vi
   box. Enforced by `test_every_chapter_has_one_task_ending_with_the_done_prompt` (instruction
   before the prompt, everything on one page beside the box) and
   `test_confirm_pages_keep_text_clear_of_the_menu`.
-- **No "Drücke ENTER" prompts in the texts at all (user decision):** the blinking ▼ says
+- **No "Drücke ENTER" prompts in the texts (user decision), except the welcome:** the blinking ▼ says
   "continue", the ERLEDIGT box confirms tasks, and the hint row shows ENTER/BACKSPACE.
   The welcome's "Mit ENTER kannst Du Dich … klicken", the title cards' "Drücke ENTER, um mit
   diesem Schritt zu starten" and the failure page's "Drücke ENTER, um mich zu beenden" were all
-  removed. Enforced by the rule test (no "ENTER" in any chapter text).
+  removed. Enforced by the rule test (no "ENTER" in any chapter text). Exception (user
+  decision): the welcome's greeting explains ENTER/RÜCKTASTE once, so `00_welcome.md` is
+  exempt.
 - **Navigation hint on every page (user decision):** the hint row always shows "ENTER ► weiter
   RÜCKTASTE ◄ zurück" (`hint.nav`) plus "STRG+C ► beenden" on the right. The start menu
   (`hint.choose`, adds "↑↓ ► wählen") and the ERLEDIGT box (`hint.confirm`) show their own

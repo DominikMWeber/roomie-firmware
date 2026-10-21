@@ -41,9 +41,10 @@ und starte den roomie-Assistenten nochmal neu, wenn Du so weit bist.
 ::: task
 ## {#sounds}
 > Erlaubte Formate: **MP3, WAV, FLAC, OGG, AAC, M4A**
+> Achte bitte darauf, dass diese nicht wesentlich länger sind als die gezeigte Spieldauer, da ich sie später für Dich auf diese Länge kürzen werde.
 
 ---
 Jetzt bist Du dran: Besorg Dir 5 Klangdateien wie unten beschrieben und speichere sie auf
-Deinem Computer! Achte bitte darauf, dass diese nicht wesentlich länger sind als die gezeigte Spieldauer, da ich sie später für Dich auf diese Länge kürzen werde.\
+Deinem Computer!\
 Wenn alle 5 Klänge als Dateien auf Deinem Computer sind, wähle ERLEDIGT.
 :::

@@ -15,7 +15,7 @@ Format (kleine Markdown-Teilmenge):
     ::: lists                      Infokaesten auf der Buehne, Text nach "---"
     ## KASTENTITEL {#id}           {#id} optional: Kasten spaeter wiederverwenden
     1. nummerierter Eintrag        (oder "- Eintrag" fuer Aufzaehlung)
-    > Hinweis                      Zeile ohne Aufzaehlung/Checkbox unter den Eintraegen
+    > Hinweis                      Absatz ohne Aufzaehlung/Checkbox unter den Eintraegen
     ## {#id}                       wiederverwendeter Kasten (ohne Eintraege, Hinweise erlaubt)
     ---
     Text.

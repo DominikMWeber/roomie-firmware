@@ -4,7 +4,7 @@
 # Give the sounds the right names!
 
 ::: mascot
-Almost done! In this folder you'll now find five new sound files that I created for you.
+Almost done! Now we have your sound files!
 :::
 
 ::: lists

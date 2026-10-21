@@ -5,7 +5,7 @@ import string
 import pytest
 
 from roomie_assistant import i18n
-from roomie_assistant.content import FLOWS
+from roomie_assistant.content import FLOWS, WELCOME
 from roomie_assistant.flow import build_script, menu_width
 from roomie_assistant.i18n import DEFAULT_LANG, Locale
 from roomie_assistant.ui.assistant import Assistant
@@ -160,11 +160,13 @@ def test_every_chapter_has_one_task_ending_with_the_done_prompt(lang):
     # ("Wenn Du ... hast, wähle ERLEDIGT."); davor fordert sie ausdruecklich dazu auf, die
     # Aufgabe/Schritte unten zu erledigen ("Jetzt bist Du dran: ..."), alles auf einer Seite
     # neben dem ERLEDIGT-Kasten.
-    # ENTER-Aufforderungen gibt es in den Texten nirgends mehr: Weiter zeigt das blinkende ▼,
-    # Aufgaben bestaetigt die Auswahl.
+    # ENTER-Aufforderungen gibt es in den Texten nicht: Weiter zeigt das blinkende ▼,
+    # Aufgaben bestaetigt die Auswahl. Ausnahme: die Begruessung erklaert die Tasten.
     locale = Locale(lang)
     confirm_w = TEXT_W - menu_width(locale) - 1
     for chapter in locale.chapters:
+        if chapter.name == WELCOME:
+            continue
         for block in chapter.blocks:
             assert not any("ENTER" in text for text in block.texts), block.texts
     welcome, = locale.flow_chapters(None)

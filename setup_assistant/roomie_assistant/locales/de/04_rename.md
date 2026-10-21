@@ -4,8 +4,7 @@
 # Benenne die Klänge richtig!
 
 ::: mascot
-Fast geschafft! In diesem Ordner findest Du nun fünf weitere Klangdateien, die ich für Dich
-erstellt habe.
+Fast geschafft! Jetzt haben wir Deine Klangdateien!
 :::
 
 ::: lists

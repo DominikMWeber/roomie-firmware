@@ -7,6 +7,7 @@
 ## ZIELFORMAT {#target}
 - .raw
 - PCM
+- 16 kHz
 - signed 16-bit
 - mono
 
@@ -28,9 +29,7 @@ Aber keine Angst: Du brauchst die Klangdateien nicht selbst in *dieses* Format k
 die Umwandlung mache ich jetzt für Dich.
 
 Falls Du aber ein Profi bist, kannst Du die Klangdateien auch selbst mit einem
-Audiobearbeitungsprogramm wie beispielsweise *Audacity* umwandeln. Dann solltest Du sie so
-bearbeiten, dass sich die maximale Lautstärke jeder Klangdatei bei ca. 50%-60% des maximalen
-Wertebereichs befindet.
+Audiobearbeitungsprogramm wie beispielsweise *Audacity* umwandeln.
 :::
 
 <!-- Frage und Profi-Weg: Entwurf von Claude, bitte prüfen/umformulieren -->

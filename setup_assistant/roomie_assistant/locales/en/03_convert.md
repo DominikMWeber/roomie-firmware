@@ -7,6 +7,7 @@
 ## TARGET FORMAT {#target}
 - .raw
 - PCM
+- 16 kHz
 - signed 16-bit
 - mono
 
@@ -26,8 +27,7 @@ But don't worry: you don't have to convert the sound files to *this* format your
 the conversion for you now.
 
 If you're a pro, though, you can also convert the sound files yourself with an audio editor
-such as *Audacity*. In that case, edit them so that the peak volume of each sound file is at
-about 50%-60% of the maximum range.
+such as *Audacity*.
 :::
 
 ::: ask

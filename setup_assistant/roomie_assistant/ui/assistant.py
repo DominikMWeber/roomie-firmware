@@ -162,7 +162,9 @@ class Assistant:
                 for j, line in enumerate(wrapped):
                     lead = prefix if j == 0 else " " * len(prefix)
                     body.append(plain(lead, "dim") + line)
-            for note in notes:
+            for note in notes:                  # jeder Hinweis ein eigener Absatz
+                if body:
+                    body.append([])
                 body.extend(wrap_tokens(parse_markup(note), width - 4))
             if task:
                 title = self.t("box.task_prefix") + title

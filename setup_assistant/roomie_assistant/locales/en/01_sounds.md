@@ -41,9 +41,10 @@ ready.
 ::: task
 ## {#sounds}
 > Allowed formats: **MP3, WAV, FLAC, OGG, AAC, M4A**
+> Please make sure they aren't much longer than the playing time shown, since I'll be trimming them down to that length for you later.
 
 ---
 Now it's your turn: find 5 sound files as described below and save them on your
-computer! Please make sure they aren't much longer than the playing time shown, since I'll be trimming them down to that length for you later.\
+computer!\
 Once all 5 sounds are saved as files on your computer, choose DONE.
 :::
