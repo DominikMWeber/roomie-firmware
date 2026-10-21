@@ -39,6 +39,16 @@ def find_sound_files(folder):
     return found
 
 
+def find_raw_files(folder):
+    """{name: path} of the converted files (in.raw etc.) that exist and aren't empty."""
+    found = {}
+    for name in SOUND_NAMES:
+        path = folder / (name + ".raw")
+        if path.is_file() and path.stat().st_size > 0:
+            found[name] = path
+    return found
+
+
 def convert_file(src, dst, max_seconds):
     """Converts src to dst. Yields events (phase, fraction, data):
     phase "decode" (fraction 0..1, or None if the length is unknown), "trim",

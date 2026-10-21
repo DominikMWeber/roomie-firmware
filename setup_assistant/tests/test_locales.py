@@ -242,8 +242,9 @@ def test_title_screen_fits():
 
 @pytest.mark.parametrize("keys, expected_flow, result", [
     (["enter"], "full", "enter"),                       # first entry preselected
-    (["down", "enter"], "flash", "enter"),
-    (["down", "down", "enter"], "convert", "enter"),
+    (["down", "enter"], "next", "enter"),
+    (["down", "down", "enter"], "flash", "enter"),
+    (["down", "down", "down", "enter"], "convert", "enter"),
     (["up", "enter"], "convert", "enter"),              # ↑ wraps from the first to the last
     (["down", "back"], "full", "back"),                 # BACKSPACE: back, the flow stays
 ])
@@ -349,3 +350,24 @@ def test_too_small_screen(lang, size, with_pipp):
     text = " ".join(" ".join(chars).split())
     assert "Pipp" in text and "100 x 30" in text
     assert ("(>) (<)" in text) == with_pipp
+
+
+@pytest.mark.parametrize("result", ["ok", "fail"])
+def test_next_roomie_flow_checks_the_raw_files(monkeypatch, result):
+    # "Weiteren roomie": intro, format, copy (after the check), flash; 3 steps
+    locale = Locale(DEFAULT_LANG)
+    script = build_script(locale, "next")
+    cards = [e["stage"][1:] for e in script if e["kind"] == "page" and e["stage"][0] == "card"]
+    assert [n for n, _ in cards] == [1, 2, 3]
+    assert [e["action"] for e in script if e["kind"] == "run"] == ["check", "flash"]
+    assistant = Assistant(None, MONO_THEME, 0, False, locale)
+    shown = []
+    monkeypatch.setattr(assistant, "show", lambda entry, forward: shown.append(entry) or "enter")
+    monkeypatch.setattr(assistant, "check_sounds", lambda: result)
+    monkeypatch.setattr(assistant, "flash_firmware", lambda: "ok")
+    assert assistant.play(script, 0) == "done"
+    if result == "ok":
+        assert shown[-1]["finished"] and shown[-1]["step"] == 3      # the closing page
+    else:
+        assert shown[-1]["stage"] == ("check",) and shown[-1]["end"] and shown[-1]["step"] == 2
+

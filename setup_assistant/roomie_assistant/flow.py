@@ -6,6 +6,7 @@ from .ui.layout import TEXT_LINES, TEXT_W
 MASCOT = ("mascot",)
 CONVERT = ("convert",)
 FLASH = ("flash",)
+CHECK = ("check",)
 CHOOSE = ("choose",)
 
 
@@ -47,7 +48,8 @@ class Script:
         self.entries[-1]["wipe"] = True
 
     def run(self, step, action, when=None):
-        """Runs an action ("convert", "flash"); its result is the when= condition after it."""
+        """Runs an action ("convert", "flash", "check"); its result is the when= condition
+        after it."""
         self.entries.append({"kind": "run", "action": action, "step": step, "when": when})
 
 
@@ -83,6 +85,8 @@ def build_script(locale, flow="full"):
                 stage = CONVERT
             elif block.stage == "flash":
                 stage = FLASH
+            elif block.stage == "check":
+                stage = CHECK
             elif block.stage == "choose":
                 stage = CHOOSE
             elif block.stage == "ask":

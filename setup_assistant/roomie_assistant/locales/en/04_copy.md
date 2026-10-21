@@ -3,8 +3,26 @@
 
 # Copy your sounds onto the SD card!
 
-::: mascot
+::: mascot only=full
 Almost done! Now we have your sound files!
+:::
+
+::: mascot only=next
+Now your sound files go onto the new SD card. First I'll check whether they're all still in this
+folder.
+:::
+
+::: run check only=next
+:::
+
+::: check when=ok only=next
+Great, all 5 sound files are still there!
+:::
+
+::: check when=fail only=next end
+Sorry, some sound files are missing, see below. Put them back into this folder and try again
+with BACKSPACE. Or choose "Set up roomie for the first time" in the start menu, and we'll convert
+your sounds again.
 :::
 
 ::: task

@@ -2,7 +2,7 @@
      Format: siehe roomie_assistant/content.py -->
 
 ::: task
-## DAS BRAUCHST DU
+## DAS BRAUCHST DU {#needs}
 - 1x fertig aufgebauter roomie inkl. USB-Kabel
 - 1x SD-Karte mit mindestens 128 MB
 - 1x Kartenlesegerät für Computer

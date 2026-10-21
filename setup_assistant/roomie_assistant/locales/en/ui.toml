@@ -18,6 +18,7 @@ choose = "↑↓ ► choose   ENTER ► confirm   BACKSPACE ◄ back"
 [start_menu]
 title = "WHAT DO YOU WANT TO DO?"
 full = "Set up roomie for the first time"
+next = "Set up another roomie"
 flash = "Only flash the firmware"
 convert = "Only convert the sound files"
 
@@ -69,6 +70,14 @@ no_device = "Aborted: no roomie found on USB"
 permission = "Aborted: no permission for {port} (Linux: dialout group)"
 busy = "Aborted: {port} is in use by another program"
 failed = "Aborted: flashing failed"
+
+[check]
+box_title = "CHECKING SOUND FILES"
+intro = "I'm checking whether your sound files are still there..."
+bar_label = "FILE:"
+looking = "looking for {name} ..."
+done = "all {n} sound files found"
+missing = "{n} of {total} sound files are missing"
 
 [screen]
 too_small = "Oof, it's cramped in here! I'm Pipp, your roomie assistant, and I don't fit into this window.\nPlease make it at least **{min_w} x {min_h}** characters (it's {w} x {h} right now), then I can stretch out again!"

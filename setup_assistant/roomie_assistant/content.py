@@ -38,9 +38,11 @@ Format (a small Markdown subset):
     Question text.
     ::: convert when=ok            conversion stage; when=ok|partial|fail
     ::: flash when=ok              flasher stage (progress box of the last flash run)
+    ::: check when=ok              stage of the check for the 5 .raw files
     ::: mascot finished end        finished = final screen, end = ENTER quits
     ::: run convert                runs the conversion (block without content); also
-                                   "::: run flash" (flashes the firmware)
+                                   "::: run flash" (flashes the firmware) and
+                                   "::: run check" (are all 5 .raw files there?)
     ::: mascot only=full           block only in these flows (comma list, see FLOWS)
 
 The box id "steps" is predefined: the chapter titles of the full flow.
@@ -49,8 +51,8 @@ The box id "steps" is predefined: the chapter titles of the full flow.
 import re
 from dataclasses import dataclass, field
 
-STAGES = ("mascot", "lists", "task", "choose", "ask", "convert", "flash", "run")
-ACTIONS = ("convert", "flash")
+STAGES = ("mascot", "lists", "task", "choose", "ask", "convert", "flash", "check", "run")
+ACTIONS = ("convert", "flash", "check")
 WHEN = ("ok", "partial", "fail")   # conversion result; partial = files were missing
 STEPS_ID = "steps"
 
@@ -60,6 +62,8 @@ WELCOME = "00_welcome"
 # Chapters without a title (intro) don't count as a step.
 FLOWS = {
     "full": ("00_intro_full", "01_sounds", "02_sd_card", "03_convert", "04_copy", "05_flash"),
+    # another roomie: the .raw files from the first run are reused (04_copy checks them)
+    "next": ("00_intro_next", "02_sd_card", "04_copy", "05_flash"),
     "flash": ("05_flash",),
     "convert": ("03_convert",),
 }

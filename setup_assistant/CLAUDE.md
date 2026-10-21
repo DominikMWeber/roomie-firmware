@@ -141,7 +141,8 @@ The BOOT button exists but needs the housing opened — emergency only, not part
   (`draw_progress()`, `FLASH:[...]` per image, phase line, port/version line; on failure
   esptool's first error line instead). Result `ok`/`fail` → `when=` pages; BACKSPACE from the
   fail page returns to the task and ERLEDIGT retries. `--simulate` also fakes the flasher.
-- Generic `::: run <action>` (`convert`, `flash`); `Assistant.result` holds the last result.
+- Generic `::: run <action>` (`convert`, `flash`, `check`); `Assistant.result` holds the last
+  result.
 - Caveats to remember: a flasher-written image gets **no bootloader rollback** (otadata is
   reset, the image isn't "pending verify"); a broken one is fixed by flashing again. Downgrades
   are possible. A newer `firmware.bin` on the SD card overrules the flasher at the next boot.
@@ -233,22 +234,28 @@ The BOOT button exists but needs the housing opened — emergency only, not part
   that cue.
 - **Start menu (user decision):** a hub, not a step. `00_welcome.md` (`content.WELCOME`, in no
   flow) is only the greeting, ending in `::: choose`: a Pokémon-style menu on the stage offering
-  three flows (`content.FLOWS`, in menu order): **full** (`00_intro_full` = things you need +
+  four flows (`content.FLOWS`, in menu order): **full** (`00_intro_full` = things you need +
   step overview, then steps 1–5; step 5 = the flasher, added at the user's request; the
   author's closing page moved from the end of step 4 to after a successful flash, without its
   "Stecke die beiden SD-Karten in Deine beiden roomies." because the card is now inserted
   **before** flashing (user decision: the full flow's step-5 task starts with "Stecke die
   SD-Karte mit Deinen Klängen in Deinen roomie", so the roomie boots with its sounds right
-  after the flash instead of into the error state; the flash-only flow's task has no card item)), **flash** (`05_flash` alone, the firmware flasher; placeholder
-  texts until the user writes them) and **convert** (step 3 only). Each flow
+  after the flash instead of into the error state; the flash-only flow's task has no card item)), **next** ("Weiteren roomie in Betrieb
+  nehmen", user request: `00_intro_next` (reuses `{#needs}`), `02_sd_card`, `04_copy`,
+  `05_flash` = 3 steps; the `.raw` files from the first run are reused, so `04_copy` starts with
+  `::: run check only=next` (`Assistant.check_sounds()`: the five `.raw` files in the progress
+  box, missing ones as FEHLT; any missing → `when=fail` page pointing to the full flow); step 5
+  behaves as in the full flow (`only=full,next`); texts are Claude's draft), **flash**
+  (`05_flash` alone, the firmware flasher; placeholder texts until the user writes them) and
+  **convert** (step 3 only). Each flow
   is its own page list; an untitled chapter at its start is its intro and isn't counted as a
   step. ↑/↓ + ENTER (`Assistant.wait_menu()`, `draw_choose()`), labels in `ui.toml`
   `[start_menu]`. BACKSPACE in the menu goes back to the greeting; BACKSPACE from a flow's first
   page returns to the menu, and a new choice switches the flow. History: the menu used to be a
   page inside every flow's list, `run()` swapped lists after it at the same index, and the full
   intro hid in the welcome behind `only=full` — replaced by this hub/flow split (user agreed it
-  felt architecturally dislocated). `only=` survives only for the two flow-specific blocks in
-  `03_convert.md`.
+  felt architecturally dislocated). `only=` is used for flow-specific variants inside a
+  chapter (`03_convert.md`, `04_copy.md`, `05_flash.md`).
   **Steps are renumbered per flow** ("SCHRITT 1/1" when only converting); the card stage carries
   its title, each entry carries `total`. The convert-only flow has its own intro (without "Du
   hast beide SD-Karten formatiert …") and ends on a mascot page after a successful conversion.

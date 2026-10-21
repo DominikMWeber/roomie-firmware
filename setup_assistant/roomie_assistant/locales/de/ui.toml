@@ -18,6 +18,7 @@ choose = "↑↓ ► wählen   ENTER ► bestätigen   RÜCKTASTE ◄ zurück"
 [start_menu]
 title = "WAS MÖCHTEST DU TUN?"
 full = "roomie das erste Mal in Betrieb nehmen"
+next = "Weiteren roomie in Betrieb nehmen"
 flash = "Nur die Firmware flashen"
 convert = "Nur die Klangdateien konvertieren"
 
@@ -69,6 +70,14 @@ no_device = "Abbruch: kein roomie an USB gefunden"
 permission = "Abbruch: keine Berechtigung für {port} (Linux: Gruppe dialout)"
 busy = "Abbruch: {port} wird von einem anderen Programm benutzt"
 failed = "Abbruch: Flashen fehlgeschlagen"
+
+[check]
+box_title = "KLANGDATEIEN PRÜFEN"
+intro = "Ich schaue nach, ob Deine Klangdateien noch da sind..."
+bar_label = "DATEI:"
+looking = "suche {name} ..."
+done = "alle {n} Klangdateien gefunden"
+missing = "es fehlen {n} von {total} Klangdateien"
 
 [screen]
 too_small = "Uff, ist das eng hier! Ich bin Pipp, Dein roomie-Assistent, und so passe ich leider nicht ins Fenster.\nZieh es bitte auf mindestens **{min_w} x {min_h}** Zeichen auf (gerade sind es {w} x {h}), dann kann ich mich wieder ausstrecken!"

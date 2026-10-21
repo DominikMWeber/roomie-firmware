@@ -6,7 +6,7 @@ import av
 import pytest
 
 from roomie_assistant.steps.convert import (PEAK, RATE, SOUND_NAMES, ConvertError,
-                                            convert_file, find_sound_files)
+                                            convert_file, find_raw_files, find_sound_files)
 
 
 def sine(seconds, rate, channels, amplitude=0.2):
@@ -150,3 +150,22 @@ def test_assistant_fails_without_any_file(tmp_path, monkeypatch):
     assistant = make_assistant(tmp_path, monkeypatch, frames)
     assert assistant.convert_sounds() == "fail"
     assert not list(tmp_path.glob("*.raw"))
+
+
+def test_find_raw_files(tmp_path):
+    (tmp_path / "in.raw").write_bytes(b"\0\0")
+    (tmp_path / "out.raw").write_bytes(b"")                  # empty: doesn't count
+    (tmp_path / "startup.mp3").write_bytes(b"x")              # not converted
+    assert {k: p.name for k, p in find_raw_files(tmp_path).items()} == {"in": "in.raw"}
+
+
+@pytest.mark.parametrize("present, result", [(SOUND_NAMES, "ok"), (("in", "out"), "fail")])
+def test_assistant_checks_the_raw_files(tmp_path, monkeypatch, present, result):
+    for name in present:
+        (tmp_path / (name + ".raw")).write_bytes(b"\0\0")
+    frames = []
+    assistant = make_assistant(tmp_path, monkeypatch, frames)
+    assistant.CHECK_SECONDS = 0
+    assert assistant.check_sounds() == result
+    assert frames[-1]["skipped"] == {i for i, n in enumerate(SOUND_NAMES) if n not in present}
+

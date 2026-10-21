@@ -6,10 +6,10 @@ import sys
 import time
 
 from ..content import FLOWS
-from ..flow import CONVERT, FLASH, MASCOT, build_script, menu_width
+from ..flow import CHECK, CONVERT, FLASH, MASCOT, build_script, menu_width
 from .. import APP_DIR
 from ..steps.convert import (DEMO_FILES, MAX_SECONDS, SOUND_NAMES, ConvertError, convert_file,
-                             find_sound_files)
+                             find_raw_files, find_sound_files)
 from ..steps.flash import FlashError, find_ports, flash, load_firmware
 from .canvas import Canvas, parse_markup, plain, wrap_tokens
 from .layout import BOX_H, BOX_TOP, H, STAGE_H, STAGE_TOP, TEXT_W, W
@@ -143,7 +143,7 @@ class Assistant:
                              [self.t("start_menu." + flow) for flow in FLOWS])
         elif kind == "ask":
             self.draw_choice(cv, self.stage[1], self.stage[2])
-        elif kind in ("convert", "flash"):
+        elif kind in ("convert", "flash", "check"):
             self.draw_progress(cv, self.conv)
         return cv
 
@@ -440,7 +440,8 @@ class Assistant:
             entry = script[i]
             if entry["kind"] == "run":
                 if self.applies(entry):
-                    action = {"convert": self.convert_sounds, "flash": self.flash_firmware}
+                    action = {"convert": self.convert_sounds, "flash": self.flash_firmware,
+                              "check": self.check_sounds}
                     self.result = action[entry["action"]]()
                 i += 1
                 continue
@@ -711,3 +712,32 @@ class Assistant:
                 self.sleep_poll(0.04)           # ignore keys meanwhile
         conv["phase"] = self.t("flash.done", version="v0.0.0")
         return self.finish_flash(conv, True)
+
+    # ---- Check for the converted files (another roomie) -------------------
+
+    CHECK_SECONDS = 0.25                    # per file, so the check can be followed
+
+    def check_sounds(self):
+        """Are all 5 .raw files from an earlier run in the folder? Shows them in the progress
+        box (missing ones as FEHLT); returns "ok" or "fail"."""
+        names = [name + ".raw" for name in SOUND_NAMES]
+        conv = self.start_job(names, CHECK, "check", self.t("check.box_title"))
+        found = find_raw_files(self.folder)
+        for i, name in enumerate(SOUND_NAMES):
+            conv["active"] = i
+            conv["phase"] = self.t("check.looking", name=names[i])
+            if name in found:
+                conv["progress"][i] = 100
+            else:
+                conv["skipped"].add(i)
+            self.draw()
+            self.sleep_poll(self.CHECK_SECONDS)     # ignore keys meanwhile
+        conv["active"] = None
+        missing = len(conv["skipped"])
+        conv["phase"] = (self.t("check.missing", n=missing, total=len(names)) if missing
+                         else self.t("check.done", n=len(names)))
+        self.hint = self.t("hint.nav")
+        self.draw()
+        self.kb.flush()                     # discard keys pressed during the check
+        return "fail" if missing else "ok"
+
