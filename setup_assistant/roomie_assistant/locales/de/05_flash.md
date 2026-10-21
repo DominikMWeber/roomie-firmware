@@ -50,7 +50,8 @@ Super! Die Firmware ist jetzt auf Deinem roomie, und er startet gerade neu.
 <!-- Abschluss des kompletten Ablaufs: Wortlaut des Autors (war das Ende von Schritt 4); "Stecke
      die beiden SD-Karten in Deine beiden roomies." entfällt, die Karte steckt schon -->
 ::: mascot when=ok only=full finished end
-Folge für die weitere Inbetriebnahme den Anweisungen der Comic-Anleitung!
+Folge für die weitere Inbetriebnahme den Anweisungen der Comic-Anleitung!\
+Hast Du noch einen roomie? Dann starte mich einfach nochmal!
 
 Viel Spaß mit roomie! Ich bin dann weg! Ciao!
 :::

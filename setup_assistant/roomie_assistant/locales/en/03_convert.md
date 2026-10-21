@@ -59,7 +59,7 @@ So that I can match your sound files to their functions, they'll need very speci
 ## PREPARATION
 1. Put your 5 sound files in the same folder as this assistant.
 2. Rename them as described above.
-3. Please make sure that the folder contains nothing except the 5 sound files and this assistant.
+3. Each name may only exist once: so don't put e.g. *in.mp3* and *in.wav* in the folder together.
 
 ---
 Now it's your turn: if you'd like me to do the conversion for you, follow the steps below!\

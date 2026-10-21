@@ -337,3 +337,15 @@ def test_full_flow_ends_after_flashing(monkeypatch, result):
     assert shown[-1]["end"] and shown[-1]["step"] == 5 == shown[-1]["total"]
     assert shown[-1]["finished"] == (result == "ok")
     assert shown[-1]["stage"] == (("mascot",) if result == "ok" else ("flash",))
+
+
+@pytest.mark.parametrize("lang", LANGS)
+@pytest.mark.parametrize("size, with_pipp", [((80, 24), True), ((40, 12), False)])
+def test_too_small_screen(lang, size, with_pipp):
+    # the message always fits; Pipp (ASCII) only where there's room for him
+    locale = Locale(lang)
+    assistant = Assistant(None, MONO_THEME, 0, False, locale)
+    chars = ["".join(row) for row in assistant.compose_too_small(*size).chars]
+    text = " ".join(" ".join(chars).split())
+    assert "Pipp" in text and "100 x 30" in text
+    assert ("(>) (<)" in text) == with_pipp

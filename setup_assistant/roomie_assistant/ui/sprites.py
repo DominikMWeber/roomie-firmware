@@ -107,3 +107,18 @@ WORDMARK = [
 
 def wordmark_pixels():
     return [list(r) for r in WORDMARK]
+
+
+# Pipp as ASCII art for the "window too small" screen: squeezed into the small window
+# (pinched eyes, flat mouth). Plain ASCII, so it works before the window is big enough for
+# the pixel sprite.
+MASCOT_ASCII = [
+    " \\\\       //",
+    "  \\\\_____//",
+    "  /       \\",
+    " | (>) (<) |",
+    " |   ___   |",
+    "  \\_______/",
+    "   |_| |_|",
+]
+

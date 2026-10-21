@@ -6,6 +6,7 @@
 - 1x fully assembled roomie incl. USB cable
 - 1x SD card with at least 128 MB
 - 1x card reader for your computer
+> Got more than one roomie? Then go through this assistant once for each roomie.
 
 ---
 To get started, you'll need the things below. Now it's your turn: please get everything

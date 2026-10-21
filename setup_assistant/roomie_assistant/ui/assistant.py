@@ -13,7 +13,7 @@ from ..steps.convert import (DEMO_FILES, MAX_SECONDS, SOUND_NAMES, ConvertError,
 from ..steps.flash import FlashError, find_ports, flash, load_firmware
 from .canvas import Canvas, parse_markup, plain, wrap_tokens
 from .layout import BOX_H, BOX_TOP, H, STAGE_H, STAGE_TOP, TEXT_W, W
-from .sprites import SPRITE_W, sprite_pixels, wordmark_pixels
+from .sprites import MASCOT_ASCII, SPRITE_W, sprite_pixels, wordmark_pixels
 from .theme import RESET
 
 class Assistant:
@@ -69,8 +69,7 @@ class Assistant:
         if was_too_small and not self.too_small and self.kb:
             self.kb.flush()                 # discard keys pressed while the message was shown
         if self.too_small:
-            sys.stdout.write("\x1b[H" + RESET + self.t("screen.too_small", min_w=W, min_h=H + 1,
-                                                         w=size.columns, h=size.lines))
+            sys.stdout.write(self.compose_too_small(size.columns, size.lines).render(self.theme))
             sys.stdout.flush()
             return
         cv = (compose or self.compose)()
@@ -78,6 +77,25 @@ class Assistant:
         sys.stdout.write(cv.render(self.theme, (size.columns - W) // 2,
                                    (size.lines - H - 1) // 2))
         sys.stdout.flush()
+
+    def compose_too_small(self, width, height):
+        """The window is smaller than W x H+1: Pipp squeezed in, plus the message, centered
+        in whatever space there is; without Pipp if even he doesn't fit."""
+        cv = Canvas(width, height)
+        text = self.t("screen.too_small", min_w=W, min_h=H + 1, w=width, h=height)
+        lines = wrap_tokens(parse_markup(text), max(1, width - 4))
+        art_w = max(len(row) for row in MASCOT_ASCII)
+        art = MASCOT_ASCII
+        if width < art_w + 2 or height < len(art) + 1 + len(lines):
+            art = []
+        block = len(art) + (1 if art else 0) + len(lines)
+        top = max(0, (height - block) // 2)
+        for i, row in enumerate(art):
+            cv.put(top + i, (width - art_w) // 2, row)
+        top += len(art) + (1 if art else 0)
+        for i, line in enumerate(lines):
+            cv.put_tokens(top + i, max(0, (width - len(line)) // 2), line)
+        return cv
 
     def new_canvas(self, hint=None):
         cv = Canvas(W, H + 1)

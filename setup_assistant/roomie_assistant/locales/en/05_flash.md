@@ -45,7 +45,8 @@ Great! The firmware is now on your roomie, and it's restarting.
 :::
 
 ::: mascot when=ok only=full finished end
-For the rest of the setup, follow the instructions in the comic guide!
+For the rest of the setup, follow the instructions in the comic guide!\
+Got another roomie? Then just start me again!
 
 Have fun with roomie! I need to go now! Bye!
 :::

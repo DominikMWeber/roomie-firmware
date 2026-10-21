@@ -71,7 +71,7 @@ busy = "Abbruch: {port} wird von einem anderen Programm benutzt"
 failed = "Abbruch: Flashen fehlgeschlagen"
 
 [screen]
-too_small = "Fenster zu klein! Bitte auf mindestens {min_w}x{min_h} Zeichen vergrößern (aktuell {w}x{h})."
+too_small = "Uff, ist das eng hier! Ich bin Pipp, Dein roomie-Assistent, und so passe ich leider nicht ins Fenster.\nZieh es bitte auf mindestens **{min_w} x {min_h}** Zeichen auf (gerade sind es {w} x {h}), dann kann ich mich wieder ausstrecken!"
 
 [cli]
 description = "roomie-Assistent (Prototyp)"

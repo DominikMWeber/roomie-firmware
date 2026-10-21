@@ -63,7 +63,7 @@ bestimmte Namen bekommen:
 ## VORBEREITUNG
 1. Lege Deine 5 Klangdateien im selben Ordner wie diesen Assistenten ab.
 2. Benenne sie wie oben beschrieben um.
-3. Achte bitte darauf, dass sich außer den 5 Klangdateien und diesem Assistenten keine weiteren Inhalte und Dateien im Ordner befinden.
+3. Jeden Namen darf es nur einmal geben: Lege also z. B. nicht *in.mp3* und *in.wav* zusammen in den Ordner.
 
 ---
 Jetzt bist Du dran: Wenn ich die Umwandlung für Dich erledigen soll, befolge die Schritte

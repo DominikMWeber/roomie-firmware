@@ -6,6 +6,7 @@
 - 1x fertig aufgebauter roomie inkl. USB-Kabel
 - 1x SD-Karte mit mindestens 128 MB
 - 1x Kartenlesegerät für Computer
+> Hast Du mehrere roomies? Dann gehst Du diesen Assistenten für jeden roomie einmal durch.
 
 ---
 Um loszulegen, brauchst Du die Dinge unten. Jetzt bist Du dran: Leg Dir bitte alles bereit!\

@@ -71,7 +71,7 @@ busy = "Aborted: {port} is in use by another program"
 failed = "Aborted: flashing failed"
 
 [screen]
-too_small = "Window too small! Please enlarge it to at least {min_w}x{min_h} characters (currently {w}x{h})."
+too_small = "Oof, it's cramped in here! I'm Pipp, your roomie assistant, and I don't fit into this window.\nPlease make it at least **{min_w} x {min_h}** characters (it's {w} x {h} right now), then I can stretch out again!"
 
 [cli]
 description = "roomie assistant (prototype)"

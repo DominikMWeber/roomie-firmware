@@ -167,9 +167,13 @@ The BOOT button exists but needs the housing opened — emergency only, not part
   console default 120×30; stage 21 rows, 96-char text lines. Centered in a bigger window. A
   second small 64×23 size (for 80×24 Linux/macOS terminals, auto-picked at startup, `--size`)
   existed briefly and was **removed as over-engineering** at the user's request — don't
-  reintroduce size variants. If the window is too small, a "window too small" message
-  (`screen.too_small`) replaces the picture; keys are ignored meanwhile and flushed once it fits
-  again (otherwise ENTERs typed "blind" skip pages).
+  reintroduce size variants. If the window is too small, `compose_too_small()` replaces the
+  picture: a funny message that already introduces Pipp (`screen.too_small`, user request; text
+  is Claude's draft) plus `MASCOT_ASCII` (Pipp squeezed in, pinched eyes) centered in the
+  space there is; Pipp is left out if he doesn't fit. Idea considered and dropped: one long
+  line that wraps into the mascot at the right width — every resize clears and redraws, so it
+  would never line up. Keys are ignored meanwhile and flushed once it fits again (otherwise
+  ENTERs typed "blind" skip pages).
 
 ## Design language (user decisions)
 
