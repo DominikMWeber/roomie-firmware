@@ -1,8 +1,8 @@
-"""Erzeugt das Maskottchen (SPRITE, BLINK, MOUTH_CLOSED in roomie_assistant/ui/sprites.py)
-aus roomie-logo-small.png: 16 Graustufen, geglaettete Kanten.
+"""Generates the mascot (SPRITE, BLINK, MOUTH_CLOSED in roomie_assistant/ui/sprites.py)
+from roomie-logo-small.png: 16 grey levels, anti-aliased edges.
 
-    uv run --with pillow --with numpy python tools/make_sprite.py          # Quelltext ausgeben
-    uv run --with pillow --with numpy python tools/make_sprite.py out.png  # Vorschau der 3 Frames
+    uv run --with pillow --with numpy python tools/make_sprite.py          # print the source code
+    uv run --with pillow --with numpy python tools/make_sprite.py out.png  # preview of the 3 frames
 """
 import sys
 from collections import deque
@@ -12,7 +12,7 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 
 LOGO = Path(__file__).resolve().parent.parent / 'roomie-logo-small.png'
-TH, ER, SH, BG = 40, 2, 0.8, 192   # Hoehe in Pixeln, Rand schrumpfen, Nachschaerfen, Buehnengrau
+TH, ER, SH, BG = 40, 2, 0.8, 192   # height in pixels, edge shrink, sharpening, stage grey
 BODY = (6, 196, 184)
 OUTLINE = (2, 60, 74)
 
@@ -41,7 +41,7 @@ def mask_of(im):
             bg[y, x] = True
             q.extend([(y + 1, x), (y - 1, x), (y, x + 1), (y, x - 1)])
     mask = ~bg
-    mask[221:] = False                       # Schriftzug abschneiden
+    mask[221:] = False                       # cut off the wordmark
     mask = np.asarray(Image.fromarray(mask.astype(np.uint8) * 255)
                       .filter(ImageFilter.MinFilter(2 * ER + 1))) > 0
     return mask
@@ -53,7 +53,7 @@ def render(im, mask, box):
     L = 0.299 * r + 0.587 * g + 0.114 * b
     pts = [(0, 0), (50, 0), (140, 105), (195, 165), (235, 240), (255, 255)]
     grey = np.interp(L, [p[0] for p in pts], [p[1] for p in pts])
-    grey[(r > 170) & (b < 90) & (g > 120)] = 215          # Zunge
+    grey[(r > 170) & (b < 90) & (g > 120)] = 215          # tongue
     scale = TH / (y1 - y0)
     TW = round((x1 - x0) * scale)
     a = Image.fromarray((mask[y0:y1, x0:x1] * 255).astype(np.uint8))
@@ -73,7 +73,7 @@ def render(im, mask, box):
 
 
 def keep_largest(rows):
-    """Einzelne Streupixel (Stickerschatten) entfernen."""
+    """Removes single stray pixels (sticker shadow)."""
     h, w = len(rows), len(rows[0])
     seen, comps = set(), []
     for y in range(h):

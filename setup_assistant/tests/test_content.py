@@ -127,7 +127,7 @@ Profi.
 
 
 @pytest.mark.parametrize("text, message", [
-    ("::: mascot when=pro\nText.\n:::\n", "unbekannte Option 'when=pro'"),  # vor der Frage
+    ("::: mascot when=pro\nText.\n:::\n", "unbekannte Option 'when=pro'"),  # before the question
     ("::: ask\n## F\n- a: A\n---\nText.\n:::\n", "mindestens zwei Antworten"),
     ("::: ask\n## F\n- a: A\n- B\n---\nText.\n:::\n", "'id: Beschriftung'"),
 ])

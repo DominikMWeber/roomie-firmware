@@ -1,11 +1,11 @@
-"""Kommandozeile und Start.
+"""Command line and startup.
 
     uv run roomie-assistant [--lang de|en] [--speed fast|medium|slow]
                             [--colors green|off] [--chapter N] [--simulate]
                             [--simulate-failure]
-    (ohne uv: python -m roomie_assistant ...)
+    (without uv: python -m roomie_assistant ...)
 
-Bedienung: ENTER = weiter, RUECKTASTE = eine Seite zurueck, STRG+C = beenden.
+Keys: ENTER = next, BACKSPACE = one page back, CTRL+C = quit.
 """
 
 import argparse
@@ -21,7 +21,7 @@ from .ui.theme import MONO_THEME, make_color_theme
 
 SPEED = {"fast": 0.008, "medium": 0.022, "slow": 0.045}
 
-# Vor dem Laden der Sprachdateien (die selbst fehlschlagen koennen) zweisprachig
+# Bilingual, because loading the language files can itself be what fails
 crash_prompt = "Drücke ENTER zum Beenden. / Press ENTER to exit."
 
 
@@ -64,11 +64,11 @@ def main():
 
 
 def run():
-    """Einstiegspunkt (`roomie-assistant` bzw. `python -m roomie_assistant`)."""
+    """Entry point (`roomie-assistant` or `python -m roomie_assistant`)."""
     try:
         sys.exit(main())
     except Exception:
         traceback.print_exc()
-        if os.name == "nt":             # per Doppelklick gestartet: Fenster offen lassen
+        if os.name == "nt":             # started by double-click: keep the window open
             input("\n" + crash_prompt)
         sys.exit(1)

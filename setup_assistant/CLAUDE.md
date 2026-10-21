@@ -37,15 +37,12 @@ question — see "Design language"). Phase 4 was started at the user's request o
 - `pyproject.toml`, `.python-version`, `uv.lock` (tracked) — uv project; run with
   `uv run roomie-assistant`, or without uv via `python -m roomie_assistant`. Re-run `uv lock`
   after changing dependencies. uv installs the package editable, so `APP_DIR` stays this folder.
-- `roomie-logo-small.png` — the mascot reference (single teal blob, leaf ears, big eyes, open
-  smile). `roomie-companions2.png` (two figures: dark robot + blob) was the earlier reference and
-  is **no longer used** for the mascot.
-- `TODO_*` (empty files, names are the notes) — user's open ideas: be less hand-holding (e.g. SD
-  formatting), a firmware flasher in the same style (= phase 5). The start-screen option to only
-  flash or only convert is **done** (start menu, see below); its `TODO_` file is the user's to
-  delete.
-  `TODO_Musik` + the untracked `NotJamMusicPack_ogg/`/`*.ogg`/`*.zip` files: background music,
-  **parked by the user** — don't work on it, don't commit those files.
+- `tools/make_sprite.py`, `tools/make_wordmark.py` — generated the mascot and the wordmark from
+  `roomie-logo-small.png`. The user deleted that logo (and the old `roomie-companions2.png`,
+  the `TODO_*` note files and the background-music files) on 2026-10-21 as no longer needed;
+  to regenerate, restore it from git history (`git show a8f9227:setup_assistant/roomie-logo-small.png`).
+  Open idea from the deleted TODOs: be less hand-holding (e.g. SD formatting). Background
+  music was dropped.
 
 ## Status: prototype
 
@@ -243,6 +240,10 @@ handling works, that Backspace arrives as `\x08`, and that language detection vi
   Spaces at a line break are dropped. Translators align their own lists the same way.
 
 ## Architecture of roomie_assistant
+
+Code comments and docstrings are in **English** (user decision, translated from German on
+2026-10-21); quotes of German UI/chapter text inside them stay German. Parser error messages
+(`ContentError`) and test assertion messages are still German.
 
 Modules: `cli.py` (argparse, `run()` entry point), `i18n.py` (`Locale`: loads `ui.toml` +
 chapters, `locale.ui("hint.nav", ...)`), `content.py` (chapter `.md` parser → `Chapter`/`Block`/

@@ -1,4 +1,4 @@
-"""Kapiteltexte (siehe i18n/content) als Folge einzelner Seiten."""
+"""Chapter texts (see i18n/content) as a sequence of single pages."""
 
 from .ui.canvas import parse_markup, wrap_tokens
 from .ui.layout import TEXT_LINES, TEXT_W
@@ -13,16 +13,16 @@ def lists(*boxes):
 
 
 class Script:
-    """Baut die lineare Seitenfolge; jede Seite = ein Gespraechsbalken voll Text."""
+    """Builds the linear page sequence; one page = one dialog box full of text."""
 
     def __init__(self):
         self.entries = []
 
     def say(self, step, stage, *texts, when=None, end=False, finished=False, confirm_w=None,
             choose=False, ask=None):
-        """confirm_w: letzte Seite endet mit dem ERLEDIGT-Kasten; ihr Text wird so schmal
-        umgebrochen, dass er nicht unter den Auswahlkasten laeuft. ask: ids der Antworten,
-        die letzte Seite zeigt das Auswahlmenue einer Frage."""
+        """confirm_w: the last page ends with the ERLEDIGT box; its text is wrapped narrow
+        enough not to run under the box. ask: ids of the answers; the last page shows the
+        menu of a question."""
         for n, text in enumerate(texts, 1):
             width = confirm_w if confirm_w and n == len(texts) else TEXT_W
             lines = wrap_tokens(parse_markup(text), width)
@@ -35,13 +35,13 @@ class Script:
             self.entries[-1]["end"] = True
         if confirm_w:
             self.entries[-1]["confirm"] = True
-        if choose:                          # letzte Seite zeigt das Startmenue
+        if choose:                          # the last page shows the start menu
             self.entries[-1]["choose"] = True
         if ask:
             self.entries[-1]["ask"] = ask
 
     def chapter(self, step, title):
-        """Schrittkarte: eine Seite ohne Text, nur die Karte."""
+        """Step card: a page without text, only the card."""
         self.say(step, ("card", step, title), "")
         self.entries[-1]["wipe"] = True
 
@@ -50,13 +50,13 @@ class Script:
 
 
 def menu_width(locale):
-    """Breite des ERLEDIGT-Kastens: Rahmen, "► ", Beschriftung, Leerzeichen."""
+    """Width of the ERLEDIGT box: frame, "► ", label, space."""
     return 2 + 2 + len(locale.ui("choice.done")) + 1
 
 
 def build_script(locale, flow="full"):
-    """Seitenfolge eines Ablaufs (content.FLOWS), Schritte je Ablauf durchgezaehlt;
-    flow=None: die Begruessung, sie endet mit dem Startmenue."""
+    """Page sequence of a flow (content.FLOWS), steps numbered per flow;
+    flow=None: the welcome, which ends with the start menu."""
     s = Script()
     confirm_w = TEXT_W - menu_width(locale) - 1
     chapters = locale.flow_chapters(flow)
@@ -72,7 +72,7 @@ def build_script(locale, flow="full"):
                 s.convert(step, block.when)
                 continue
             if block.stage in ("lists", "task"):
-                # in einem task-Block ist nur der letzte Kasten die Aufgabe, darueber: Info
+                # in a task block only the last box is the task; the ones above are info
                 last = len(block.boxes) - 1
                 stage = lists(*((box.title, box.items, box.numbered,
                                  block.stage == "task" and k == last, box.notes)
@@ -91,5 +91,5 @@ def build_script(locale, flow="full"):
                   choose=block.stage == "choose",
                   ask=tuple(key for key, _ in block.options) or None)
     for entry in s.entries:
-        entry["total"] = step               # Anzahl Schritte dieses Ablaufs
+        entry["total"] = step               # number of steps in this flow
     return s.entries

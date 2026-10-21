@@ -1,10 +1,10 @@
-"""Text-Markup, Zeilenumbruch und Zeichenflaeche."""
+"""Text markup, line wrapping and the canvas."""
 
 from .theme import RESET
 
 # --------------------------------------------------------------------------
-# Text: **fett** / *kursiv* werden hervorgehoben, Umbruch wortweise; mehrere Leerzeichen
-# hintereinander bleiben innerhalb einer Zeile erhalten (zum Ausrichten von Listen)
+# Text: **bold** / *italic* are highlighted, wrapping is per word; runs of spaces are
+# kept within a line (for aligning lists)
 # --------------------------------------------------------------------------
 
 def parse_markup(text, base="bg", highlight="hl"):
@@ -34,7 +34,7 @@ def wrap_tokens(tokens, width):
 
     lines = []
     for para in paragraphs:
-        words, cur, gap = [], [], 0         # gap: Leerzeichen vor dem Wort
+        words, cur, gap = [], [], 0         # gap: spaces before the word
         for tok in para:
             if tok[0] == " ":
                 if cur:
@@ -73,7 +73,7 @@ def plain(text, style="bg"):
     return [(ch, style) for ch in text]
 
 # --------------------------------------------------------------------------
-# Zeichenflaeche
+# Canvas
 # --------------------------------------------------------------------------
 
 class Canvas:
@@ -100,7 +100,7 @@ class Canvas:
             self.styles[row][c] = style
 
     def box(self, top, left, height, width, title=None, single=False):
-        """Doppelrahmen (Standard); single=True: einfacher Rahmen, Titel nicht invertiert."""
+        """Double frame (default); single=True: single frame, title not inverted."""
         tl, h, tr, v, bl, br = "┌─┐│└┘" if single else "╔═╗║╚╝"
         self.put(top, left, tl + h * (width - 2) + tr, "frame")
         for r in range(top + 1, top + height - 1):
@@ -111,7 +111,7 @@ class Canvas:
             self.put(top, left + 2, " %s " % title, "bg" if single else "title")
 
     def render(self, theme, left=0, top=0):
-        """ANSI-Ausgabe des ganzen Bildes, mit der linken oberen Ecke bei (left, top)."""
+        """ANSI output of the whole picture, with its top-left corner at (left, top)."""
         out = []
         for r in range(self.height):
             cur = None

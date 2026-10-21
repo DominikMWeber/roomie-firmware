@@ -1,1 +1,1 @@
-"""Arbeitsschritte ohne Oberflaeche (Konvertierung, spaeter Flashen)."""
+"""Work steps without UI (conversion, later flashing)."""

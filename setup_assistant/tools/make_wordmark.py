@@ -1,8 +1,8 @@
-"""Erzeugt den Schriftzug (WORDMARK in roomie_assistant/ui/sprites.py) aus dem "roomie" in
-roomie-logo-small.png: 16 Graustufen, geglaettete Kanten.
+"""Generates the wordmark (WORDMARK in roomie_assistant/ui/sprites.py) from the "roomie" in
+roomie-logo-small.png: 16 grey levels, anti-aliased edges.
 
-    uv run --with pillow --with numpy python tools/make_wordmark.py          # Quelltext ausgeben
-    uv run --with pillow --with numpy python tools/make_wordmark.py out.png  # Vorschau
+    uv run --with pillow --with numpy python tools/make_wordmark.py          # print the source code
+    uv run --with pillow --with numpy python tools/make_wordmark.py out.png  # preview
 """
 import sys
 from collections import deque
@@ -12,12 +12,12 @@ import numpy as np
 from PIL import Image
 
 LOGO = Path(__file__).resolve().parent.parent / 'roomie-logo-small.png'
-TH, BG = 14, 192            # Hoehe in Pixeln (7 Textzeilen), Buehnengrau
-Y0, Y1 = 207, 261           # Schriftzeile; oberhalb: Fuesse des Maskottchens
+TH, BG = 14, 192            # height in pixels (7 text rows), stage grey
+Y0, Y1 = 207, 261           # text line; above it: the mascot's feet
 
 
 def text_mask():
-    """Deckung 0..1 der dunklen Schrift; nur Teile, die ganz zwischen Y0 und Y1 liegen."""
+    """Coverage 0..1 of the dark lettering; only parts lying entirely between Y0 and Y1."""
     im = np.asarray(Image.open(LOGO).convert('RGB')).astype(float)
     L = im.mean(axis=2)
     cover = np.clip((215 - L) / (215 - 75), 0, 1)
@@ -42,7 +42,7 @@ def text_mask():
         if min(c[0] for c in comp) >= Y0:
             for c in comp:
                 keep[c] = True
-    # Kantenpixel (Antialiasing) direkt neben der Schrift mitnehmen
+    # include edge pixels (anti-aliasing) right next to the lettering
     grow = keep.copy()
     for dy, dx in ((1, 0), (-1, 0), (0, 1), (0, -1)):
         grow |= np.roll(keep, (dy, dx), axis=(0, 1))
@@ -59,7 +59,7 @@ def render():
     out = (1 - A) * BG
     rows = ["".join("." if A[y, x] < 0.2 else "%x" % round(out[y, x] / 17)
                     for x in range(TW)) for y in range(TH)]
-    # leere Randspalten weg, sonst sitzt der Schriftzug nicht mittig
+    # drop empty edge columns, otherwise the wordmark isn't centered
     used = [x for x in range(TW) if any(r[x] != "." for r in rows)]
     return [r[used[0]:used[-1] + 1] for r in rows]
 

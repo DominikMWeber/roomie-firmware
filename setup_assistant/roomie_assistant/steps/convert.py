@@ -1,7 +1,7 @@
-"""Konvertierung der Klangdateien ins Format der Firmware: .raw, PCM s16le, mono, 16 kHz.
+"""Converts the sound files to the firmware's format: .raw, PCM s16le, mono, 16 kHz.
 
-Kein Terminal-Code: convert_file() meldet seinen Fortschritt als Folge von Ereignissen,
-die Oberflaeche zeichnet sie.
+No terminal code: convert_file() reports its progress as a sequence of events, and the
+UI draws them.
 """
 
 import sys
@@ -10,27 +10,27 @@ from array import array
 import av
 
 AUDIO_EXTENSIONS = {".mp3", ".wav", ".flac", ".ogg", ".aac", ".m4a"}
-# Dateinamen ohne Endung, in Reihenfolge der Funktionen (Schritt 3: DATEINAMEN); aus
-# in.mp3 wird in.raw
+# File names without extension, in order of their function (step 3: DATEINAMEN);
+# in.mp3 becomes in.raw
 SOUND_NAMES = ("in", "out", "startup", "reject", "notify")
-# Hoechstlaenge in Sekunden je Klang (Spieldauern aus Schritt 1, 01_sounds.md); laengere
-# Klaenge werden gekuerzt
+# Maximum length in seconds per sound (playing times from step 1, 01_sounds.md); longer
+# sounds are trimmed
 MAX_SECONDS = {"in": 90, "out": 90, "startup": 3, "reject": 3, "notify": 10}
 DEMO_FILES = ["in.mp3", "out.wav", "startup.ogg", "reject.flac", "notify.m4a"]
 
-RATE = 16000                # Systemrate der Firmware
-PEAK = 0.55                 # Spitzenpegel nach dem Normalisieren (Anteil von Vollaussteuerung)
-FADE_SECONDS = 0.05         # Ausblenden am Schnitt, sonst knackt es
-WRITE_CHUNK = 16384         # Bytes je Schreibschritt (Fortschritt beim Schreiben)
+RATE = 16000                # the firmware's system rate
+PEAK = 0.55                 # peak level after normalizing (fraction of full scale)
+FADE_SECONDS = 0.05         # fade out at the cut, otherwise it clicks
+WRITE_CHUNK = 16384         # bytes per write step (progress while writing)
 
 
 class ConvertError(Exception):
-    """Datei nicht lesbar oder ohne Ton."""
+    """File unreadable or without audio."""
 
 
 def find_sound_files(folder):
-    """{Name: Pfad} der umbenannten Klangdateien (Endung egal, Gross-/Kleinschreibung
-    egal); fehlende Namen fehlen im Ergebnis."""
+    """{name: path} of the renamed sound files (any extension, case-insensitive);
+    missing names are left out."""
     found = {}
     for path in sorted(folder.iterdir()):
         name = path.stem.lower()
@@ -40,10 +40,10 @@ def find_sound_files(folder):
 
 
 def convert_file(src, dst, max_seconds):
-    """Wandelt src nach dst um. Liefert Ereignisse (phase, anteil, daten):
-    phase "decode" (anteil 0..1 oder None, wenn die Laenge unbekannt ist), "trim",
-    "normalize", "write" (anteil 0..1); daten = zuletzt erzeugte Bytes (fuer den Hexdump).
-    Wirft ConvertError."""
+    """Converts src to dst. Yields events (phase, fraction, data):
+    phase "decode" (fraction 0..1, or None if the length is unknown), "trim",
+    "normalize", "write" (fraction 0..1); data = the bytes just produced (for the hex dump).
+    Raises ConvertError."""
     max_samples = int(max_seconds * RATE)
     samples = array("h")
     try:
@@ -62,7 +62,7 @@ def convert_file(src, dst, max_seconds):
                 if len(samples) >= max_samples:
                     break
             else:
-                for out in resampler.resample(None):         # Rest aus dem Resampler
+                for out in resampler.resample(None):         # flush the resampler
                     samples.frombytes(bytes(out.planes[0])[:out.samples * 2])
     except av.FFmpegError as e:
         raise ConvertError(str(e)) from e
@@ -77,7 +77,7 @@ def convert_file(src, dst, max_seconds):
     normalize(samples, PEAK)
 
     if sys.byteorder == "big":
-        samples.byteswap()                  # .raw ist little-endian
+        samples.byteswap()                  # .raw is little-endian
     data = samples.tobytes()
     with open(dst, "wb") as f:
         for start in range(0, len(data), WRITE_CHUNK):
@@ -87,7 +87,7 @@ def convert_file(src, dst, max_seconds):
 
 
 def duration_seconds(container, stream):
-    """Laenge in Sekunden laut Datei, None wenn unbekannt."""
+    """Length in seconds according to the file, None if unknown."""
     if stream.duration and stream.time_base:
         return float(stream.duration * stream.time_base)
     if container.duration:
@@ -109,7 +109,7 @@ def fade_out(samples, n):
 
 
 def normalize(samples, peak):
-    """Spitzenpegel auf peak * Vollaussteuerung (lauter oder leiser); Stille bleibt Stille."""
+    """Scales the peak to peak * full scale (louder or quieter); silence stays silent."""
     loudest = max(max(samples), -min(samples))
     if loudest == 0:
         return

@@ -1,14 +1,14 @@
-"""Farben: helles Gruen wie das Display des alten Game Boy, dunkelgruene Schrift."""
+"""Colors: light green like the old Game Boy display, dark green text."""
 
 RESET = "\x1b[0m"
 
-# Farbverlauf fuer Helligkeit 0..255, angelehnt an die vier Game-Boy-Gruentoene
+# color ramp for brightness 0..255, based on the four Game Boy greens
 GREEN_RAMP = [(0, (15, 56, 15)), (96, (48, 98, 48)), (192, (194, 214, 150)),
               (255, (236, 246, 218))]
 
 
 def tint(v):
-    """Helligkeit 0..255 -> Gruenton (lineare Interpolation im Verlauf)."""
+    """Brightness 0..255 -> green tone (linear interpolation along the ramp)."""
     for (v0, c0), (v1, c1) in zip(GREEN_RAMP, GREEN_RAMP[1:]):
         if v <= v1:
             f = (v - v0) / (v1 - v0)
@@ -17,7 +17,7 @@ def tint(v):
 
 
 def _xterm256(rgb):
-    """Naechste Farbe der 256-Farben-Palette (Farbwuerfel 16..231, Graurampe 232..255)."""
+    """Nearest color of the 256-color palette (color cube 16..231, grey ramp 232..255)."""
     levels = (0, 95, 135, 175, 215, 255)
     candidates = [((levels[r], levels[g], levels[b]), 16 + 36 * r + 6 * g + b)
                   for r in range(6) for g in range(6) for b in range(6)]
@@ -30,7 +30,7 @@ def _color(v):
     return rgb, _xterm256(rgb)
 
 
-# Pixelfarben: (truecolor, 256-Farben-Index). "." = Hintergrund, "0".."f" = 16 Helligkeitsstufen.
+# pixel colors: (truecolor, 256-color index). "." = background, "0".."f" = 16 brightness levels.
 PALETTE = {".": _color(192)}
 for _k in range(16):
     PALETTE["%x" % _k] = _color(17 * _k)
@@ -55,7 +55,7 @@ def make_color_theme(truecolor):
         "title": inverse, "hl": inverse,
         "hint": RESET + "\x1b[2m",
     }
-    # Halbblock-Pixel: "p" + obere Pixelfarbe + untere Pixelfarbe
+    # half-block pixels: "p" + top pixel color + bottom pixel color
     for top, top_color in PALETTE.items():
         for bottom, bottom_color in PALETTE.items():
             theme["p" + top + bottom] = sgr(top_color, bottom_color)

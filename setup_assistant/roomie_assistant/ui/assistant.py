@@ -1,4 +1,4 @@
-"""Der Assistent: Seitenablauf, Zeichnen, Eingabe."""
+"""The assistant: page flow, drawing, input."""
 
 import random
 import shutil
@@ -20,14 +20,14 @@ class Assistant:
         self.kb = keyboard
         self.locale = locale
         self.t = locale.ui
-        self.flow = "full"              # gewaehlter Ablauf (content.FLOWS)
-        self.choice = 0                 # markierter Eintrag im Startmenue
-        self.total = 0                  # Anzahl Schritte des Ablaufs
+        self.flow = "full"              # chosen flow (content.FLOWS)
+        self.choice = 0                 # highlighted menu entry
+        self.total = 0                  # number of steps in the flow
         self.theme = theme
         self.delay = char_delay
         self.simulate_failure = simulate_failure
-        self.simulate = simulate or simulate_failure    # Konvertierung nur vorspielen
-        self.folder = APP_DIR           # hier liegen die Klangdateien, hierhin die .raw-Dateien
+        self.simulate = simulate or simulate_failure    # only fake the conversion
+        self.folder = APP_DIR           # sound files are read from and .raw files written to here
         self.t0 = time.monotonic()
         self.step = 0
         self.finished = False
@@ -35,17 +35,17 @@ class Assistant:
         self.page = []
         self.reveal = 0
         self.arrow = False
-        self.menu = False               # ERLEDIGT-Kasten zur Bestaetigung einer Aufgabe sichtbar
+        self.menu = False               # ERLEDIGT box for confirming a task is shown
         self.talk = False
         self.talk_ticks = 0
         self.hint = self.t("hint.nav")
         self.last_size = None
-        self.too_small = False          # Fenster kleiner als W x H: Hinweis statt Bild
+        self.too_small = False          # window smaller than W x H: message instead of the picture
         self.conv = None
-        self.conv_result = None         # None, "ok", "partial" (Dateien fehlten) oder "fail"
-        self.answers = {}               # ::: ask: ids der Antworten -> gewaehlte id
+        self.conv_result = None         # None, "ok", "partial" (files were missing) or "fail"
+        self.answers = {}               # ::: ask: ids of the answers -> chosen id
 
-    # ---- Zeit-basierte Animationen ---------------------------------------
+    # ---- Time-based animations -------------------------------------------
 
     def blinking(self):
         return (time.monotonic() - self.t0) % 4.0 > 3.82
@@ -55,7 +55,7 @@ class Assistant:
             return 1
         return int((time.monotonic() - self.t0) * 4) % 2
 
-    # ---- Zeichnen ----------------------------------------------------------
+    # ---- Drawing ------------------------------------------------------------
 
     def draw(self, compose=None):
         size = shutil.get_terminal_size()
@@ -65,14 +65,14 @@ class Assistant:
         was_too_small = self.too_small
         self.too_small = size.columns < W or size.lines < H + 1
         if was_too_small and not self.too_small and self.kb:
-            self.kb.flush()                 # waehrend des Hinweises gedrueckte Tasten verwerfen
+            self.kb.flush()                 # discard keys pressed while the message was shown
         if self.too_small:
             sys.stdout.write("\x1b[H" + RESET + self.t("screen.too_small", min_w=W, min_h=H + 1,
                                                          w=size.columns, h=size.lines))
             sys.stdout.flush()
             return
         cv = (compose or self.compose)()
-        # im groesseren Fenster mittig
+        # centered in a bigger window
         sys.stdout.write(cv.render(self.theme, (size.columns - W) // 2,
                                    (size.lines - H - 1) // 2))
         sys.stdout.flush()
@@ -88,10 +88,10 @@ class Assistant:
     def compose(self):
         cv = self.new_canvas()
         kind = self.stage[0]
-        if kind == "card":                  # Schrittuebersicht: nur die Karte, kein Balken
+        if kind == "card":                  # step overview: only the card, no dialog box
             self.draw_card(cv, self.stage[1], self.stage[2])
             return cv
-        if kind == "wipe":                  # Uebergang ueber den ganzen Bildschirm
+        if kind == "wipe":                  # transition across the whole screen
             for r in range(self.stage[1]):
                 cv.put(r, 0, "▓" * W, "wipe")
             return cv
@@ -128,7 +128,7 @@ class Assistant:
         return cv
 
     def draw_menu(self, cv):
-        """ERLEDIGT-Kasten rechts im Gespraechsbalken (wie bei Pokemon)."""
+        """ERLEDIGT box at the right of the dialog box (like in Pokemon)."""
         mw = menu_width(self.locale)
         left = W - 2 - mw
         cv.box(BOX_TOP + 1, left, 3, mw)
@@ -142,7 +142,7 @@ class Assistant:
                 if color:
                     cv.put(top + row, left + x, "▀", "p" + upper[x] + lower[x])
                 else:
-                    # ohne Farben: nur dunkle Pixel als Block-Silhouette
+                    # without colors: only dark pixels, as a block silhouette
                     on = (upper[x] in "012345", lower[x] in "012345")
                     ch = {(True, True): "█", (True, False): "▀",
                           (False, True): "▄", (False, False): " "}[on]
@@ -166,7 +166,7 @@ class Assistant:
                 for j, line in enumerate(wrapped):
                     lead = prefix if j == 0 else " " * len(prefix)
                     body.append(plain(lead, "dim") + line)
-            for note in notes:                  # jeder Hinweis ein eigener Absatz
+            for note in notes:                  # each note is its own paragraph
                 if body:
                     body.append([])
                 body.extend(wrap_tokens(parse_markup(note), width - 4))
@@ -176,14 +176,14 @@ class Assistant:
         total = sum(len(body) + 2 for _, body, _ in boxes)
         row = STAGE_TOP + max(0, (STAGE_H - total) // 2)
         for title, body, task in boxes:
-            # Aufgabe: Doppelrahmen + Checkboxen; Info: einfacher Rahmen
+            # task: double frame + checkboxes; info: single frame
             cv.box(row, 2, len(body) + 2, width, title, single=not task)
             for i, line in enumerate(body):
                 cv.put_tokens(row + 1 + i, 4, line)
             row += len(body) + 2
 
     def draw_choice(self, cv, title, labels):
-        """Auswahlmenue auf der Buehne (wie das Pokemon-Startmenue): Startmenue und Fragen."""
+        """Menu on the stage (like the Pokemon start menu): start menu and questions."""
         width = max(len(label) for label in labels) + 8
         height = len(labels) * 2 + 1
         top = STAGE_TOP + (STAGE_H - height) // 2
@@ -194,7 +194,7 @@ class Assistant:
             cv.put(top + 1 + 2 * i, left + 3, marker + label)
 
     def draw_card(self, cv, step, title):
-        """Schrittkarte mitten auf dem Bildschirm; das ▼ sitzt auf ihrem Rahmen."""
+        """Step card in the middle of the screen; the ▼ sits on its frame."""
         width = W - 4
         top = (H - 8) // 2
         cv.box(top, 2, 8, width)
@@ -214,7 +214,7 @@ class Assistant:
         for i, name in enumerate(conv["names"]):
             marker = "►" if conv["active"] == i else " "
             line = plain("%s%d. %-16.16s %s" % (marker, i + 1, name, self.t("convert.bar_label")))
-            if conv["progress"][i] is None:     # Laenge unbekannt: wandernder Block
+            if conv["progress"][i] is None:     # length unknown: moving block
                 pos = int((time.monotonic() - self.t0) * 12) % 26
                 pos = 26 - pos if pos > 13 else pos
                 line += plain("[") + plain("░" * pos, "empty") + plain("███", "full")
@@ -249,10 +249,10 @@ class Assistant:
             cv.put(H - 1, (W - len(press)) // 2, press, "bg")
         return cv
 
-    # ---- Eingabe ------------------------------------------------------------
+    # ---- Input --------------------------------------------------------------
 
     def sleep_poll(self, duration):
-        """Wartet `duration` Sekunden; liefert 'back', 'enter' oder None."""
+        """Waits `duration` seconds; returns 'back', 'enter' or None."""
         end = time.monotonic() + duration
         pressed = None
         while True:
@@ -265,7 +265,7 @@ class Assistant:
             time.sleep(min(0.01, remaining))
 
     def wait_key(self, compose=None, arrow=True, allow_back=True):
-        """Animiert, bis ENTER (oder RUECKTASTE) gedrueckt wird."""
+        """Animates until ENTER (or BACKSPACE) is pressed."""
         last = None
         while True:
             t = time.monotonic() - self.t0
@@ -276,7 +276,7 @@ class Assistant:
                 self.draw(compose)
                 last = state
             key = self.kb.poll()
-            if self.too_small:              # nicht blind weiterblaettern
+            if self.too_small:              # don't turn pages blindly
                 key = None
             if key == "enter" or (key == "back" and allow_back):
                 self.arrow = False
@@ -284,7 +284,7 @@ class Assistant:
             time.sleep(0.02)
 
     def wait_menu(self):
-        """Startmenue: Ablauf waehlen (setzt self.flow); liefert 'enter' oder 'back'."""
+        """Start menu: choose a flow (sets self.flow); returns 'enter' or 'back'."""
         flows = list(FLOWS)
         key = self.wait_choice(flows, self.flow)
         if key == "enter":
@@ -292,8 +292,8 @@ class Assistant:
         return key
 
     def wait_ask(self, options):
-        """Frage (::: ask) beantworten; die Antwort gilt fuer when= der folgenden Bloecke.
-        Ein (neues) Ergebnis der Konvertierung muss danach erst wieder entstehen."""
+        """Answers a question (::: ask); the answer applies to when= of the following blocks.
+        A (new) conversion result has to be produced again afterwards."""
         key = self.wait_choice(options, self.answers.get(options))
         if key == "enter":
             self.answers[options] = options[self.choice]
@@ -301,11 +301,11 @@ class Assistant:
         return key
 
     def wait_choice(self, options, current):
-        """Eintrag mit Pfeiltasten waehlen (vorausgewaehlt: current, sonst der erste), ENTER
-        bestaetigt (self.choice); liefert 'enter' oder 'back'."""
+        """Choose an entry with the arrow keys (preselected: current, else the first), ENTER
+        confirms (self.choice); returns 'enter' or 'back'."""
         self.choice = options.index(current) if current in options else 0
         self.hint = self.t("hint.choose")
-        self.kb.flush()                     # Tasten von vorher nicht als Auswahl werten
+        self.kb.flush()                     # don't count earlier keys as a choice
         last = None
         try:
             while True:
@@ -314,7 +314,7 @@ class Assistant:
                     self.draw()
                     last = state
                 key = self.kb.poll()
-                if self.too_small:          # nicht blind waehlen
+                if self.too_small:          # don't choose blindly
                     key = None
                 if key in ("up", "down"):
                     self.choice = (self.choice + (1 if key == "down" else -1)) % len(options)
@@ -327,20 +327,20 @@ class Assistant:
             self.hint = self.t("hint.nav")
 
     def wait_confirm(self):
-        """Aufgabe mit ERLEDIGT bestaetigen (ENTER); liefert 'enter' oder 'back' (RUECKTASTE)."""
+        """Confirm a task with ERLEDIGT (ENTER); returns 'enter' or 'back' (BACKSPACE)."""
         self.menu = True
         self.hint = self.t("hint.confirm")
-        self.kb.flush()                     # Tasten von vorher nicht als Antwort werten
+        self.kb.flush()                     # don't count earlier keys as an answer
         try:
             return self.wait_key(arrow=False)
         finally:
             self.menu = False
             self.hint = self.t("hint.nav")
 
-    # ---- Seiten ---------------------------------------------------------------
+    # ---- Pages ----------------------------------------------------------------
 
     def type_page(self, lines):
-        """Schreibt die Seite Zeichen fuer Zeichen; ENTER zeigt sie sofort ganz."""
+        """Types the page character by character; ENTER shows all of it at once."""
         self.page = lines
         self.reveal = 0
         self.arrow = False
@@ -362,7 +362,7 @@ class Assistant:
         return key
 
     def show(self, entry, forward):
-        """Zeigt eine Seite; liefert 'enter' oder 'back'."""
+        """Shows a page; returns 'enter' or 'back'."""
         self.step = entry["step"]
         self.total = entry["total"]
         self.finished = entry["finished"]
@@ -379,7 +379,7 @@ class Assistant:
             if self.type_page(entry["lines"]) == "back":
                 return "back"
         else:
-            # zurueckgeblaettert: Seite sofort komplett zeigen
+            # paged back: show the whole page at once
             self.page = entry["lines"]
             self.reveal = sum(len(line) for line in self.page)
         if entry["confirm"]:
@@ -391,16 +391,15 @@ class Assistant:
         return self.wait_key()
 
     def applies(self, entry):
-        """when= erfuellt: Ergebnis der Konvertierung oder Antwort auf eine Frage."""
+        """when= is met: by the conversion result or by an answer to a question."""
         return entry["when"] in (None, self.conv_result, *self.answers.values())
 
     def visible(self, entry):
         return entry["kind"] == "page" and self.applies(entry)
 
     def run(self, start_step):
-        """Titel, Begruessung mit Startmenue, dann der gewaehlte Ablauf. RUECKTASTE auf
-        dessen erster Seite fuehrt zurueck ins Startmenue. --chapter N startet direkt
-        im kompletten Ablauf."""
+        """Title, welcome with start menu, then the chosen flow. BACKSPACE on its first page
+        leads back to the start menu. --chapter N starts directly in the full flow."""
         self.wait_key(self.compose_title, arrow=False, allow_back=False)
         welcome = build_script(self.locale, None)
         start, forward = 0, True
@@ -412,11 +411,11 @@ class Assistant:
             if self.play(script, first) == "done":
                 return
             start_step = 0
-            start, forward = len(welcome) - 1, False    # zurueck: Startmenue sofort zeigen
+            start, forward = len(welcome) - 1, False    # back: show the start menu at once
 
     def play(self, script, i, forward=True, leave_back=True):
-        """Spielt Seiten ab Index i; liefert 'done' oder, wenn leave_back und auf der
-        ersten Seite RUECKTASTE gedrueckt wurde, 'back'."""
+        """Plays pages from index i; returns 'done', or 'back' if leave_back is set and
+        BACKSPACE was pressed on the first page."""
         while i < len(script):
             entry = script[i]
             if entry["kind"] == "convert":
@@ -443,7 +442,7 @@ class Assistant:
             i += 1
         return "done"
 
-    # ---- Konvertierung ----------------------------------------------------
+    # ---- Conversion --------------------------------------------------------
 
     def start_conversion(self, names):
         conv = {"names": names, "progress": [0] * len(names), "active": 0,
@@ -455,24 +454,24 @@ class Assistant:
         return conv
 
     def finish_conversion(self, conv, ok):
-        """Liefert "ok", "partial" (fehlende Dateien uebersprungen) oder "fail"."""
+        """Returns "ok", "partial" (missing files were skipped) or "fail"."""
         conv["active"] = None
         if ok:
             total = len(conv["names"])
             conv["phase"] = self.t("convert.done", n=total - len(conv["skipped"]), total=total)
         self.hint = self.t("hint.nav")
         self.draw()
-        self.kb.flush()                     # Tasten waehrend der Umwandlung verwerfen
+        self.kb.flush()                     # discard keys pressed during the conversion
         if not ok:
             return "fail"
         return "partial" if conv["skipped"] else "ok"
 
     def convert_sounds(self):
-        """Wandelt die gefundenen der 5 Klangdateien um (steps/convert.py), fehlende werden
-        uebersprungen; liefert "ok", "partial" (mindestens eine fehlte) oder "fail" (keine
-        gefunden oder eine unlesbar). Jede Datei wird erst umgewandelt (dauert meist nur Sekundenbruchteile), dann werden
-        ihre echten Fortschrittsereignisse in REPLAY_SECONDS vorgespielt, damit man den
-        Balken sieht."""
+        """Converts those of the 5 sound files that are present (steps/convert.py) and skips
+        missing ones; returns "ok", "partial" (at least one was missing) or "fail" (none
+        found, or one unreadable). Each file is converted first (usually takes a fraction
+        of a second), then its real progress events are replayed over REPLAY_SECONDS so the
+        bar is visible."""
         if self.simulate:
             return self.simulate_conversion()
         found = find_sound_files(self.folder)
@@ -488,7 +487,7 @@ class Assistant:
                 conv["skipped"].add(i)
                 conv["phase"] = self.t("convert.missing", name=names[i])
                 self.draw()
-                self.sleep_poll(self.SKIP_SECONDS)  # lesbar stehen lassen
+                self.sleep_poll(self.SKIP_SECONDS)  # leave it up long enough to read
                 continue
             events, error = [], False
             try:
@@ -506,15 +505,15 @@ class Assistant:
         return self.finish_conversion(conv, True)
 
     REPLAY_SECONDS = 0.8
-    SKIP_SECONDS = 0.4                      # so lange steht "ueberspringe ..." mindestens
-    # Anteil an REPLAY_SECONDS je Phase; auch eine Phase aus nur einem Ereignis (Kuerzen,
-    # Normalisieren) bleibt so lange genug stehen, um sie zu lesen
+    SKIP_SECONDS = 0.4                      # minimum time "ueberspringe ..." stays visible
+    # share of REPLAY_SECONDS per phase; even a phase with a single event (trim,
+    # normalize) stays up long enough to read
     PHASE_WEIGHT = {"decode": 6, "trim": 1, "normalize": 1, "write": 2}
 
     def replay(self, conv, i, events, src, name):
-        """Spielt die Ereignisse einer Datei zeitlich gestreckt ab (Phase, Prozent, Hexdump).
-        Fortschritt: Dekodieren 0..80 %, Kuerzen/Normalisieren 85 %, Schreiben 85..100 %."""
-        runs = []                           # aufeinanderfolgende Ereignisse derselben Phase
+        """Replays one file's events stretched in time (phase, percent, hex dump).
+        Progress: decode 0..80 %, trim/normalize 85 %, write 85..100 %."""
+        runs = []                           # consecutive events of the same phase
         for event in events:
             if runs and runs[-1][0] == event[0]:
                 runs[-1][1].append(event)
@@ -539,7 +538,7 @@ class Assistant:
                 self.draw()
                 if k == len(run) - 1 and elapsed >= duration:
                     break
-                self.sleep_poll(0.03)           # Tasten waehrenddessen ignorieren
+                self.sleep_poll(0.03)           # ignore keys meanwhile
 
     def apply_event(self, conv, i, phase, frac, src, name):
         if phase == "decode":
@@ -556,7 +555,7 @@ class Assistant:
             conv["progress"][i] = 85 + int(frac * 15)
 
     def simulate_conversion(self):
-        """--simulate: nur der nerdige Ladebalken, keine echte Umwandlung."""
+        """--simulate: only the nerdy progress bar, no real conversion."""
         names = DEMO_FILES
         conv = self.start_conversion(names)
         ok = True
@@ -585,7 +584,7 @@ class Assistant:
                     ok = False
                     break
                 self.draw()
-                self.sleep_poll(0.04)           # Tasten waehrenddessen ignorieren
+                self.sleep_poll(0.04)           # ignore keys meanwhile
             if not ok:
                 break
         return self.finish_conversion(conv, ok)

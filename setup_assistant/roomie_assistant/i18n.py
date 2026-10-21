@@ -1,6 +1,6 @@
-"""Sprachdateien: Kapiteltexte (locales/<sprache>/*.md) und Oberflaechentexte (ui.toml).
+"""Language files: chapter texts (locales/<lang>/*.md) and UI strings (ui.toml).
 
-Fehlt einer Sprache ein Text oder ein ganzes Kapitel, wird das deutsche Original verwendet.
+If a language lacks a string or a whole chapter, the German original is used.
 """
 
 import locale as _locale
@@ -11,8 +11,8 @@ from pathlib import Path
 from . import content
 
 LOCALES_DIR = Path(__file__).resolve().parent / "locales"
-DEFAULT_LANG = "de"         # Originaltexte; Rueckfall fuer fehlende Uebersetzungen
-FOREIGN_LANG = "en"         # fuer Systemsprachen, fuer die es keine Uebersetzung gibt
+DEFAULT_LANG = "de"         # original texts; fallback for missing translations
+FOREIGN_LANG = "en"         # for system languages without a translation
 
 
 def available():
@@ -20,11 +20,11 @@ def available():
 
 
 def system_languages():
-    """Sprachcodes des Systems ("de", "en", ...), wichtigste zuerst."""
+    """The system's language codes ("de", "en", ...), most important first."""
     codes = []
     if os.name == "nt":
         import ctypes
-        langid = ctypes.windll.kernel32.GetUserDefaultUILanguage()    # Anzeigesprache
+        langid = ctypes.windll.kernel32.GetUserDefaultUILanguage()    # display language
         codes.append(_locale.windows_locale.get(langid, ""))
     for var in ("LANGUAGE", "LC_ALL", "LC_MESSAGES", "LANG"):
         codes.extend(os.environ.get(var, "").split(":"))            # LANGUAGE: "de:en"
@@ -32,7 +32,7 @@ def system_languages():
 
 
 def choose(requested=None):
-    """--lang, sonst Systemsprache, sonst Englisch."""
+    """--lang, else the system language, else English."""
     langs = available()
     if requested in langs:
         return requested
@@ -40,7 +40,7 @@ def choose(requested=None):
 
 
 def load_ui(lang):
-    """ui.toml als flaches Dict mit Schluesseln wie "hint.nav"."""
+    """ui.toml as a flat dict with keys like "hint.nav"."""
     with open(LOCALES_DIR / lang / "ui.toml", "rb") as f:
         data = tomllib.load(f)
     flat = {}
@@ -77,12 +77,12 @@ class Locale:
             chapters.append(chapter)
         self.chapters = content.resolve_boxes(chapters, self.texts["chapter.steplist_item"],
                                               content.FLOWS["full"])
-        # Schritte des kompletten Ablaufs (--chapter, Schrittliste der Begruessung)
+        # steps of the full flow (--chapter, step list in the intro)
         self.step_titles = [ch.title for ch in self.chapters
                             if ch.title and ch.name in content.FLOWS["full"]]
 
     def flow_chapters(self, flow):
-        """Kapitel eines Ablaufs; flow=None: die Begruessung (content.WELCOME)."""
+        """Chapters of a flow; flow=None: the welcome (content.WELCOME)."""
         names = content.FLOWS[flow] if flow else (content.WELCOME,)
         by_name = {ch.name: ch for ch in self.chapters}
         return [by_name[name] for name in names]

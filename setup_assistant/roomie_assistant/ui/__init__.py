@@ -1,1 +1,1 @@
-"""Terminal-Oberflaeche: Zeichenflaeche, Grafik, Tastatur, Ablaufsteuerung."""
+"""Terminal UI: canvas, graphics, keyboard, flow control."""

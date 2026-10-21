@@ -25,10 +25,10 @@ def write_wav(path, seconds, rate=44100, channels=2):
 
 
 def write_encoded(path, codec, seconds, rate=44100):
-    """Testdatei mit PyAVs Encodern (mp3, aac, vorbis, flac)."""
+    """Test file made with PyAV's encoders (mp3, aac, vorbis, opus, flac)."""
     with av.open(str(path), "w") as out:
         stream = out.add_stream(codec, rate=rate, layout="stereo")
-        stream.codec_context.options = {"strict": "experimental"}   # FFmpegs eigener Vorbis-Encoder
+        stream.codec_context.options = {"strict": "experimental"}   # FFmpeg's own Vorbis encoder
         fmt = stream.codec_context.format.name
         frame_size = stream.codec_context.frame_size or 1024
         values, _ = sine(seconds, rate, 2)
@@ -56,7 +56,7 @@ def test_wav_is_resampled_downmixed_and_normalized(tmp_path):
     src, dst = tmp_path / "out.wav", tmp_path / "out.raw"
     write_wav(src, 1.0)
     events, pcm = run(src, dst, 90)
-    assert abs(len(pcm) - RATE) <= 32                   # 1 s bei 16 kHz, mono
+    assert abs(len(pcm) - RATE) <= 32                   # 1 s at 16 kHz, mono
     assert max(map(abs, pcm)) == pytest.approx(PEAK * 32767, abs=2)
     decode = [p for phase, p, _ in events if phase == "decode"]
     assert decode == sorted(decode) and decode[-1] == pytest.approx(1, abs=0.01)
@@ -69,7 +69,7 @@ def test_long_sound_is_trimmed_and_faded(tmp_path):
     events, pcm = run(src, dst, 3)
     assert len(pcm) == 3 * RATE
     assert "trim" in [phase for phase, _, _ in events]
-    assert pcm[-1] == 0                                 # ausgeblendet, kein Knacken
+    assert pcm[-1] == 0                                 # faded out, no click
 
 
 @pytest.mark.parametrize("codec, ext, rate", [
@@ -79,7 +79,7 @@ def test_compressed_formats(tmp_path, codec, ext, rate):
     src, dst = tmp_path / ("notify." + ext), tmp_path / "notify.raw"
     write_encoded(src, codec, 1.0, rate)
     _, pcm = run(src, dst, 10)
-    assert abs(len(pcm) - RATE) < RATE * 0.1            # Encoder-Vorlauf/Auffuellung
+    assert abs(len(pcm) - RATE) < RATE * 0.1            # encoder priming/padding
     assert max(map(abs, pcm)) == pytest.approx(PEAK * 32767, abs=2)
 
 

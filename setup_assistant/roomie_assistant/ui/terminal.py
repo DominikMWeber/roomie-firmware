@@ -1,4 +1,4 @@
-"""Tastatur (ohne Blockieren, Windows + Linux/macOS) und Bildschirm."""
+"""Keyboard (non-blocking, Windows + Linux/macOS) and screen."""
 
 import os
 import sys
@@ -24,12 +24,12 @@ class Keyboard:
             self._termios.tcsetattr(self._fd, self._termios.TCSADRAIN, self._old)
 
     def poll(self):
-        """'enter', 'back', 'up', 'down', 'key' oder None, falls nichts gedrueckt wurde."""
+        """'enter', 'back', 'up', 'down', 'key', or None if nothing was pressed."""
         if os.name == "nt":
             if not self._msvcrt.kbhit():
                 return None
             data = self._msvcrt.getwch()
-            if data in ("\x00", "\xe0"):        # Pfeil-/Funktionstasten
+            if data in ("\x00", "\xe0"):        # arrow/function keys
                 return {"H": "up", "P": "down"}.get(self._msvcrt.getwch(), "key")
         else:
             import select
@@ -37,7 +37,7 @@ class Keyboard:
             if not ready:
                 return None
             data = os.read(self._fd, 1).decode(errors="ignore")
-            if data == "\x1b":                  # Escape-Sequenz (Pfeiltasten usw.)
+            if data == "\x1b":                  # escape sequence (arrow keys etc.)
                 seq = ""
                 while len(seq) < 2 and select.select([self._fd], [], [], 0.01)[0]:
                     seq += os.read(self._fd, 1).decode(errors="ignore")
@@ -45,7 +45,7 @@ class Keyboard:
                     return "up"
                 if seq in ("[B", "OB"):
                     return "down"
-                # andere Sequenzen (F-Tasten usw.) verwerfen
+                # discard other sequences (F keys etc.)
                 while select.select([self._fd], [], [], 0)[0]:
                     os.read(self._fd, 64)
                 return "key"
@@ -58,13 +58,13 @@ class Keyboard:
         return "key"
 
     def flush(self):
-        """Verwirft Tasten, die waehrend einer Animation gedrueckt wurden."""
+        """Discards keys pressed during an animation."""
         while self.poll():
             pass
 
 
 class Screen:
-    """Alternativer Bildschirmpuffer, Cursor aus; beim Beenden alles zurueck."""
+    """Alternate screen buffer, cursor hidden; everything restored on exit."""
 
     def __enter__(self):
         sys.stdout.write("\x1b[?1049h\x1b[?25l\x1b[2J")

@@ -1,47 +1,47 @@
-r"""Kapiteltexte einlesen (locales/<sprache>/NN_*.md, eine Datei pro Kapitel).
+r"""Reads the chapter texts (locales/<lang>/NN_*.md, one file per chapter).
 
-Format (kleine Markdown-Teilmenge):
+Format (a small Markdown subset):
 
-    <!-- Kommentar, wird ignoriert -->
-    # Kapiteltitel                 (fehlt in Kapitel 0 = Begruessung)
+    <!-- comment, ignored -->
+    # Chapter title                (missing in chapter 0 = welcome)
 
-    ::: mascot                     ein Block = ein Gespraechsbalken-Abschnitt mit Buehne
-    Erster Text. Zeilen eines Absatzes werden mit Leerzeichen verbunden.
+    ::: mascot                     one block = one dialog-box section with a stage
+    First text. The lines of a paragraph are joined with spaces.
 
-    Zweiter Text, beginnt auf einer neuen Seite. Ein "\" am Zeilenende\
-    erzwingt einen Zeilenumbruch auf derselben Seite.
+    Second text, starts on a new page. A "\" at the end of a line\
+    forces a line break on the same page.
     :::
 
-    ::: lists                      Infokaesten auf der Buehne, Text nach "---"
-    ## KASTENTITEL {#id}           {#id} optional: Kasten spaeter wiederverwenden
-    1. nummerierter Eintrag        (oder "- Eintrag" fuer Aufzaehlung)
-    > Hinweis                      Absatz ohne Aufzaehlung/Checkbox unter den Eintraegen
-    ## {#id}                       wiederverwendeter Kasten (ohne Eintraege, Hinweise erlaubt)
+    ::: lists                      info boxes on the stage, text after "---"
+    ## BOX TITLE {#id}             {#id} optional: reuse the box later
+    1. numbered item               (or "- item" for bullets)
+    > note                         paragraph without bullet/checkbox below the items
+    ## {#id}                       reused box (no items; notes allowed)
     ---
     Text.
     :::
 
-    ::: task                       wie lists, aber der letzte Kasten wird als Aufgabe
-    ## KASTENTITEL                 gezeichnet (Doppelrahmen, "AUFGABE: "-Titel, Checkboxen),
-    - Eintrag                      Kaesten darueber als Info; fuer alles, was der Nutzer tun
-    ---                            muss. Die Seite endet mit "Wenn ..., waehle ERLEDIGT.",
-    Jetzt bist Du dran: ...\       danach kommt der ERLEDIGT-Kasten zur Bestaetigung.
+    ::: task                       like lists, but the last box is drawn as the task
+    ## BOX TITLE                   (double frame, "AUFGABE: " title, checkboxes), boxes
+    - item                         above it as info; for everything the user has to do.
+    ---                            The page ends with "Wenn ..., wähle ERLEDIGT.", then
+    Jetzt bist Du dran: ...\       the ERLEDIGT box opens for confirmation.
     Wenn Du ... hast, wähle ERLEDIGT.
     :::
 
-    ::: choose                     Auswahlmenue der Ablaeufe (FLOWS) auf der Buehne; nur in WELCOME
-    ::: ask                        Frage mit Auswahlmenue auf der Buehne (wie das Startmenue):
-    ## MENUETITEL                  ein Kasten, Eintraege "- id: Beschriftung". Jede id ist danach
-    - nopro: Ich bin kein Profi    im selben Kapitel eine Bedingung fuer when=, z. B.
-    - pro: Ich bin ein Profi       "::: task when=pro" (nur nach dieser Antwort gezeigt;
-    ---                            gilt auch fuer "::: run convert when=nopro").
-    Text mit der Frage.
-    ::: convert when=ok            Buehne der Konvertierung; when=ok|partial|fail
-    ::: mascot finished end        finished = Abschlussbildschirm, end = ENTER beendet
-    ::: run convert                fuehrt die Konvertierung aus (Block ohne Inhalt)
-    ::: mascot only=full           Block nur in diesen Ablaeufen (Komma-Liste, siehe FLOWS)
+    ::: choose                     menu of the flows (FLOWS) on the stage; only in WELCOME
+    ::: ask                        question with a menu on the stage (like the start menu):
+    ## MENU TITLE                  one box, items "- id: label". Each id is then a
+    - nopro: Ich bin kein Profi    condition for when= in the same chapter, e.g.
+    - pro: Ich bin ein Profi       "::: task when=pro" (shown only after that answer;
+    ---                            also works for "::: run convert when=nopro").
+    Question text.
+    ::: convert when=ok            conversion stage; when=ok|partial|fail
+    ::: mascot finished end        finished = final screen, end = ENTER quits
+    ::: run convert                runs the conversion (block without content)
+    ::: mascot only=full           block only in these flows (comma list, see FLOWS)
 
-Die Kasten-ID "steps" ist vordefiniert: die Titel der Kapitel des kompletten Ablaufs.
+The box id "steps" is predefined: the chapter titles of the full flow.
 """
 
 import re
@@ -49,13 +49,13 @@ from dataclasses import dataclass, field
 
 STAGES = ("mascot", "lists", "task", "choose", "ask", "convert", "run")
 ACTIONS = ("convert",)
-WHEN = ("ok", "partial", "fail")   # Ergebnis der Konvertierung; partial = Dateien fehlten
+WHEN = ("ok", "partial", "fail")   # conversion result; partial = files were missing
 STEPS_ID = "steps"
 
-# Begruessung mit dem Startmenue; gehoert zu keinem Ablauf
+# welcome with the start menu; belongs to no flow
 WELCOME = "00_welcome"
-# Ablaeufe, in der Reihenfolge des Startmenues: Kapitel (Dateinamen ohne .md) je Ablauf.
-# Kapitel ohne Titel (Einleitung) zaehlen nicht als Schritt.
+# Flows in start-menu order: chapters (file names without .md) per flow.
+# Chapters without a title (intro) don't count as a step.
 FLOWS = {
     "full": ("00_intro_full", "01_sounds", "02_sd_card", "03_convert", "04_copy"),
     "flash": ("05_flash",),
@@ -77,8 +77,8 @@ class Box:
     title: str
     items: list
     numbered: bool
-    ref: str = None             # gesetzt: Eintraege kommen aus dem Kasten mit dieser ID
-    notes: list = field(default_factory=list)   # "> Hinweis" unter den Eintraegen, je Vorkommen
+    ref: str = None             # set: the items come from the box with this id
+    notes: list = field(default_factory=list)   # "> note" lines below the items, per occurrence
 
 
 @dataclass
@@ -90,15 +90,15 @@ class Block:
     end: bool = False
     finished: bool = False
     action: str = None
-    only: tuple = ()            # leer: in allen Ablaeufen, sonst nur in diesen
-    options: list = field(default_factory=list)     # ::: ask: [(id, Beschriftung), ...]
+    only: tuple = ()            # empty: in all flows, otherwise only in these
+    options: list = field(default_factory=list)     # ::: ask: [(id, label), ...]
 
 
 @dataclass
 class Chapter:
     title: str
     blocks: list
-    name: str = ""              # Dateiname ohne .md, z. B. "03_convert" (siehe FLOWS)
+    name: str = ""              # file name without .md, e.g. "03_convert" (see FLOWS)
 
 
 def parse_chapter(text, source="<text>"):
@@ -109,7 +109,7 @@ def parse_chapter(text, source="<text>"):
     block_line = 0
     in_boxes = False
     para = []
-    conditions = set(WHEN)      # erlaubte when=-Werte; ::: ask fuegt seine ids hinzu
+    conditions = set(WHEN)      # allowed when= values; ::: ask adds its ids
 
     def fail(lineno, msg):
         raise ContentError("%s:%d: %s" % (source, lineno, msg))
@@ -192,7 +192,7 @@ def parse_opener(words, conditions, fail):
 
 
 def parse_options(block, fail):
-    """::: ask: genau ein Kasten mit mindestens zwei Eintraegen "id: Beschriftung"."""
+    """::: ask: exactly one box with at least two items "id: label"."""
     if len(block.boxes) != 1 or len(block.boxes[0].items) < 2:
         fail("'::: ask' braucht genau einen Kasten mit mindestens zwei Antworten")
     for item in block.boxes[0].items:
@@ -232,8 +232,8 @@ def parse_box_line(block, line, fail):
 
 
 def resolve_boxes(chapters, step_item, step_chapters=None):
-    """Fuellt wiederverwendete Kaesten ({#id} ohne Eintraege) und die Schrittliste
-    (Titel der Kapitel in step_chapters, ohne Angabe: aller Kapitel)."""
+    """Fills in reused boxes ({#id} without items) and the step list (titles of the
+    chapters in step_chapters; if not given, of all chapters)."""
     titles = [ch.title for ch in chapters
               if ch.title and (step_chapters is None or ch.name in step_chapters)]
     known = {STEPS_ID: Box("", [step_item.format(title=t) for t in titles], True)}
