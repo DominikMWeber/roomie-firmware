@@ -24,12 +24,18 @@ Format (kleine Markdown-Teilmenge):
     ::: task                       wie lists, aber der letzte Kasten wird als Aufgabe
     ## KASTENTITEL                 gezeichnet (Doppelrahmen, "AUFGABE: "-Titel, Checkboxen),
     - Eintrag                      Kaesten darueber als Info; fuer alles, was der Nutzer tun
-    ---                            muss. Die Seite endet mit einer Frage, danach kommt der
-    Jetzt bist Du dran: ...\       JA-Kasten zur Bestaetigung.
-    Hast Du ...?
+    ---                            muss. Die Seite endet mit "Wenn ..., waehle ERLEDIGT.",
+    Jetzt bist Du dran: ...\       danach kommt der ERLEDIGT-Kasten zur Bestaetigung.
+    Wenn Du ... hast, wähle ERLEDIGT.
     :::
 
-    ::: choose                     Auswahlmenue der Ablaeufe (FLOWS) auf der Buehne
+    ::: choose                     Auswahlmenue der Ablaeufe (FLOWS) auf der Buehne; nur in WELCOME
+    ::: ask                        Frage mit Auswahlmenue auf der Buehne (wie das Startmenue):
+    ## MENUETITEL                  ein Kasten, Eintraege "- id: Beschriftung". Jede id ist danach
+    - nopro: Ich bin kein Profi    im selben Kapitel eine Bedingung fuer when=, z. B.
+    - pro: Ich bin ein Profi       "::: task when=pro" (nur nach dieser Antwort gezeigt;
+    ---                            gilt auch fuer "::: run convert when=nopro").
+    Text mit der Frage.
     ::: convert when=ok            Buehne der Konvertierung; when=ok|fail
     ::: mascot finished end        finished = Abschlussbildschirm, end = ENTER beendet
     ::: run convert                fuehrt die Konvertierung aus (Block ohne Inhalt)
@@ -41,21 +47,25 @@ Die Kasten-ID "steps" ist vordefiniert: die Titel der Kapitel des kompletten Abl
 import re
 from dataclasses import dataclass, field
 
-STAGES = ("mascot", "lists", "task", "choose", "convert", "run")
+STAGES = ("mascot", "lists", "task", "choose", "ask", "convert", "run")
 ACTIONS = ("convert",)
 WHEN = ("ok", "fail")
 STEPS_ID = "steps"
 
-# Ablaeufe, in der Reihenfolge des Startmenues: Kapitel (Dateinamen ohne .md) je Ablauf
+# Begruessung mit dem Startmenue; gehoert zu keinem Ablauf
+WELCOME = "00_welcome"
+# Ablaeufe, in der Reihenfolge des Startmenues: Kapitel (Dateinamen ohne .md) je Ablauf.
+# Kapitel ohne Titel (Einleitung) zaehlen nicht als Schritt.
 FLOWS = {
-    "full": ("00_welcome", "01_sounds", "02_sd_card", "03_convert", "04_rename"),
-    "flash": ("00_welcome", "05_flash"),
-    "convert": ("00_welcome", "03_convert"),
+    "full": ("00_intro_full", "01_sounds", "02_sd_card", "03_convert", "04_rename"),
+    "flash": ("05_flash",),
+    "convert": ("03_convert",),
 }
 
 _COMMENT = re.compile(r"<!--.*?-->", re.S)
 _BOX = re.compile(r"^##\s*(.*?)\s*(?:\{#([\w-]+)\})?\s*$")
 _NUMBERED = re.compile(r"^\d+\.\s+(.*)$")
+_OPTION = re.compile(r"^(\w+):\s+(.+)$")
 
 
 class ContentError(ValueError):
@@ -81,6 +91,7 @@ class Block:
     finished: bool = False
     action: str = None
     only: tuple = ()            # leer: in allen Ablaeufen, sonst nur in diesen
+    options: list = field(default_factory=list)     # ::: ask: [(id, Beschriftung), ...]
 
 
 @dataclass
@@ -98,6 +109,7 @@ def parse_chapter(text, source="<text>"):
     block_line = 0
     in_boxes = False
     para = []
+    conditions = set(WHEN)      # erlaubte when=-Werte; ::: ask fuegt seine ids hinzu
 
     def fail(lineno, msg):
         raise ContentError("%s:%d: %s" % (source, lineno, msg))
@@ -121,7 +133,8 @@ def parse_chapter(text, source="<text>"):
             if line.startswith("# ") and title is None and not blocks:
                 title = line[2:].strip()
             elif line.startswith(":::"):
-                block, in_boxes = parse_opener(line[3:].split(), lambda m: fail(lineno, m))
+                block, in_boxes = parse_opener(line[3:].split(), conditions,
+                                               lambda m: fail(lineno, m))
                 block_line = lineno
             else:
                 fail(lineno, "Text außerhalb eines ':::'-Blocks")
@@ -135,6 +148,9 @@ def parse_chapter(text, source="<text>"):
                 fail(lineno, "'::: run' darf keinen Inhalt haben")
             if block.stage != "run" and not block.texts:
                 fail(lineno, "Block ohne Text")
+            if block.stage == "ask":
+                parse_options(block, lambda m: fail(lineno, m))
+                conditions.update(key for key, _ in block.options)
             blocks.append(block)
             block = None
         elif in_boxes:
@@ -153,14 +169,14 @@ def parse_chapter(text, source="<text>"):
     return Chapter(title, blocks)
 
 
-def parse_opener(words, fail):
+def parse_opener(words, conditions, fail):
     if not words or words[0] not in STAGES:
         fail("unbekannter Block, erlaubt: %s" % ", ".join(STAGES))
     block = Block(words[0])
     for word in words[1:]:
         if block.stage == "run" and block.action is None and word in ACTIONS:
             block.action = word
-        elif word.startswith("when=") and word[5:] in WHEN:
+        elif word.startswith("when=") and word[5:] in conditions:
             block.when = word[5:]
         elif word == "end":
             block.end = True
@@ -172,7 +188,18 @@ def parse_opener(words, fail):
             fail("unbekannte Option '%s'" % word)
     if block.stage == "run" and block.action is None:
         fail("'::: run' braucht eine Aktion: %s" % ", ".join(ACTIONS))
-    return block, block.stage in ("lists", "task")
+    return block, block.stage in ("lists", "task", "ask")
+
+
+def parse_options(block, fail):
+    """::: ask: genau ein Kasten mit mindestens zwei Eintraegen "id: Beschriftung"."""
+    if len(block.boxes) != 1 or len(block.boxes[0].items) < 2:
+        fail("'::: ask' braucht genau einen Kasten mit mindestens zwei Antworten")
+    for item in block.boxes[0].items:
+        m = _OPTION.match(item)
+        if not m:
+            fail("Antwort muss 'id: Beschriftung' sein: %r" % item)
+        block.options.append(m.groups())
 
 
 def parse_box_line(block, line, fail):

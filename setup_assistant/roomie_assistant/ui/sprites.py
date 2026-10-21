@@ -1,103 +1,109 @@
 """Pixelgrafik: Maskottchen und Schriftzug."""
 
 # --------------------------------------------------------------------------
-# Maskottchen als Pixel-Sprite (nach roomie-logo-small.png), 40x40 Pixel.
-# Gezeichnet ist die linke Haelfte, die rechte entsteht durch Spiegeln.
-# Je zwei Pixelzeilen ergeben eine Textzeile ("▀" mit Vorder-/Hintergrundfarbe).
+# Maskottchen als Pixel-Sprite, aus roomie-logo-small.png erzeugt (Graustufen,
+# geglaettete Kanten; Verfahren siehe CLAUDE.md). "." = Hintergrund, "0".."f" =
+# Graustufe (0 schwarz, f weiss). Je zwei Pixelzeilen ergeben eine Textzeile
+# ("▀" mit Vorder-/Hintergrundfarbe). BLINK/MOUTH_CLOSED: (Zeile, Spalte, Pixel),
+# die fuers Blinzeln bzw. den geschlossenen Mund ueberschrieben werden.
 # --------------------------------------------------------------------------
 
-SPRITE_LEFT = [
-    ".....XX.............",
-    ".....XlXX...........",
-    ".....XlllX..........",
-    ".....XllllX.........",
-    ".....XlllllX........",
-    ".....XmllllX........",
-    "......XmlllmX.......",
-    ".......XmllmX.......",
-    "........XmlmXXXXXXXX",
-    ".........XmmXllllmmm",
-    "..........XXdllmmmmm",
-    "..........Xdmmmmmmmm",
-    ".........XdmmXXXXmmm",
-    ".........XdmXwwwwXmm",
-    "........XdmXwXXXXwXm",
-    "........XdmXwXwXXwXm",
-    ".......XdmmXwXXXXwXm",
-    ".......XdmmXwXXXXwXm",
-    ".......XdmmmXwwwwXmm",
-    ".......XdmmmmXXXXmmm",
-    ".......Xdmmmmmmmmmmm",
-    ".......XdmmmmXXXXXXX",
-    "......XXdmmmmXllllll",
-    ".....XlXdmmmmXllllll",
-    "....XllXdmmmmmXyyyyy",
-    "...XlmmXdmmmmmmXyyyy",
-    "..XlmmmXdmmmmmmmXXXX",
-    ".XmmmmmXdmmmmmmmmmmm",
-    "XmmmmmdXdmmmmmmmllll",
-    "XmmmddXXdmmmmmllllll",
-    "XmdXXX.Xdmmmmlllllll",
-    ".XX....Xdmmmmlllllll",
-    ".......Xddmmmmllllll",
-    ".......Xddmmmmmlllll",
-    ".......Xdddmmmmmmlll",
-    ".......XXddmmmmmmmmm",
-    "........XddmmmmmmXXX",
-    ".........XddmmmmX...",
-    ".........XXddmmXX...",
-    "...........XXXX.....",
+SPRITE = [
+    "......806....................70a......",
+    "......0a809................a07a1......",
+    "......09af39..............93ea90......",
+    "......1988f39............94e8891......",
+    "......57888e1............1e88965......",
+    "......93987a95..........5ba7892a......",
+    ".......18945e0..........2d55981.......",
+    ".......9196392...9669...2937919.......",
+    "........4184633114554113364815........",
+    ".........405436a887789b634506.........",
+    "..........508866666889a6b905..........",
+    ".........b197666666678b668a0b.........",
+    ".........096325766666665337a0.........",
+    "........3860570276666720740692........",
+    ".......a380bf8c14666643d7fa092a.......",
+    ".......3843f01871666718063f3484.......",
+    ".......1828a01b21766702074b7291.......",
+    "......a3727900002666710000a7283.......",
+    "......65660e00005666640000f06859......",
+    "......66574130047666674003147766......",
+    "......36477765877666667866777777......",
+    "......47467700001222210000777773......",
+    "......17457730da755557ae02777781......",
+    ".....2084467806eddeedde6087777803.....",
+    "...9150844577708edddde907777778291a...",
+    "..626507446577702acca207777777918a29..",
+    ".937540744776779510015977777779077939.",
+    "b185540744777776789987777789779067791b",
+    "48654207446777777666677778a97790457783",
+    "26541016446778998777777899998780035782",
+    "41205.06445778899998899999998681.40326",
+    ".65b..16344777999999999999a88581..a56.",
+    "......1643567779999999999d986573......",
+    "......554244677789999999c9875656......",
+    "......9344245677778999998875572b......",
+    ".......163412556777777887634572.......",
+    ".......83444102345566654214563a.......",
+    "........3534331010000001255565........",
+    ".........3444433......0446643.........",
+    "..........52331b......913537..........",
 ]
-SPRITE_W = 2 * len(SPRITE_LEFT[0])
-SPRITE_ROWS = len(SPRITE_LEFT) // 2
+BLINK = [
+    (11, 11, "8"),
+    (12, 10, "86666666666666666"),
+    (13, 11, "6666666666666666"),
+    (14, 9, "76666666666666666668"),
+    (15, 9, "66666666666666666666"),
+    (16, 9, "63377426666662477336"),
+    (17, 9, "63000027666672000036"),
+    (18, 9, "765224766666674225667"),
+    (19, 10, "666766666666667666"),
+    (20, 11, "67677766666776766"),
+]
+MOUTH_CLOSED = [
+    (20, 14, "7666666667"),
+    (21, 12, "13766666666751"),
+    (22, 11, "6500356777531046"),
+    (23, 11, "6674100000013666"),
+    (24, 11, "6666776555776666"),
+    (25, 12, "666666666666666"),
+    (26, 13, "666666666666"),
+    (27, 16, "6666666"),
+]
+SPRITE_W = len(SPRITE[0])
+SPRITE_ROWS = len(SPRITE) // 2
 
 
 def sprite_pixels(blink, mouth_closed):
-    rows = [list(r + r[::-1]) for r in SPRITE_LEFT]
-    for y in (9, 10):                       # Glanzlicht nur oben links
-        rows[y][SPRITE_W // 2:] = ["m" if c == "l" else c for c in rows[y][SPRITE_W // 2:]]
-
-    def mirrored(y, x, color):
-        rows[y][x] = color
-        rows[y][SPRITE_W - 1 - x] = color
-
-    if blink:
-        for y in range(12, 20):
-            for x in range(11, 19):
-                mirrored(y, x, "m")
-        for x in range(12, 18):
-            mirrored(16, x, "X")
-    if mouth_closed:
-        for y in range(21, 27):
-            for x in range(13, 20):
-                mirrored(y, x, "m")
-        mirrored(22, 13, "X")
-        mirrored(23, 14, "X")
-        for x in range(15, 20):
-            mirrored(24, x, "X")
+    rows = [list(r) for r in SPRITE]
+    for active, patch in ((blink, BLINK), (mouth_closed, MOUTH_CLOSED)):
+        if active:
+            for y, x, pixels in patch:
+                rows[y][x:x + len(pixels)] = pixels
     return rows
 
 
-# Schriftzug "roomie" als Pixel-Font (10 Pixel hoch = 5 Textzeilen)
-GLYPHS = {
-    "r": ["......", "......", "......", "XX.XXX", "XXXX..", "XX....",
-          "XX....", "XX....", "XX....", "......"],
-    "o": ["......", "......", "......", ".XXXX.", "XX..XX", "XX..XX",
-          "XX..XX", "XX..XX", ".XXXX.", "......"],
-    "m": ["..........", "..........", "..........", "XXXXXXXXX.", "XX..XX..XX",
-          "XX..XX..XX", "XX..XX..XX", "XX..XX..XX", "XX..XX..XX", ".........."],
-    "i": ["XX", "XX", "..", "XX", "XX", "XX", "XX", "XX", "XX", ".."],
-    "e": ["......", "......", "......", ".XXXX.", "XX..XX", "XXXXXX",
-          "XX....", "XX..XX", ".XXXX.", "......"],
-}
+# Schriftzug "roomie" wie im Logo (14 Pixel hoch = 7 Textzeilen), erzeugt von
+# tools/make_wordmark.py
+WORDMARK = [
+    ".........................................524..........",
+    "........................................90007.........",
+    "........................................80007.........",
+    ".........................................535..........",
+    "337633..63236.....73235...834.4239.4226..645...63124..",
+    "001003.1000001...40000009.40010000100007.200..2000001.",
+    "000027400263004.800143001.40004100034003.200.500586105",
+    "002...003...400.302...80074009..003..501.200.104...601",
+    "004..7008...9007005....205400...004..601.200.000000000",
+    "004..7008....007006....205400...004..601.200.001111111",
+    "004...003...400.202...8007400...004..601.200.004......",
+    "004...300363004.600154001.400...004..601.200.40058831.",
+    "004....1000001...30000007.400...004..601.200..10000007",
+    "336.....52025.....632248..733...336..734.534...520137.",
+]
 
 
-def wordmark_pixels(text="roomie"):
-    rows = ["".join(GLYPHS[ch][y] + "." for ch in text) + "." for y in range(10)]
-    # Schlagschatten 1 Pixel nach rechts unten
-    out = [list(r) for r in rows]
-    for y in range(9):
-        for x in range(len(rows[y]) - 1):
-            if rows[y][x] == "X" and rows[y + 1][x + 1] == ".":
-                out[y + 1][x + 1] = "m"
-    return out
+def wordmark_pixels():
+    return [list(r) for r in WORDMARK]

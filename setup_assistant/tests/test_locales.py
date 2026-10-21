@@ -81,7 +81,7 @@ def test_titles_fit_on_screen(lang):
         assert len(locale.ui(key) + "  " + locale.ui("hint.quit")) <= W - 2, key
 
 
-@pytest.mark.parametrize("flow", FLOWS)
+@pytest.mark.parametrize("flow", [None, *FLOWS])           # None: Begrüßung
 @pytest.mark.parametrize("lang", LANGS)
 def test_every_page_fits_its_stage(lang, flow):
     locale = Locale(lang)
@@ -91,14 +91,14 @@ def test_every_page_fits_its_stage(lang, flow):
             continue
         assistant.step, assistant.finished = entry["step"], entry["finished"]
         assistant.total = entry["total"]
-        assistant.hint = assistant.nav_hint()           # wie in Assistant.show()
+        assistant.hint = locale.ui("hint.nav")          # wie in Assistant.show()
         assistant.stage, assistant.page = entry["stage"], entry["lines"]
         assistant.reveal = sum(len(line) for line in entry["lines"])
         chars = assistant.compose().chars
         below_stage = "".join(chars[STAGE_TOP + STAGE_H])
         assert not below_stage.strip(), "Bühne läuft über: %r" % entry["lines"]
         nav_hint_shown = "".join(chars[H]).startswith(" " + locale.ui("hint.nav"))
-        assert nav_hint_shown == (entry["step"] == 0), "ENTER/RÜCKTASTE nur in der Begrüßung"
+        assert nav_hint_shown, "ENTER/RÜCKTASTE fehlen in der Hinweiszeile"
 
 
 @pytest.mark.parametrize("lang", LANGS)
@@ -109,17 +109,14 @@ def test_script_builds(lang):
 
 
 @pytest.mark.parametrize("lang", LANGS)
-def test_flows_share_the_pages_up_to_the_start_menu(lang):
-    # Assistant.run() wechselt nach dem Startmenue die Seitenfolge, ohne den Index zu aendern
+def test_start_menu_only_ends_the_welcome(lang):
+    # Assistant.run() zeigt beim Zurueckkehren ins Startmenue die letzte Seite der Begruessung
     locale = Locale(lang)
-    scripts = {flow: build_script(locale, flow) for flow in FLOWS}
-    menu_at = [i for i, e in enumerate(scripts["full"]) if e.get("choose")]
-    assert len(menu_at) == 1
-    for flow, entries in scripts.items():
-        assert [e.get("choose") for e in entries].count(True) == 1, flow
-        strip = lambda e: {k: v for k, v in e.items() if k != "total"}
-        assert [strip(e) for e in entries[:menu_at[0] + 1]] == \
-            [strip(e) for e in scripts["full"][:menu_at[0] + 1]], flow
+    welcome = build_script(locale, None)
+    assert [e["choose"] for e in welcome] == [False] * (len(welcome) - 1) + [True]
+    assert all(e["step"] == 0 for e in welcome)
+    for flow in FLOWS:
+        assert not any(e.get("choose") for e in build_script(locale, flow)), flow
 
 
 @pytest.mark.parametrize("lang", LANGS)
@@ -157,11 +154,12 @@ def test_choose_language(monkeypatch, env, requested, expected):
 
 
 @pytest.mark.parametrize("lang", LANGS)
-def test_every_chapter_has_one_task_ending_with_a_question(lang):
+def test_every_chapter_has_one_task_ending_with_the_done_prompt(lang):
     # Regel: Was der Nutzer tun muss, steht in einem Aufgaben-Kasten (::: task). Die Textseite
-    # dazu endet mit einer Bestaetigungsfrage ("Hast Du ...?") in einer eigenen Zeile ("\" im
-    # .md); davor fordert sie ausdruecklich dazu auf, die Aufgabe/Schritte unten zu erledigen
-    # ("Jetzt bist Du dran: ..."), alles auf einer Seite neben dem JA-Kasten.
+    # dazu endet in einer eigenen Zeile ("\" im .md) mit der Aufforderung, ERLEDIGT zu waehlen
+    # ("Wenn Du ... hast, wähle ERLEDIGT."); davor fordert sie ausdruecklich dazu auf, die
+    # Aufgabe/Schritte unten zu erledigen ("Jetzt bist Du dran: ..."), alles auf einer Seite
+    # neben dem ERLEDIGT-Kasten.
     # ENTER-Aufforderungen gibt es in den Texten nirgends mehr: Weiter zeigt das blinkende ▼,
     # Aufgaben bestaetigt die Auswahl.
     locale = Locale(lang)
@@ -169,21 +167,27 @@ def test_every_chapter_has_one_task_ending_with_a_question(lang):
     for chapter in locale.chapters:
         for block in chapter.blocks:
             assert not any("ENTER" in text for text in block.texts), block.texts
+    welcome, = locale.flow_chapters(None)
+    assert not [b for b in welcome.blocks if b.stage == "task"], "Aufgaben gehören in die Abläufe"
     for flow in FLOWS:
         for chapter in locale.flow_chapters(flow):
-            tasks = [b for b in chapter.blocks
-                     if b.stage == "task" and (not b.only or flow in b.only)]
-            if chapter.name in PLACEHOLDERS or (flow != "full" and not chapter.title):
-                assert not tasks, (flow, chapter.name)  # Begrüßung: Aufgabe nur im Komplettlauf
-                continue
-            assert len(tasks) == 1, (flow, chapter.name)
-            check_task_text(tasks[0].texts[-1], confirm_w)
+            # mit ::: ask: genau eine Aufgabe je Antwort
+            answers = [key for b in chapter.blocks for key, _ in b.options] or [None]
+            for answer in answers:
+                tasks = [b for b in chapter.blocks
+                         if b.stage == "task" and (not b.only or flow in b.only)
+                         and b.when in (None, answer)]
+                if chapter.name in PLACEHOLDERS:
+                    assert not tasks, (flow, chapter.name)
+                    continue
+                assert len(tasks) == 1, (flow, chapter.name, answer)
+                check_task_text(tasks[0].texts[-1], confirm_w, locale.ui("choice.done"))
 
 
-def check_task_text(last, confirm_w):
-    *instruction, question = last.split("\n")
-    assert question.endswith("?"), last
-    assert instruction and not instruction[-1].endswith("?"), "Aufforderung fehlt: %r" % last
+def check_task_text(last, confirm_w, done):
+    *instruction, prompt = last.split("\n")
+    assert prompt.endswith(done + "."), last
+    assert instruction and done not in instruction[-1], "Aufforderung fehlt: %r" % last
     assert len(wrap_tokens(parse_markup(last), confirm_w)) <= TEXT_LINES, last
 
 
@@ -192,7 +196,8 @@ def test_confirm_pages_keep_text_clear_of_the_menu(lang):
     locale = Locale(lang)
     entries = [e for e in build_script(locale) if e["kind"] == "page"]
     confirm = [e for e in entries if e["confirm"]]
-    assert len(confirm) == len(FLOWS["full"])           # genau eine Frage je Kapitel
+    tasks = [b for ch in locale.flow_chapters("full") for b in ch.blocks if b.stage == "task"]
+    assert len(confirm) == len(tasks)
     assistant = Assistant(None, MONO_THEME, 0, False, locale)
     for entry in confirm:
         assistant.stage, assistant.page = entry["stage"], entry["lines"]
@@ -218,7 +223,7 @@ class FakeKeyboard:
 
 
 @pytest.mark.parametrize("keys, expected", [
-    (["enter"], "enter"),                               # JA
+    (["enter"], "enter"),                               # ERLEDIGT
     (["back"], "back"),                                 # RÜCKTASTE: eine Seite zurück
     ([None, "key", "enter"], "enter"),                  # andere Tasten ignorieren
 ])
@@ -226,7 +231,7 @@ def test_wait_confirm(monkeypatch, keys, expected):
     assistant = Assistant(FakeKeyboard(keys), MONO_THEME, 0, False, Locale(DEFAULT_LANG))
     monkeypatch.setattr(assistant, "draw", lambda compose=None: None)
     assert assistant.wait_confirm() == expected
-    assert not assistant.menu and assistant.hint == assistant.nav_hint()
+    assert not assistant.menu and assistant.hint == assistant.t("hint.nav")
 
 
 
@@ -249,3 +254,44 @@ def test_wait_menu(monkeypatch, keys, expected_flow, result):
     monkeypatch.setattr(assistant, "draw", lambda compose=None: None)
     assert assistant.wait_menu() == result
     assert assistant.flow == expected_flow
+
+
+@pytest.mark.parametrize("keys, answer, result", [
+    (["enter"], "nopro", "enter"),                      # erste Antwort vorausgewählt
+    (["down", "enter"], "pro", "enter"),
+    (["down", "back"], None, "back"),                   # RÜCKTASTE: keine Antwort
+])
+def test_wait_ask(monkeypatch, keys, answer, result):
+    assistant = Assistant(FakeKeyboard(keys), MONO_THEME, 0, False, Locale(DEFAULT_LANG))
+    monkeypatch.setattr(assistant, "draw", lambda compose=None: None)
+    assistant.conv_result = "ok"
+    assert assistant.wait_ask(("nopro", "pro")) == result
+    assert assistant.answers.get(("nopro", "pro")) == answer
+    assert assistant.conv_result == (None if answer else "ok")  # neue Antwort: neu konvertieren
+
+
+@pytest.mark.parametrize("flow", ["full", "convert"])
+@pytest.mark.parametrize("answer", ["nopro", "pro"])
+def test_pro_skips_the_conversion(monkeypatch, flow, answer):
+    # Ablauf ab der Frage in Schritt 3 mit ENTER durchspielen
+    locale = Locale(DEFAULT_LANG)
+    assistant = Assistant(None, MONO_THEME, 0, False, locale)
+    script = build_script(locale, flow)
+    ask = next(i for i, e in enumerate(script) if e.get("ask"))
+    shown, converted = [], []
+
+    def show(entry, forward):
+        shown.append(entry)
+        if entry["ask"]:
+            assistant.answers[entry["ask"]] = answer
+        return "enter"
+
+    monkeypatch.setattr(assistant, "show", show)
+    monkeypatch.setattr(assistant, "simulate_conversion", lambda: converted.append(1) or True)
+    assert assistant.play(script, ask) == "done"
+    assert bool(converted) == (answer == "nopro")
+    confirm = [e for e in shown if e["confirm"] and e["step"] == shown[0]["step"]]
+    assert len(confirm) == 1                            # genau eine Aufgabe in Schritt 3
+    if flow == "convert":
+        assert shown[-1]["end"] and shown[-1]["finished"]
+

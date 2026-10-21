@@ -31,14 +31,15 @@ class Assistant:
         self.page = []
         self.reveal = 0
         self.arrow = False
-        self.menu = False               # JA-Kasten zur Bestaetigung einer Aufgabe sichtbar
+        self.menu = False               # ERLEDIGT-Kasten zur Bestaetigung einer Aufgabe sichtbar
         self.talk = False
         self.talk_ticks = 0
-        self.hint = self.nav_hint()
+        self.hint = self.t("hint.nav")
         self.last_size = None
         self.too_small = False          # Fenster kleiner als W x H: Hinweis statt Bild
         self.conv = None
         self.conv_result = None         # None, "ok" oder "fail"
+        self.answers = {}               # ::: ask: ids der Antworten -> gewaehlte id
 
     # ---- Zeit-basierte Animationen ---------------------------------------
 
@@ -72,10 +73,6 @@ class Assistant:
                                    (size.lines - H - 1) // 2))
         sys.stdout.flush()
 
-    def nav_hint(self):
-        """Bedienhinweis (ENTER/RUECKTASTE) nur in der Begruessung, danach nicht mehr."""
-        return self.t("hint.nav") if self.step == 0 else ""
-
     def new_canvas(self, hint=None):
         cv = Canvas(W, H + 1)
         cv.fill_row(H, "hint")
@@ -86,6 +83,14 @@ class Assistant:
 
     def compose(self):
         cv = self.new_canvas()
+        kind = self.stage[0]
+        if kind == "card":                  # Schrittuebersicht: nur die Karte, kein Balken
+            self.draw_card(cv, self.stage[1], self.stage[2])
+            return cv
+        if kind == "wipe":                  # Uebergang ueber den ganzen Bildschirm
+            for r in range(self.stage[1]):
+                cv.put(r, 0, "▓" * W, "wipe")
+            return cv
 
         cv.box(BOX_TOP, 0, BOX_H, W, self.t("header.title"))
         if self.finished:
@@ -105,28 +110,25 @@ class Assistant:
         if self.menu:
             self.draw_menu(cv)
 
-        kind = self.stage[0]
         if kind == "mascot":
             self.draw_mascot(cv, STAGE_TOP + self.bounce_offset())
         elif kind == "lists":
             self.draw_lists(cv, self.stage[1])
-        elif kind == "card":
-            self.draw_card(cv, self.stage[1], self.stage[2])
         elif kind == "choose":
-            self.draw_choose(cv)
+            self.draw_choice(cv, self.t("start_menu.title"),
+                             [self.t("start_menu." + flow) for flow in FLOWS])
+        elif kind == "ask":
+            self.draw_choice(cv, self.stage[1], self.stage[2])
         elif kind == "convert":
             self.draw_convert(cv, self.conv)
-        elif kind == "wipe":
-            for r in range(self.stage[1]):
-                cv.put(STAGE_TOP + r, 0, "▓" * W, "wipe")
         return cv
 
     def draw_menu(self, cv):
-        """JA-Kasten rechts im Gespraechsbalken (wie bei Pokemon)."""
+        """ERLEDIGT-Kasten rechts im Gespraechsbalken (wie bei Pokemon)."""
         mw = menu_width(self.locale)
         left = W - 2 - mw
         cv.box(BOX_TOP + 1, left, 3, mw)
-        cv.put(BOX_TOP + 2, left + 1, "► " + self.t("choice.yes"))
+        cv.put(BOX_TOP + 2, left + 1, "► " + self.t("choice.done"))
 
     def draw_pixels(self, cv, top, left, pixels):
         color = "p.." in self.theme
@@ -137,7 +139,7 @@ class Assistant:
                     cv.put(top + row, left + x, "▀", "p" + upper[x] + lower[x])
                 else:
                     # ohne Farben: nur dunkle Pixel als Block-Silhouette
-                    on = (upper[x] in "Xd", lower[x] in "Xd")
+                    on = (upper[x] in "012345", lower[x] in "012345")
                     ch = {(True, True): "█", (True, False): "▀",
                           (False, True): "▄", (False, False): " "}[on]
                     cv.put(top + row, left + x, ch, "pixel")
@@ -174,22 +176,24 @@ class Assistant:
                 cv.put_tokens(row + 1 + i, 4, line)
             row += len(body) + 2
 
-    def draw_choose(self, cv):
-        """Startmenue auf der Buehne: Ablauf waehlen (wie das Pokemon-Startmenue)."""
-        labels = [self.t("start_menu." + flow) for flow in FLOWS]
+    def draw_choice(self, cv, title, labels):
+        """Auswahlmenue auf der Buehne (wie das Pokemon-Startmenue): Startmenue und Fragen."""
         width = max(len(label) for label in labels) + 8
         height = len(labels) * 2 + 1
         top = STAGE_TOP + (STAGE_H - height) // 2
         left = (W - width) // 2
-        cv.box(top, left, height, width, self.t("start_menu.title"))
+        cv.box(top, left, height, width, title)
         for i, label in enumerate(labels):
             marker = "► " if i == self.choice else "  "
             cv.put(top + 1 + 2 * i, left + 3, marker + label)
 
     def draw_card(self, cv, step, title):
+        """Schrittkarte mitten auf dem Bildschirm; das ▼ sitzt auf ihrem Rahmen."""
         width = W - 4
-        top = STAGE_TOP + (STAGE_H - 8) // 2
+        top = (H - 8) // 2
         cv.box(top, 2, 8, width)
+        if self.arrow:
+            cv.put(top + 7, 2 + width - 3, "▼", "frame")
         label = " %s " % self.t("chapter.card_label", n=step)
         cv.put(top + 2, (W - len(label)) // 2, label, "title")
         cv.put(top + 4, (W - len(title)) // 2, title)
@@ -224,9 +228,7 @@ class Assistant:
     def compose_title(self):
         cv = self.new_canvas(self.t("hint.start"))
         logo = wordmark_pixels()
-        self.draw_pixels(cv, 1, (W - len(logo[0])) // 2, logo)
-        subtitle = self.t("title_screen.subtitle")
-        cv.put(7, (W - len(subtitle)) // 2, subtitle, "dim")
+        self.draw_pixels(cv, 0, (W - len(logo[0])) // 2, logo)
         self.draw_mascot(cv, 8)
         if int((time.monotonic() - self.t0) * 2) % 2 == 0:
             press = self.t("title_screen.press_enter")
@@ -268,10 +270,26 @@ class Assistant:
             time.sleep(0.02)
 
     def wait_menu(self):
-        """Startmenue: Ablauf mit Pfeiltasten waehlen, ENTER bestaetigt (setzt self.flow);
-        liefert 'enter' oder 'back'."""
+        """Startmenue: Ablauf waehlen (setzt self.flow); liefert 'enter' oder 'back'."""
         flows = list(FLOWS)
-        self.choice = flows.index(self.flow)
+        key = self.wait_choice(flows, self.flow)
+        if key == "enter":
+            self.flow = flows[self.choice]
+        return key
+
+    def wait_ask(self, options):
+        """Frage (::: ask) beantworten; die Antwort gilt fuer when= der folgenden Bloecke.
+        Ein (neues) Ergebnis der Konvertierung muss danach erst wieder entstehen."""
+        key = self.wait_choice(options, self.answers.get(options))
+        if key == "enter":
+            self.answers[options] = options[self.choice]
+            self.conv_result = None
+        return key
+
+    def wait_choice(self, options, current):
+        """Eintrag mit Pfeiltasten waehlen (vorausgewaehlt: current, sonst der erste), ENTER
+        bestaetigt (self.choice); liefert 'enter' oder 'back'."""
+        self.choice = options.index(current) if current in options else 0
         self.hint = self.t("hint.choose")
         self.kb.flush()                     # Tasten von vorher nicht als Auswahl werten
         last = None
@@ -285,18 +303,17 @@ class Assistant:
                 if self.too_small:          # nicht blind waehlen
                     key = None
                 if key in ("up", "down"):
-                    self.choice = (self.choice + (1 if key == "down" else -1)) % len(flows)
+                    self.choice = (self.choice + (1 if key == "down" else -1)) % len(options)
                 elif key == "enter":
-                    self.flow = flows[self.choice]
                     return "enter"
                 elif key == "back":
                     return "back"
                 time.sleep(0.02)
         finally:
-            self.hint = self.nav_hint()
+            self.hint = self.t("hint.nav")
 
     def wait_confirm(self):
-        """Aufgabe mit JA bestaetigen (ENTER); liefert 'enter' oder 'back' (RUECKTASTE)."""
+        """Aufgabe mit ERLEDIGT bestaetigen (ENTER); liefert 'enter' oder 'back' (RUECKTASTE)."""
         self.menu = True
         self.hint = self.t("hint.confirm")
         self.kb.flush()                     # Tasten von vorher nicht als Antwort werten
@@ -304,7 +321,7 @@ class Assistant:
             return self.wait_key(arrow=False)
         finally:
             self.menu = False
-            self.hint = self.nav_hint()
+            self.hint = self.t("hint.nav")
 
     # ---- Seiten ---------------------------------------------------------------
 
@@ -335,10 +352,10 @@ class Assistant:
         self.step = entry["step"]
         self.total = entry["total"]
         self.finished = entry["finished"]
-        self.hint = self.nav_hint()
+        self.hint = self.t("hint.nav")
         if forward and entry["wipe"]:
             self.page = []
-            for k in range(STAGE_H + 1):
+            for k in range(H + 1):
                 self.stage = ("wipe", k)
                 self.draw()
                 time.sleep(0.02)
@@ -355,20 +372,42 @@ class Assistant:
             return self.wait_confirm()
         if entry["choose"]:
             return self.wait_menu()
+        if entry["ask"]:
+            return self.wait_ask(entry["ask"])
         return self.wait_key()
 
+    def applies(self, entry):
+        """when= erfuellt: Ergebnis der Konvertierung oder Antwort auf eine Frage."""
+        return entry["when"] in (None, self.conv_result, *self.answers.values())
+
     def visible(self, entry):
-        return entry["kind"] == "page" and entry["when"] in (None, self.conv_result)
+        return entry["kind"] == "page" and self.applies(entry)
 
     def run(self, start_step):
+        """Titel, Begruessung mit Startmenue, dann der gewaehlte Ablauf. RUECKTASTE auf
+        dessen erster Seite fuehrt zurueck ins Startmenue. --chapter N startet direkt
+        im kompletten Ablauf."""
         self.wait_key(self.compose_title, arrow=False, allow_back=False)
-        script = build_script(self.locale, self.flow)
-        i = next(k for k, e in enumerate(script) if e["step"] >= start_step)
-        forward = True
+        welcome = build_script(self.locale, None)
+        start, forward = 0, True
+        while True:
+            if not start_step:
+                self.play(welcome, start, forward, leave_back=False)
+            script = build_script(self.locale, self.flow)
+            first = next(k for k, e in enumerate(script) if e["step"] >= start_step)
+            if self.play(script, first) == "done":
+                return
+            start_step = 0
+            start, forward = len(welcome) - 1, False    # zurueck: Startmenue sofort zeigen
+
+    def play(self, script, i, forward=True, leave_back=True):
+        """Spielt Seiten ab Index i; liefert 'done' oder, wenn leave_back und auf der
+        ersten Seite RUECKTASTE gedrueckt wurde, 'back'."""
         while i < len(script):
             entry = script[i]
             if entry["kind"] == "convert":
-                self.conv_result = "ok" if self.simulate_conversion() else "fail"
+                if self.applies(entry):
+                    self.conv_result = "ok" if self.simulate_conversion() else "fail"
                 i += 1
                 continue
             if not self.visible(entry):
@@ -380,15 +419,15 @@ class Assistant:
                     prev -= 1
                 if prev >= 0:
                     i = prev
+                elif leave_back:
+                    return "back"
                 forward = False
                 continue
             if entry["end"]:
-                return
-            if entry["choose"]:
-                # bis hierher ist die Seitenfolge in allen Ablaeufen gleich
-                script = build_script(self.locale, self.flow)
+                break
             forward = True
             i += 1
+        return "done"
 
     def simulate_conversion(self):
         """Prototyp: nur der nerdige Ladebalken, keine echte Umwandlung."""
@@ -431,7 +470,7 @@ class Assistant:
         conv["active"] = None
         if ok:
             conv["phase"] = self.t("convert.done", n=len(names), total=len(names))
-        self.hint = self.nav_hint()
+        self.hint = self.t("hint.nav")
         self.draw()
         self.kb.flush()
         return ok

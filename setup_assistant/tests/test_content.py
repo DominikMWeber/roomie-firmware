@@ -102,3 +102,36 @@ def test_box_notes_are_per_occurrence():
 def test_unknown_box_reference():
     with pytest.raises(ContentError, match="bevor er definiert"):
         resolve_boxes([parse_chapter("::: lists\n## {#nope}\n---\nT\n:::\n")], "{title}")
+
+
+def test_ask_options_become_conditions():
+    ch = parse_chapter("""\
+::: ask
+## FRAGE?
+- nopro: Nein
+- pro: Ja
+---
+Text.
+:::
+
+::: run convert when=nopro
+:::
+
+::: mascot when=pro
+Profi.
+:::
+""")
+    ask, run, pro = ch.blocks
+    assert ask.options == [("nopro", "Nein"), ("pro", "Ja")]
+    assert run.when == "nopro" and pro.when == "pro"
+
+
+@pytest.mark.parametrize("text, message", [
+    ("::: mascot when=pro\nText.\n:::\n", "unbekannte Option 'when=pro'"),  # vor der Frage
+    ("::: ask\n## F\n- a: A\n---\nText.\n:::\n", "mindestens zwei Antworten"),
+    ("::: ask\n## F\n- a: A\n- B\n---\nText.\n:::\n", "'id: Beschriftung'"),
+])
+def test_ask_errors(text, message):
+    with pytest.raises(ContentError, match=message):
+        parse_chapter(text)
+

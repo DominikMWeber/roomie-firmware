@@ -1,7 +1,7 @@
 """Kommandozeile und Start.
 
     uv run roomie-assistant [--lang de|en] [--speed fast|medium|slow]
-                            [--colors grey|off] [--chapter N] [--simulate-failure]
+                            [--colors green|off] [--chapter N] [--simulate-failure]
     (ohne uv: python -m roomie_assistant ...)
 
 Bedienung: ENTER = weiter, RUECKTASTE = eine Seite zurueck, STRG+C = beenden.
@@ -16,7 +16,7 @@ from . import i18n
 from .i18n import Locale
 from .ui.assistant import Assistant
 from .ui.terminal import Keyboard, Screen, enable_vt_mode, supports_truecolor
-from .ui.theme import MONO_THEME, make_grey_theme
+from .ui.theme import MONO_THEME, make_color_theme
 
 SPEED = {"fast": 0.008, "medium": 0.022, "slow": 0.045}
 
@@ -35,8 +35,8 @@ def main():
     parser = argparse.ArgumentParser(prog="roomie-assistant", description=t("cli.description"))
     parser.add_argument("--lang", choices=i18n.available(), help=t("cli.lang_help"))
     parser.add_argument("--speed", choices=SPEED, default="medium", help=t("cli.speed_help"))
-    parser.add_argument("--colors", choices=("grey", "off"),
-                        default="off" if os.environ.get("NO_COLOR") else "grey",
+    parser.add_argument("--colors", choices=("green", "off"),
+                        default="off" if os.environ.get("NO_COLOR") else "green",
                         help=t("cli.colors_help"))
     parser.add_argument("--chapter", type=int, choices=range(len(locale.step_titles) + 1),
                         default=0, help=t("cli.chapter_help"))
@@ -50,7 +50,7 @@ def main():
         print(t("cli.no_vt"))
         return 1
 
-    theme = make_grey_theme(supports_truecolor()) if args.colors == "grey" else MONO_THEME
+    theme = make_color_theme(supports_truecolor()) if args.colors == "green" else MONO_THEME
     try:
         with Keyboard() as kb, Screen():
             Assistant(kb, theme, SPEED[args.speed], args.simulate_failure,

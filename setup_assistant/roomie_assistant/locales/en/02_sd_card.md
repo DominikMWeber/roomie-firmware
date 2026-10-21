@@ -14,14 +14,10 @@ the same language.
 ## FORMAT THE SD CARD
 1. Connect the card reader to your computer
 2. Insert the SD card into the card reader
-3. In File Explorer, under "This PC", right-click the SD card
-4. Click *Format...*
-5. Choose *FAT32* as the file system and leave all other options unchanged
-6. If you like: enter a *Volume label* of your choice
-7. Click *Start* and wait until formatting has finished
-8. Remove the SD card from the card reader
+3. Format the SD card in your File Explorer with *FAT32* as the file system
+4. Once finished, remove the SD card from the card reader
 
 ---
 Now it's your turn: follow the steps below for both SD cards!\
-Have you successfully formatted both SD cards?
+Once you've formatted both SD cards, choose DONE.
 :::

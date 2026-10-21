@@ -14,14 +14,10 @@ SD-Karten die gleiche Sprache sprechen.
 ## SD-KARTE FORMATIEREN
 1. Verbinde das Kartenlesegerät mit Deinem Computer
 2. Stecke die SD-Karte in das Kartenlesegerät
-3. Klicke im Datei-Explorer unter "Dieser PC" mit Rechtsklick auf die SD-Karte
-4. Klicke auf *Formatieren*
-5. Wähle als Dateisystem *FAT32* und lass alle anderen Optionen unverändert
-6. Wenn Du möchtest: Vergib eine *Volumenbezeichnung* Deiner Wahl
-7. Klicke auf *Starten* und warte, bis die Formatierung abgeschlossen ist
-8. Entferne die SD-Karte aus dem Kartenlesegerät
+3. Formatiere die SD-Karte im Datei-Explorer mit dem Dateisystem *FAT32*
+4. Entferne die SD-Karte aus dem Kartenlesegerät
 
 ---
 Jetzt bist Du dran: Befolge die Schritte unten für beide SD-Karten!\
-Hast Du beide SD-Karten erfolgreich formatiert?
+Wenn Du beide SD-Karten formatiert hast, wähle ERLEDIGT.
 :::

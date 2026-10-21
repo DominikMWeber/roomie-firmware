@@ -82,7 +82,10 @@ class Locale:
                             if ch.title and ch.name in content.FLOWS["full"]]
 
     def flow_chapters(self, flow):
-        return [ch for ch in self.chapters if ch.name in content.FLOWS[flow]]
+        """Kapitel eines Ablaufs; flow=None: die Begruessung (content.WELCOME)."""
+        names = content.FLOWS[flow] if flow else (content.WELCOME,)
+        by_name = {ch.name: ch for ch in self.chapters}
+        return [by_name[name] for name in names]
 
     def ui(self, key, **values):
         return self.texts[key].format(**values)

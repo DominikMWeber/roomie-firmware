@@ -30,17 +30,26 @@ such as *Audacity*. In that case, edit them so that the peak volume of each soun
 about 50%-60% of the maximum range.
 :::
 
-::: task
+::: ask
+## ARE YOU A PRO?
+- nopro: I'm not a pro
+- pro: I'm a pro
+
+---
+Would you like to convert the sound files yourself, or shall I do it for you?
+:::
+
+::: task when=nopro
 ## PREPARATION
 1. Put your 5 sound files in the same folder as this assistant. The file names don't matter for now.
 2. Please make sure that the folder contains nothing except the 5 sound files and this assistant.
 
 ---
 Now it's your turn: if you'd like me to do the conversion for you, follow the steps below!\
-Are your 5 sound files in this folder?
+Once your 5 sound files are in this folder, choose DONE.
 :::
 
-::: run convert
+::: run convert when=nopro
 :::
 
 ::: convert when=ok only=full
@@ -56,4 +65,23 @@ Have fun with roomie!
 ::: convert when=fail end
 Oh no! That didn't work. Please check again whether your sound files meet the requirements we
 talked about, and then please start me again.
+:::
+
+::: task when=pro
+## {#target}
+
+## HOW TO
+- Convert your 5 sound files to the target format above with an audio editor such as *Audacity*, at a sample rate of 16 kHz.
+- Edit them so that the peak volume of each sound file is at about 50%-60% of the maximum range.
+- Save the finished .raw files in the same folder as this assistant.
+
+---
+Now it's your turn: convert your sound files yourself as described below!\
+Once all 5 sound files are in the right format, choose DONE.
+:::
+
+::: mascot when=pro only=convert finished end
+Great! Your sound files are now in the right format.
+
+Have fun with roomie!
 :::

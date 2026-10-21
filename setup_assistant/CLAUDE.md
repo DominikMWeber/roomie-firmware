@@ -22,7 +22,7 @@ preparing their roomie's SD cards and sound files (and, from phase 5, flashing t
 
 **Paused after phase 3** (2026-10-17): the user is testing the assistant as it stands. Don't
 start phase 4 until they say so; fold their test feedback in first. Since then the work has been
-UX iteration from that feedback (task boxes, JA confirmation, one large screen size, start
+UX iteration from that feedback (task boxes, ERLEDIGT confirmation, one large screen size, start
 menu — see "Design language"); phase 4 has **not** started.
 
 ## Files
@@ -88,7 +88,11 @@ handling works, that Backspace arrives as `\x08`, and that language detection vi
 - **Pokémon Red/Blue style:** a dialog box with typewriter text (ENTER completes the page, a
   second ENTER advances) and a blinking `▼` at the bottom-right of the frame. Up to 4 lines per
   page. The box has a Pokémon-style double-line frame.
-- **Colors:** grey background, black text (the user replaced the initial Game Boy green). Titles
+- **Colors:** light **Game Boy green** background, dark green text (user decision, 2026-10-18;
+  history: started green, the user switched to grey, then back to a light green "like the old
+  Game Boy display"). `theme.GREEN_RAMP` maps brightness 0..255 onto the green tones (based on
+  the four DMG greens, lightened); the sprite and wordmark are stored as brightness levels and
+  tinted through it, so changing the ramp recolors everything. Titles
   and highlights are inverted. `--colors off` is a monochrome fallback, and `NO_COLOR` is
   honored. Truecolor is used on Windows or when `COLORTERM=truecolor`, otherwise 256 colors.
 - **Layout:** the dialog box sits at the **top** of the screen (user request). The header text
@@ -97,15 +101,22 @@ handling works, that Backspace arrives as `\x08`, and that language detection vi
   "stage": the mascot, info/task boxes (shown like Pokémon menus while the matching text is
   read), a step title card, the start menu, or the conversion screen.
 - **Mascot:** a pixel sprite, not ASCII art. The user wanted it "more defined, closer to the
-  logo". 40×40 px (20 text rows; replaced the original 30×28 px sprite when the screen got
-  bigger — redrawn, not scaled: leaf-shaped ears, round eyes with a highlight). Rendered as
-  half-blocks (`▀`, fg = upper pixel, bg = lower pixel), so
-  each text row holds two square pixels. It blinks, the mouth closes/opens while talking, and it
-  bounces on the final screen.
-- **Title screen:** a pixel-font "roomie" wordmark with a drop shadow, "~ Assistenten-Edition ~"
-  (a nod to "Rote/Blaue Edition"), the mascot and a blinking "► DRÜCKE ENTER ◄" in the last row.
-- **Step transitions:** a top-down `▓` wipe (like the Pokémon battle transition) before each step's
-  title card. It plays only when moving forward.
+  logo", and later found the hand-drawn 40×40 version (5 flat greys) "not good". It is now
+  **generated from the logo** by `tools/make_sprite.py`: 38×40 px in **16 grey levels with
+  anti-aliased edges** and the logo's shading/highlights. 40 px is the maximum height (20 text
+  rows on a 21-row stage and on the title screen), so "higher resolution" can only come from
+  more grey levels, not more pixels; quadrant/sextant glyphs aren't in CP437. Rendered as
+  half-blocks (`▀`, fg = upper pixel, bg = lower pixel), so each text row holds two square
+  pixels. It blinks, the mouth closes/opens while talking, and it bounces on the final screen.
+- **Title screen:** the "roomie" wordmark in the logo's font (user request; replaced an earlier
+  hand-drawn pixel font with drop shadow), 14 px = text rows 0–6, centered,
+  then one empty row, the mascot and a blinking "► DRÜCKE ENTER ◄" in the last row. No subtitle
+  (user decision: "~ Assistenten-Edition ~" and then "Setup Assistant" were both removed).
+- **Step transitions:** a full-screen top-down `▓` wipe (like the Pokémon battle transition)
+  before each step's title card. It plays only when moving forward.
+- **Step title card (user decision):** no dialog box, no text — only the big card ("2. SCHRITT",
+  title, progress badges) centered on the whole screen, with the blinking ▼ on the card's bottom
+  frame. The old "n. Schritt: title" dialog text (`chapter.heading`) was removed.
 - **"Nerdy" progress bar** (wording from the spec): one HP-bar-style `KONV:[████░░░]` per file,
   plus a current-phase line (decode → resample 16 kHz → downmix mono → normalize → write s16le)
   and a scrolling hex-dump line.
@@ -114,8 +125,8 @@ handling works, that Backspace arrives as `\x08`, and that language detection vi
   `►`/`1.` items. **Task boxes** (`::: task`): double frame, inverted title prefixed
   "AUFGABE: " (`box.task_prefix`), `[ ]` checkbox items. In a `::: task` block only the **last**
   box is the task; boxes above it are drawn as info (step 4: DATEINAMEN info + SO GEHT'S task).
-  Exactly one task per chapter (exceptions: the placeholder `05_flash`, and the welcome in the
-  flash/convert flows, whose task is `only=full`), and it must carry **all info needed to do it**
+  Exactly one task per chapter (exception: the placeholder `05_flash`; the welcome has none),
+  and it must carry **all info needed to do it**
   (user decision;
   e.g. the 5-sounds task lists durations *and* allowed formats — use `> note` lines in a box for
   info that isn't a checkbox item).
@@ -127,41 +138,59 @@ handling works, that Backspace arrives as `\x08`, and that language detection vi
   with the fixed cue **"Jetzt bist Du dran:"** ("Now it's your turn:") plus a task-specific
   request that points at the box below ("… befolge die Schritte unten!"). Info pages never use
   that cue.
-- **Start menu (user decision):** the mascot greets first (welcome pages before `::: choose`),
-  then a Pokémon-style menu on the stage offers three flows (`content.FLOWS`, in menu order):
-  **full** (all chapters), **flash** (welcome + `05_flash`, still a **placeholder** page until
-  phase 5 — the user chose to show the option already) and **convert** (welcome + step 3 only).
-  ↑/↓ + ENTER (`Assistant.wait_menu()`, `draw_choose()`), labels in `ui.toml` `[start_menu]`.
-  Blocks after the menu are limited with `only=full|flash|convert`; the page list up to and
-  including the menu must be identical in every flow (tested), because `run()` swaps the list
-  after the menu without moving the index. BACKSPACE in the menu goes back to the greeting;
-  BACKSPACE from a flow's first page returns to the menu, and a new choice switches the flow.
+- **Start menu (user decision):** a hub, not a step. `00_welcome.md` (`content.WELCOME`, in no
+  flow) is only the greeting, ending in `::: choose`: a Pokémon-style menu on the stage offering
+  three flows (`content.FLOWS`, in menu order): **full** (`00_intro_full` = things you need +
+  step overview, then all steps), **flash** (`05_flash`, still a **placeholder** page until
+  phase 5 — the user chose to show the option already) and **convert** (step 3 only). Each flow
+  is its own page list; an untitled chapter at its start is its intro and isn't counted as a
+  step. ↑/↓ + ENTER (`Assistant.wait_menu()`, `draw_choose()`), labels in `ui.toml`
+  `[start_menu]`. BACKSPACE in the menu goes back to the greeting; BACKSPACE from a flow's first
+  page returns to the menu, and a new choice switches the flow. History: the menu used to be a
+  page inside every flow's list, `run()` swapped lists after it at the same index, and the full
+  intro hid in the welcome behind `only=full` — replaced by this hub/flow split (user agreed it
+  felt architecturally dislocated). `only=` survives only for the two flow-specific blocks in
+  `03_convert.md`.
   **Steps are renumbered per flow** ("SCHRITT 1/1" when only converting); the card stage carries
   its title, each entry carries `total`. The convert-only flow has its own intro (without "Du
   hast beide SD-Karten formatiert …") and ends on a mascot page after a successful conversion.
-- **JA confirmation at the end of every task (user decision):** the text page that belongs to a
-  task ends with a task-specific question on its own line ("Hast Du beide SD-Karten erfolgreich
-  formatiert?", a trailing `\` in the `.md` forces the break), and a Pokémon-style box with a
-  single "► JA" opens at the right of the dialog box (`Assistant.wait_confirm()`,
-  `draw_menu()`). ENTER = JA = next page; BACKSPACE goes back one page as everywhere. Keys
+- **Profi question in step 3 (user request):** after the "Falls Du aber ein Profi bist …" page,
+  a `::: ask` menu (same look/keys as the start menu, `draw_choice()`/`wait_choice()`) asks
+  "Ich bin kein Profi" / "Ich bin ein Profi". `nopro` → VORBEREITUNG task + conversion; `pro` →
+  a task to convert the files themselves (ZIELFORMAT + 16 kHz + 50–60 % peak + save in this
+  folder), the conversion is skipped, and the convert-only flow ends on its own finished page.
+  Mechanism: an ask's option ids become `when=` conditions for later blocks of the same chapter
+  (`Assistant.answers`, `applies()`); answering resets `conv_result`. The task rule is "one task
+  per answer". The question and the pro-path texts are Claude's draft, **not yet reviewed** by
+  the user. Open: step 4's "… die ich für Dich erstellt habe" / "Finde die von mir erzeugten
+  Klangdateien" is wrong for pros.
+- **ERLEDIGT confirmation at the end of every task (user decision):** the text page that belongs
+  to a task ends, on its own line (a trailing `\` in the `.md` forces the break), with a
+  task-specific prompt to choose the button: "Wenn Du beide SD-Karten formatiert hast, wähle
+  ERLEDIGT." / "Once you've formatted both SD cards, choose DONE." A Pokémon-style box with a
+  single "► ERLEDIGT" / "► DONE" (`choice.done`) opens at the right of the dialog box
+  (`Assistant.wait_confirm()`, `draw_menu()`). ENTER = ERLEDIGT = next page; BACKSPACE goes back one page as everywhere. Keys
   pressed before the box appears are flushed; the hint row shows `hint.confirm` meanwhile.
   `flow.py` marks that page `confirm` and wraps it narrower (`menu_width()`) so text never runs
   under the box. History: a plain-text "Hast Du …? Dann drücke ENTER" version was rejected; a
   JA/NEIN box (NEIN = back, arrow keys) was built and then **cut to JA only** by the user — NEIN
-  only duplicated BACKSPACE. Don't bring back NEIN. Never next to an info
-  box. Enforced by `test_every_chapter_has_one_task_ending_with_a_question` (instruction before
-  the question, everything on one page beside the box) and
+  only duplicated BACKSPACE. Don't bring back NEIN. Later the user replaced JA/YES with
+  ERLEDIGT/DONE and the yes/no questions ("Hast Du …?") with the "Wenn …, wähle ERLEDIGT."
+  prompts. Never next to an info
+  box. Enforced by `test_every_chapter_has_one_task_ending_with_the_done_prompt` (instruction
+  before the prompt, everything on one page beside the box) and
   `test_confirm_pages_keep_text_clear_of_the_menu`.
 - **No "Drücke ENTER" prompts in the texts at all (user decision):** the blinking ▼ says
-  "continue", the JA box confirms tasks, and the welcome's hint row teaches ENTER/BACKSPACE.
+  "continue", the ERLEDIGT box confirms tasks, and the hint row shows ENTER/BACKSPACE.
   The welcome's "Mit ENTER kannst Du Dich … klicken", the title cards' "Drücke ENTER, um mit
   diesem Schritt zu starten" and the failure page's "Drücke ENTER, um mich zu beenden" were all
   removed. Enforced by the rule test (no "ENTER" in any chapter text).
-- **Navigation hint only at the start:** the hint row shows "ENTER ► weiter   RÜCKTASTE ◄
-  zurück" only during the welcome chapter (`Assistant.nav_hint()`); from step 1 on it is empty
-  apart from "STRG+C ► beenden". Exceptions, because they introduce their own keys: the start
-  menu (`hint.choose`, "↑↓ ► wählen   ENTER ► bestätigen"), the JA box (`hint.confirm`) and the
-  conversion ("Bitte warten...").
+- **Navigation hint on every page (user decision):** the hint row always shows "ENTER ► weiter
+  RÜCKTASTE ◄ zurück" (`hint.nav`) plus "STRG+C ► beenden" on the right. The start menu
+  (`hint.choose`, adds "↑↓ ► wählen") and the ERLEDIGT box (`hint.confirm`) show their own
+  variant, also with RÜCKTASTE; the conversion shows "Bitte warten...", the title screen
+  "ENTER ► starten". History: the hint used to disappear after the welcome; the user called
+  that a bug.
 - **Step overview** ("DEINE 4 SCHRITTE", full flow only): numbered titles of the full flow's
   chapters (`{#steps}`, not the flash placeholder), without a "Schritt: " prefix, each on one
   line (89 characters per title fit). Tested.
@@ -182,26 +211,36 @@ conversion goes here, no UI code),
 
 - `build_script(locale, flow)` turns the flow's chapters into a **flat list of pages** (one
   `say()` per `:::` block, skipping blocks whose `only=` excludes the flow; a chapter's `# title`
-  becomes `chapter(n, title, heading)` with `n` counted per flow, `::: run convert` becomes
+  becomes `chapter(n, title)` (a text-less card page) with `n` counted per flow, `::: run convert` becomes
   `convert`). One page is one dialog box full of text, plus the stage to show. Long texts are
   split into several pages automatically. Page fields: `stage` (`("card", n, title)` for title
   cards), `when` (`"ok"`/`"fail"`: shown depending on the conversion result), `end` (ENTER
-  exits), `finished`, `confirm` (JA box), `choose` (start menu), `total` (steps in this flow),
+  exits), `finished`, `confirm` (ERLEDIGT box), `choose` (start menu), `ask` (option ids of a
+  `::: ask` menu), `total` (steps in this flow),
   `wipe`. Entries of kind `convert` run the conversion and carry none of the page fields.
-- `Assistant.run()` walks that list. **Backspace = one page back** (the user said "previous step";
+- `build_script(locale, None)` is the welcome (step 0, last page = menu). `Assistant.run()`:
+  title → `play(welcome)` → `play(flow script)`; `play()` returns `"back"` on BACKSPACE from
+  the flow's first page, and `run()` then re-shows the menu (welcome's last page, instantly).
+  `--chapter N` skips the welcome and starts in the full flow. `play()` walks a list. **Backspace = one page back** (the user said "previous step";
   I implemented it per page, which also crosses chapters). Ask if per-chapter was meant.
   Pages revisited backwards are shown instantly, without typing or wipe. The `convert` entry is
   skipped when going back and re-run when moving forward again.
 - Rendering: a `Canvas` grid of (char, style-key) cells. A theme maps style keys to ANSI. Pixel
-  cells use style keys `"p" + top + bottom` (palette chars `.XdmlyW`), generated in
-  `make_grey_theme()`. Every frame is a full redraw with cursor-home in the alternate screen
+  cells use style keys `"p" + top + bottom` (palette chars `.0123456789abcdef`), generated in
+  `make_color_theme()`. Every frame is a full redraw with cursor-home in the alternate screen
   buffer, and the terminal is restored on exit or Ctrl+C.
-- Sprite data: `SPRITE_LEFT` holds the **left half only**. `sprite_pixels()` mirrors it, then
-  applies overrides (top-left-only gloss, blink, closed mouth) via mirrored coordinates. Edit the
-  left half, keep every row 20 chars, and move the override coordinates along if the eyes or
-  mouth move.
+- Sprite data (`ui/sprites.py`): `SPRITE` (full width, `.` = stage background, `0`..`f` =
+  brightness k → 17·k, tinted green by the theme) plus `BLINK`/`MOUTH_CLOSED`, lists of `(row, col, pixels)` spans that
+  `sprite_pixels()` writes over it. All three are **generated** — don't hand-edit them; change
+  `tools/make_sprite.py` (tone curve, blink/mouth shapes drawn onto the full-size logo) and paste
+  its output. `theme.PALETTE` has the same 16 levels (256-color mode: nearest xterm color,
+  a coarse olive/grey approximation). `WORDMARK` is generated the same way by
+  `tools/make_wordmark.py` (the logo's "roomie" text cropped below the mascot's feet,
+  box-downsampled to 14 px, anti-aliased; no sharpening and no white sticker rim — both tried,
+  both looked muddier). Without colors only levels
+  `0`–`5` are drawn, as a block silhouette.
 - CLI (English option names, by user decision; help text is localized): `--lang de|en`,
-  `--speed fast|medium|slow`, `--colors grey|off`, `--chapter N` (start at step N),
+  `--speed fast|medium|slow`, `--colors green|off`, `--chapter N` (start at step N),
   `--simulate-failure`. `--lang` is pre-parsed first so the help is already in that language.
 - **Language selection** (`i18n.choose()`): `--lang`, else the system language (Windows:
   `GetUserDefaultUILanguage()`, i.e. the display language; POSIX: `LANGUAGE`, `LC_ALL`,
@@ -221,23 +260,24 @@ conversion goes here, no UI code),
   forever between two pages.
 - **Flush input after non-interactive animations** (the wipe and the conversion) with
   `Keyboard.flush()`. Otherwise keys pressed during the animation act afterwards.
-- How the sprite was made: plain downscaling of the logo loses the thin outline. What worked was
-  flood-filling the background and sticker border from the corners at full resolution to get the
-  silhouette, majority-voting colors per target pixel, adding a 1-px outline algorithmically, and
-  then hand-cleaning the eyes, mouth and belly. The 40×40 sprite was made the same way (cut the
-  mask above the "roomie" text at y≈221 of the 300 px logo; luminance → grey palette: <75 `X`,
-  <110 `d`, <160 `m`, else `l`, yellow tongue `y`, eye white `w`; `X` wins a cell at ≥30 %), then
-  redrawn by hand as a symmetric left half in the style of the original 30×28 sprite (git
-  history). Its first draft had pointy ears and square "glasses" eyes; widened leaf ears and
-  rounded eyes fixed that.
+- How the sprite is made (`tools/make_sprite.py`, needs Pillow + numpy only offline): flood-fill
+  the background and the white sticker border from the corners of the 300 px logo to get the
+  silhouette, cut it above the "roomie" text (y≈221), shrink it by 2 px (otherwise a light halo
+  of sticker border remains), map luminance through a tone curve (outline → black, teal body
+  ≈ 105, green ≈ 165, eye white → white, yellow tongue fixed at 215) so the body stays darker
+  than the stage grey, box-downsample with coverage blended over the stage grey, sharpen
+  slightly, quantize to 16 levels and drop stray pixels (only the largest blob stays). Blink and
+  closed mouth are painted onto the full-size logo first (body color + dark arc) and run through
+  the same pipeline; the patches are the differing spans. The earlier hand-drawn sprites (30×28,
+  then 40×40 with mirrored left half) are in git history.
 
 ## Testing (no real terminal available to Claude)
 
 - **Unit tests:** `uv run pytest` — `.md` parser (incl. error messages with file:line), and per
   language: UI keys/placeholders and chapter structure match `de`, only CP437 glyphs (plus
   `►◄▼↑↓`), step titles fit the screen, every page's stage fits in every flow (each page is
-  actually composed), the task/question/no-ENTER rules, the JA box never covers text, flows
-  share the pages up to the menu, steps are renumbered per flow, `wait_confirm()`/`wait_menu()`
+  actually composed), the task/ERLEDIGT-prompt/no-ENTER rules, the ERLEDIGT box never covers text, only
+  the welcome ends with the menu, steps are renumbered per flow, `wait_confirm()`/`wait_menu()`
   key handling, language detection. Run them after any text edit — they're the translator's
   safety net.
 - **Refactoring check:** before moving code or texts, dump all pages and `compose()` canvases

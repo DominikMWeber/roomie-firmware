@@ -12,8 +12,8 @@ nav = "ENTER ► weiter   RÜCKTASTE ◄ zurück"
 wait = "Bitte warten..."
 start = "ENTER ► starten"
 quit = "STRG+C ► beenden"
-confirm = "ENTER ► bestätigen"
-choose = "↑↓ ► wählen   ENTER ► bestätigen"
+confirm = "ENTER ► bestätigen   RÜCKTASTE ◄ zurück"
+choose = "↑↓ ► wählen   ENTER ► bestätigen   RÜCKTASTE ◄ zurück"
 
 [start_menu]
 title = "WAS MÖCHTEST DU TUN?"
@@ -22,17 +22,15 @@ flash = "Nur die Firmware flashen"
 convert = "Nur die Klangdateien konvertieren"
 
 [choice]
-yes = "JA"
+done = "ERLEDIGT"
 
 [title_screen]
-subtitle = "~ Assistenten-Edition ~"
 press_enter = "► DRÜCKE ENTER ◄"
 
 [box]
 task_prefix = "AUFGABE: "
 
 [chapter]
-heading = "{n}. Schritt: {title}"
 card_label = "{n}. SCHRITT"
 steplist_item = "{title}"
 
@@ -56,7 +54,7 @@ too_small = "Fenster zu klein! Bitte auf mindestens {min_w}x{min_h} Zeichen verg
 description = "roomie-Assistent (Prototyp)"
 lang_help = "Sprache (Standard: Systemsprache)"
 speed_help = "Textgeschwindigkeit (Standard: medium)"
-colors_help = "Farbschema (Standard: grey)"
+colors_help = "Farbschema (Standard: green)"
 chapter_help = "direkt bei Schritt N beginnen (0 = Begrüßung)"
 failure_help = "fehlgeschlagene Konvertierung simulieren"
 not_a_tty = "Bitte starte den roomie-Assistenten direkt in einem Terminal-Fenster."

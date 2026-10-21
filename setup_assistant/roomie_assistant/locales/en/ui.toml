@@ -12,8 +12,8 @@ nav = "ENTER ► next   BACKSPACE ◄ back"
 wait = "Please wait..."
 start = "ENTER ► start"
 quit = "CTRL+C ► quit"
-confirm = "ENTER ► confirm"
-choose = "↑↓ ► choose   ENTER ► confirm"
+confirm = "ENTER ► confirm   BACKSPACE ◄ back"
+choose = "↑↓ ► choose   ENTER ► confirm   BACKSPACE ◄ back"
 
 [start_menu]
 title = "WHAT DO YOU WANT TO DO?"
@@ -22,17 +22,15 @@ flash = "Only flash the firmware"
 convert = "Only convert the sound files"
 
 [choice]
-yes = "YES"
+done = "DONE"
 
 [title_screen]
-subtitle = "~ Assistant Edition ~"
 press_enter = "► PRESS ENTER ◄"
 
 [box]
 task_prefix = "TASK: "
 
 [chapter]
-heading = "Step {n}: {title}"
 card_label = "STEP {n}"
 steplist_item = "{title}"
 
@@ -56,7 +54,7 @@ too_small = "Window too small! Please enlarge it to at least {min_w}x{min_h} cha
 description = "roomie assistant (prototype)"
 lang_help = "language (default: system language)"
 speed_help = "text speed (default: medium)"
-colors_help = "color scheme (default: grey)"
+colors_help = "color scheme (default: green)"
 chapter_help = "start directly at step N (0 = welcome)"
 failure_help = "simulate a failed conversion"
 not_a_tty = "Please start the roomie assistant directly in a terminal window."

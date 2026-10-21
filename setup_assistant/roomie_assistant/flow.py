@@ -19,9 +19,10 @@ class Script:
         self.entries = []
 
     def say(self, step, stage, *texts, when=None, end=False, finished=False, confirm_w=None,
-            choose=False):
-        """confirm_w: letzte Seite endet mit dem JA-Kasten; ihr Text wird so schmal
-        umgebrochen, dass er nicht unter den Auswahlkasten laeuft."""
+            choose=False, ask=None):
+        """confirm_w: letzte Seite endet mit dem ERLEDIGT-Kasten; ihr Text wird so schmal
+        umgebrochen, dass er nicht unter den Auswahlkasten laeuft. ask: ids der Antworten,
+        die letzte Seite zeigt das Auswahlmenue einer Frage."""
         for n, text in enumerate(texts, 1):
             width = confirm_w if confirm_w and n == len(texts) else TEXT_W
             lines = wrap_tokens(parse_markup(text), width)
@@ -29,30 +30,33 @@ class Script:
                 self.entries.append({"kind": "page", "step": step, "stage": stage,
                                      "lines": lines[k:k + TEXT_LINES], "wipe": False,
                                      "when": when, "end": False, "finished": finished,
-                                     "confirm": False, "choose": False})
+                                     "confirm": False, "choose": False, "ask": None})
         if end:
             self.entries[-1]["end"] = True
         if confirm_w:
             self.entries[-1]["confirm"] = True
         if choose:                          # letzte Seite zeigt das Startmenue
             self.entries[-1]["choose"] = True
+        if ask:
+            self.entries[-1]["ask"] = ask
 
-    def chapter(self, step, title, heading):
-        self.say(step, ("card", step, title), heading)
+    def chapter(self, step, title):
+        """Schrittkarte: eine Seite ohne Text, nur die Karte."""
+        self.say(step, ("card", step, title), "")
         self.entries[-1]["wipe"] = True
 
-    def convert(self, step):
-        self.entries.append({"kind": "convert", "step": step})
+    def convert(self, step, when=None):
+        self.entries.append({"kind": "convert", "step": step, "when": when})
 
 
 def menu_width(locale):
-    """Breite des JA-Kastens: Rahmen, "► ", Beschriftung, Leerzeichen."""
-    return 2 + 2 + len(locale.ui("choice.yes")) + 1
+    """Breite des ERLEDIGT-Kastens: Rahmen, "► ", Beschriftung, Leerzeichen."""
+    return 2 + 2 + len(locale.ui("choice.done")) + 1
 
 
 def build_script(locale, flow="full"):
-    """Seitenfolge eines Ablaufs (content.FLOWS); Schritte werden je Ablauf durchgezaehlt.
-    Bis einschliesslich Startmenue ist sie fuer alle Ablaeufe gleich."""
+    """Seitenfolge eines Ablaufs (content.FLOWS), Schritte je Ablauf durchgezaehlt;
+    flow=None: die Begruessung, sie endet mit dem Startmenue."""
     s = Script()
     confirm_w = TEXT_W - menu_width(locale) - 1
     chapters = locale.flow_chapters(flow)
@@ -60,13 +64,12 @@ def build_script(locale, flow="full"):
     for chapter in chapters:
         if chapter.title:
             step += 1
-            s.chapter(step, chapter.title,
-                      locale.ui("chapter.heading", n=step, title=chapter.title))
+            s.chapter(step, chapter.title)
         for block in chapter.blocks:
             if block.only and flow not in block.only:
                 continue
             if block.stage == "run":
-                s.convert(step)
+                s.convert(step, block.when)
                 continue
             if block.stage in ("lists", "task"):
                 # in einem task-Block ist nur der letzte Kasten die Aufgabe, darueber: Info
@@ -78,12 +81,15 @@ def build_script(locale, flow="full"):
                 stage = CONVERT
             elif block.stage == "choose":
                 stage = CHOOSE
+            elif block.stage == "ask":
+                stage = ("ask", block.boxes[0].title, tuple(label for _, label in block.options))
             else:
                 stage = MASCOT
             s.say(step, stage, *block.texts, when=block.when, end=block.end,
                   finished=block.finished,
                   confirm_w=confirm_w if block.stage == "task" else None,
-                  choose=block.stage == "choose")
+                  choose=block.stage == "choose",
+                  ask=tuple(key for key, _ in block.options) or None)
     for entry in s.entries:
         entry["total"] = step               # Anzahl Schritte dieses Ablaufs
     return s.entries
