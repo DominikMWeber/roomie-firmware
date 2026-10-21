@@ -25,8 +25,8 @@ question — see "Design language"). Phase 4 was started at the user's request o
   roomie per run (flasher included). The texts still talk about two roomies / both SD cards and
   must be rewritten by the user: `00_intro_full.md` ("2x fertig aufgebaute roomies",
   "2x SD-Karte"), `02_sd_card.md` ("beide SD-Karten"), `03_convert.md` ("beide SD-Karten
-  erfolgreich formatiert"), `04_copy.md` (task + "Stecke die beiden SD-Karten in Deine beiden
-  roomies"), plus the English translations.
+  erfolgreich formatiert"), `04_copy.md` (task, "Auf Deinen SD-Karten …"), `05_flash.md`
+  (full-flow task "Stecke die SD-Karte …" is already singular), plus the English translations.
 - [ ] **CI packaging of the firmware for the flasher** (phase 6): `release.yml` publishes only
   `firmware.bin` today. The release must build the assistant ZIP with `firmware/` =
   `bootloader.bin`, `partitions.bin`, `ota_data_initial.bin`, `firmware.bin` + `flash.json`
@@ -231,7 +231,12 @@ The BOOT button exists but needs the housing opened — emergency only, not part
 - **Start menu (user decision):** a hub, not a step. `00_welcome.md` (`content.WELCOME`, in no
   flow) is only the greeting, ending in `::: choose`: a Pokémon-style menu on the stage offering
   three flows (`content.FLOWS`, in menu order): **full** (`00_intro_full` = things you need +
-  step overview, then all steps), **flash** (`05_flash`, the firmware flasher; placeholder
+  step overview, then steps 1–5; step 5 = the flasher, added at the user's request; the
+  author's closing page moved from the end of step 4 to after a successful flash, without its
+  "Stecke die beiden SD-Karten in Deine beiden roomies." because the card is now inserted
+  **before** flashing (user decision: the full flow's step-5 task starts with "Stecke die
+  SD-Karte mit Deinen Klängen in Deinen roomie", so the roomie boots with its sounds right
+  after the flash instead of into the error state; the flash-only flow's task has no card item)), **flash** (`05_flash` alone, the firmware flasher; placeholder
   texts until the user writes them) and **convert** (step 3 only). Each flow
   is its own page list; an untitled chapter at its start is its intro and isn't counted as a
   step. ↑/↓ + ENTER (`Assistant.wait_menu()`, `draw_choose()`), labels in `ui.toml`
@@ -253,7 +258,7 @@ The BOOT button exists but needs the housing opened — emergency only, not part
   page. Step 4 (`04_copy.md`, "Kopiere Deine Klänge auf die SD-Karten!") only copies the
   `.raw` files; it used to be the rename step, until renaming moved before the conversion.
   Mechanism: an ask's option ids become `when=` conditions for later blocks of the same chapter
-  (`Assistant.answers`, `applies()`); answering resets `conv_result`. The task rule is "one task
+  (`Assistant.answers`, `applies()`); answering resets `result`. The task rule is "one task
   per answer". The question, the pro-path texts, the rename task items and step 4's new title
   and task text are Claude's draft, **not yet reviewed** by the user.
 - **ERLEDIGT confirmation at the end of every task (user decision):** the text page that belongs

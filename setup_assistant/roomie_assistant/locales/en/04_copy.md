@@ -18,11 +18,7 @@ Now it's your turn: copy the sound files onto both SD cards as described below!\
 Once the sound files are on both SD cards, choose DONE.
 :::
 
-::: mascot finished end
-Congratulations! Each of your SD cards should now contain 5 sound files in .raw format.
-
-Insert the two SD cards into your two roomies. For the rest of the setup, follow the instructions
-in the comic guide!
-
-Have fun with roomie! I need to go now! Bye!
+::: mascot
+Congratulations! Each of your SD cards should now contain 5 sound files in .raw format. Now all
+that's missing is the firmware for your roomie!
 :::

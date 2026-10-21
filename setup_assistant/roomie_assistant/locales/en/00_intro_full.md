@@ -14,7 +14,7 @@ Once you have everything ready, choose DONE.
 :::
 
 ::: lists
-## YOUR 4 STEPS {#steps}
+## YOUR 5 STEPS {#steps}
 
 ---
 These are the steps we'll do together in a moment, so that you can use your roomie:

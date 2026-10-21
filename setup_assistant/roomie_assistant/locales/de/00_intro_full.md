@@ -13,7 +13,7 @@ Wenn Du alles bereitgelegt hast, wähle ERLEDIGT.
 :::
 
 ::: lists
-## DEINE 4 SCHRITTE {#steps}
+## DEINE 5 SCHRITTE {#steps}
 
 ---
 Die folgenden Schritte werden wir gleich zusammen erledigen, damit Du Dein roomie verwenden

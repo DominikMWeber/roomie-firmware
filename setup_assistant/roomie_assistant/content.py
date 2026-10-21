@@ -59,7 +59,7 @@ WELCOME = "00_welcome"
 # Flows in start-menu order: chapters (file names without .md) per flow.
 # Chapters without a title (intro) don't count as a step.
 FLOWS = {
-    "full": ("00_intro_full", "01_sounds", "02_sd_card", "03_convert", "04_copy"),
+    "full": ("00_intro_full", "01_sounds", "02_sd_card", "03_convert", "04_copy", "05_flash"),
     "flash": ("05_flash",),
     "convert": ("03_convert",),
 }

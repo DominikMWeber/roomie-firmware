@@ -103,8 +103,8 @@ def test_every_page_fits_its_stage(lang, flow):
 @pytest.mark.parametrize("lang", LANGS)
 def test_script_builds(lang):
     entries = build_script(Locale(lang))
-    assert entries[-1]["end"] and entries[-1]["finished"]
-    assert any(e["kind"] == "run" and e["action"] == "convert" for e in entries)
+    assert any(e["kind"] == "page" and e["end"] and e["finished"] for e in entries)
+    assert [e["action"] for e in entries if e["kind"] == "run"] == ["convert", "flash"]
 
 
 @pytest.mark.parametrize("lang", LANGS)
@@ -193,7 +193,8 @@ def test_confirm_pages_keep_text_clear_of_the_menu(lang):
     locale = Locale(lang)
     entries = [e for e in build_script(locale) if e["kind"] == "page"]
     confirm = [e for e in entries if e["confirm"]]
-    tasks = [b for ch in locale.flow_chapters("full") for b in ch.blocks if b.stage == "task"]
+    tasks = [b for ch in locale.flow_chapters("full") for b in ch.blocks
+             if b.stage == "task" and (not b.only or "full" in b.only)]
     assert len(confirm) == len(tasks)
     assistant = Assistant(None, MONO_THEME, 0, False, locale)
     for entry in confirm:
@@ -285,6 +286,7 @@ def test_pro_skips_the_conversion(monkeypatch, flow, answer):
 
     monkeypatch.setattr(assistant, "show", show)
     monkeypatch.setattr(assistant, "convert_sounds", lambda: converted.append(1) or "ok")
+    monkeypatch.setattr(assistant, "flash_firmware", lambda: "ok")
     assert assistant.play(script, ask) == "done"
     assert bool(converted) == (answer == "nopro")
     confirm = [e for e in shown if e["confirm"] and e["step"] == shown[0]["step"]]
@@ -310,6 +312,7 @@ def test_partial_conversion_warns_and_backspace_returns_to_the_task(monkeypatch,
 
     monkeypatch.setattr(assistant, "show", show)
     monkeypatch.setattr(assistant, "convert_sounds", lambda: "partial")
+    monkeypatch.setattr(assistant, "flash_firmware", lambda: "ok")
     assert assistant.play(script, ask) == "done"
     # question, file names, task, warning, BACKSPACE -> task, ERLEDIGT -> convert again
     # -> warning
@@ -317,3 +320,20 @@ def test_partial_conversion_warns_and_backspace_returns_to_the_task(monkeypatch,
     assert shown[4]["confirm"]
     if flow == "convert":
         assert shown[-1]["when"] == "partial" and shown[-1]["end"]
+
+
+@pytest.mark.parametrize("result", ["ok", "fail"])
+def test_full_flow_ends_after_flashing(monkeypatch, result):
+    # step 5 (flasher) is the last step of the full flow; its success page leads to the
+    # author's closing page
+    locale = Locale(DEFAULT_LANG)
+    assistant = Assistant(None, MONO_THEME, 0, False, locale)
+    script = build_script(locale, "full")
+    run = next(i for i, e in enumerate(script) if e.get("action") == "flash")
+    shown = []
+    monkeypatch.setattr(assistant, "show", lambda entry, forward: shown.append(entry) or "enter")
+    monkeypatch.setattr(assistant, "flash_firmware", lambda: result)
+    assert assistant.play(script, run) == "done"
+    assert shown[-1]["end"] and shown[-1]["step"] == 5 == shown[-1]["total"]
+    assert shown[-1]["finished"] == (result == "ok")
+    assert shown[-1]["stage"] == (("mascot",) if result == "ok" else ("flash",))

@@ -19,12 +19,9 @@ Jetzt bist Du dran: Kopiere die Klangdateien wie unten beschrieben auf beide SD-
 Wenn die Klangdateien auf beiden SD-Karten sind, wähle ERLEDIGT.
 :::
 
-::: mascot finished end
+<!-- Der Abschluss ("Stecke die beiden SD-Karten ...") steht jetzt am Ende von Schritt 5;
+     "Jetzt fehlt nur noch ...": Entwurf von Claude -->
+::: mascot
 Herzlichen Glückwunsch! Auf Deinen SD-Karten sollten sich nun jeweils 5 Klangdateien im
-.raw-Format befinden.
-
-Stecke die beiden SD-Karten in Deine beiden roomies. Folge für die weitere Inbetriebnahme den
-Anweisungen der Comic-Anleitung!
-
-Viel Spaß mit roomie! Ich bin dann weg! Ciao!
+.raw-Format befinden. Jetzt fehlt nur noch die Firmware für Deinen roomie!
 :::

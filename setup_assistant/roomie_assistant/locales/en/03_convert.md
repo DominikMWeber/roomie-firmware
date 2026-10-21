@@ -70,7 +70,7 @@ Once your 5 renamed sound files are in this folder, choose DONE.
 :::
 
 ::: convert when=ok only=full
-Great! That worked. On to the last step!
+Great! That worked. On to the next step!
 :::
 
 ::: convert when=partial only=full

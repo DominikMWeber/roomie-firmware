@@ -75,7 +75,7 @@ Wenn Deine 5 Klangdateien umbenannt in diesem Ordner liegen, wähle ERLEDIGT.
 :::
 
 ::: convert when=ok only=full
-Super! Das hat geklappt. Weiter geht's mit dem letzten Schritt!
+Super! Das hat geklappt. Weiter geht's mit dem nächsten Schritt!
 :::
 
 <!-- Warnung bei fehlenden Dateien: Entwurf von Claude, bitte prüfen/umformulieren -->
