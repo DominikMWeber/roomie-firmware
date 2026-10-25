@@ -1,7 +1,3 @@
-<!-- PLATZHALTER: Texte von Claude, bis der Autor sie schreibt. Ablauf: Einleitung,
-     Aufgabe "anschließen", Flashen, Erfolg oder Fehler.
-     Format: siehe roomie_assistant/content.py -->
-
 # Flashe die Firmware auf Deinen roomie!
 
 ::: mascot
@@ -9,8 +5,6 @@ In diesem Schritt spiele ich gleich die Firmware auf Deinen roomie. Das ist nur 
 allerersten Einrichten nötig: Spätere Updates bekommt Dein roomie ganz bequem über die SD-Karte.
 :::
 
-<!-- Kompletter Ablauf: zuerst die SD-Karte einstecken, damit der roomie nach dem Flashen
-     gleich mit seinen Klängen startet (sonst startet er ohne Klangdateien in den Fehlerzustand) -->
 ::: task only=full,next
 ## SO GEHT'S
 - Stecke die SD-Karte mit Deinen Klängen in Deinen roomie.
@@ -47,8 +41,6 @@ Viel Spaß mit roomie!
 Super! Die Firmware ist jetzt auf Deinem roomie, und er startet gerade neu.
 :::
 
-<!-- Abschluss des kompletten Ablaufs: Wortlaut des Autors (war das Ende von Schritt 4); "Stecke
-     die beiden SD-Karten in Deine beiden roomies." entfällt, die Karte steckt schon -->
 ::: mascot when=ok only=full,next finished end
 Folge für die weitere Inbetriebnahme den Anweisungen der Comic-Anleitung!\
 Hast Du noch einen roomie? Dann starte mich einfach nochmal!

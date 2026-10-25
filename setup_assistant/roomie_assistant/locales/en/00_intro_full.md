@@ -1,6 +1,3 @@
-<!-- Translation of locales/de (the German original is authoritative).
-     Format: see roomie_assistant/content.py -->
-
 ::: task
 ## WHAT YOU NEED {#needs}
 - 1x fully assembled roomie incl. USB cable

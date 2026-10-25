@@ -1,6 +1,3 @@
-<!-- Wortlaut des Autors, nicht umformulieren (nur Rechtschreibung prüfen).
-     Format: siehe roomie_assistant/content.py -->
-
 # Konvertiere mit mir Deine Klänge ins richtige Format!
 
 ::: lists only=full
@@ -32,7 +29,6 @@ Falls Du aber ein Profi bist, kannst Du die Klangdateien auch selbst mit einem
 Audiobearbeitungsprogramm wie beispielsweise *Audacity* umwandeln.
 :::
 
-<!-- Frage und Profi-Weg: Entwurf von Claude, bitte prüfen/umformulieren -->
 ::: ask
 ## BIST DU EIN PROFI?
 - nopro: Ich bin kein Profi
@@ -78,7 +74,6 @@ Wenn Deine 5 Klangdateien umbenannt in diesem Ordner liegen, wähle ERLEDIGT.
 Super! Das hat geklappt. Weiter geht's mit dem nächsten Schritt!
 :::
 
-<!-- Warnung bei fehlenden Dateien: Entwurf von Claude, bitte prüfen/umformulieren -->
 ::: convert when=partial only=full
 Das hat geklappt, aber nicht alle 5 Klangdateien waren da. Die fehlenden habe ich übersprungen.
 

@@ -1,6 +1,3 @@
-<!-- Wortlaut des Autors, nicht umformulieren (nur Rechtschreibung prüfen).
-     Format: siehe roomie_assistant/content.py -->
-
 # Hol' Dir Deine Lieblingsklänge!
 
 ::: mascot

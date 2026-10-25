@@ -1,6 +1,3 @@
-<!-- Translation of locales/de (the German original is authoritative).
-     Format: see roomie_assistant/content.py -->
-
 ::: mascot
 Nice to see you again! So you've already set up one roomie. Your sound files are still in this
 folder, already converted, so this time we only need three steps: format the SD card, copy the

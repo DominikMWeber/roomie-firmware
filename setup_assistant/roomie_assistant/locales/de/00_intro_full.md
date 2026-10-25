@@ -1,6 +1,3 @@
-<!-- Wortlaut des Autors, nicht umformulieren (nur Rechtschreibung prüfen).
-     Format: siehe roomie_assistant/content.py -->
-
 ::: task
 ## DAS BRAUCHST DU {#needs}
 - 1x fertig aufgebauter roomie inkl. USB-Kabel

@@ -1,7 +1,3 @@
-<!-- Einleitung für "Weiteren roomie in Betrieb nehmen": Entwurf von Claude, bitte prüfen/
-     umformulieren. Die Aufgabe übernimmt den Kasten und den Text aus 00_intro_full.md.
-     Format: siehe roomie_assistant/content.py -->
-
 ::: mascot
 Schön, dass Du wieder da bist! Du hast also schon einen roomie in Betrieb genommen. Deine
 Klangdateien liegen noch fertig umgewandelt in diesem Ordner, also brauchen wir diesmal nur drei

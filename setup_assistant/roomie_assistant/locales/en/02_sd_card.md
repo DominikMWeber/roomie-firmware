@@ -1,6 +1,3 @@
-<!-- Translation of locales/de (the German original is authoritative).
-     Format: see roomie_assistant/content.py -->
-
 # Format your SD card correctly!
 
 ::: mascot

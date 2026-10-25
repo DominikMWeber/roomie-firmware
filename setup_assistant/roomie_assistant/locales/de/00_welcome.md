@@ -1,6 +1,3 @@
-<!-- Wortlaut des Autors, nicht umformulieren (nur Rechtschreibung prüfen).
-     Format: siehe roomie_assistant/content.py -->
-
 ::: mascot
 Hey! Mein Name ist Pipp! Ich bin Dein roomie-Assistent! Ich helfe Dir, dein roomie-System zum Laufen zu bringen!
 

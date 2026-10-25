@@ -1,6 +1,3 @@
-<!-- Translation of locales/de (the German original is authoritative).
-     Format: see roomie_assistant/content.py -->
-
 ::: mascot
 Hey! My name is Pipp, I'm your roomie assistant! I'll help you setting up your roomie system!
 
