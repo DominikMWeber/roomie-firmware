@@ -163,7 +163,10 @@ the old repo name `esp32-intercom`) and publishes it via `softprops/action-gh-re
 together with `roomie-assistant-<version>.zip` (the setup assistant + the four flash images, see
 `setup_assistant/CLAUDE.md` "Release ZIP"). Both workflows also run the assistant's pytest suite.
 
-`build.yml`'s dirty-tree check rejects any build where `git describe` reports `-dirty`.
+`build.yml` used to have a dirty-tree check before the build; removed (2026-10-25) because a
+fresh CI checkout is always clean, so it could never fire. The effective guard against shipping
+a `-dirty`/dev build is `setup_assistant/tools/package_firmware.py` in `release.yml`, which
+refuses anything but an exact `vX.Y.Z` version marker.
 
 **Gotcha (resolved):** the repo used to have a `lib/emb_dsp_lib` git submodule that was also
 private, which the default `GITHUB_TOKEN` (scoped only to this repo) couldn't authenticate against

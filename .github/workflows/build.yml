@@ -28,15 +28,6 @@ jobs:
       - name: Install PlatformIO
         run: pip install --upgrade platformio
 
-      - name: Check for dirty tree
-        run: |
-          VERSION=$(git describe --tags --always --dirty)
-          echo "FW version: $VERSION"
-          if echo "$VERSION" | grep -q dirty; then
-            echo "ERROR: Dirty build"
-            exit 1
-          fi
-
       - name: Build
         run: pio run -e roomie
 
