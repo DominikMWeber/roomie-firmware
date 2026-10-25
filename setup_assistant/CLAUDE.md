@@ -14,7 +14,8 @@ preparing their roomie's SD cards and sound files (and, from phase 5, flashing t
    (2026-10-21, native USB). The
    German chapter text is still Claude's placeholder; the user writes it.
 6. delivery as ZIP + `start-windows.bat`/`start-mac-linux.sh` that install uv if missing and run
-   `uv run --frozen roomie-assistant`; a release workflow builds the ZIP
+   `uv run --frozen roomie-assistant`; a release workflow builds the ZIP. **Start scripts done**
+   (2026-10-25, see "Start scripts"); the release workflow is still open
 
 After phase 3 (2026-10-17) the user tested the assistant and the work turned into UX iteration
 from that feedback (task boxes, ERLEDIGT confirmation, one large screen size, start menu, Profi
@@ -56,6 +57,28 @@ question — see "Design language"). Phase 4 was started at the user's request o
   to regenerate, restore it from git history (`git show a8f9227:setup_assistant/roomie-logo-small.png`).
   Open idea from the deleted TODOs: be less hand-holding (e.g. SD formatting). Background
   music was dropped.
+
+## Start scripts (`start-windows.bat`, `start-mac-linux.sh`)
+
+The end user's entry point in the ZIP root. Both `cd` to their own folder, find uv (PATH, then
+the installer's default `~/.local/bin` / `%USERPROFILE%\.local\bin`), otherwise install it with
+Astral's official installer (`install.sh` via curl/wget, `install.ps1` via PowerShell) with
+`UV_NO_MODIFY_PATH=1` (no shell profile / user PATH changes; the scripts find uv themselves), then
+run `uv run --frozen --no-dev roomie-assistant` with the arguments passed through. `--no-dev`
+matters: plain `uv run` would also install the `dev` group (pytest).
+
+- Windows on ARM: the `.bat` sets `UV_PYTHON=cpython-3.12-windows-x86_64-none` when
+  `PROCESSOR_ARCHITECTURE` is `ARM64` (see TODO above; overrides `.python-version`).
+- The `.bat` pauses only if uv itself failed: exit code 1 is the assistant's own crash (it already
+  waited for ENTER, `cli.run()`), 130 is CTRL+C. uv's own errors exit with 2. CTRL+C still gets
+  cmd's "Batchvorgang abbrechen (J/N)?" prompt; can't be avoided from a `.bat`.
+- Line endings are pinned in `.gitattributes` (`.bat` CRLF, `.sh` LF); the `.sh` is tracked as
+  executable. The release ZIP must keep that mode bit.
+- **Tested on Linux only:** fresh copy of the tracked files + empty `HOME` + uv not on PATH →
+  uv got installed, Python + deps fetched, `--help` ran (~9 s), no dev deps, `APP_DIR` = the copy.
+  The `.bat` is untested (no Windows here).
+- macOS: a `.sh` doesn't open in Terminal on double-click (a `.command` would, but Gatekeeper
+  blocks unsigned downloaded ones); users run `sh start-mac-linux.sh` in Terminal.
 
 ## Status: prototype
 
