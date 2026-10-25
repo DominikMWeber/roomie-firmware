@@ -159,7 +159,9 @@ Release and upload assets; without this the checkout/build steps succeed but rel
 silently fails.
 
 `release.yml` renames the built binary to `dist/roomie-<version>.bin` (product name `roomie`, not
-the old repo name `esp32-intercom`) and publishes it via `softprops/action-gh-release@v2`.
+the old repo name `esp32-intercom`) and publishes it via `softprops/action-gh-release@v2`,
+together with `roomie-assistant-<version>.zip` (the setup assistant + the four flash images, see
+`setup_assistant/CLAUDE.md` "Release ZIP"). Both workflows also run the assistant's pytest suite.
 
 `build.yml`'s dirty-tree check rejects any build where `git describe` reports `-dirty`.
 

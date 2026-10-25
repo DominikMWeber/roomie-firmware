@@ -38,7 +38,26 @@ jobs:
           mkdir -p dist
           cp .pio/build/roomie/firmware.bin dist/roomie-${VERSION}.bin
 
+      - uses: astral-sh/setup-uv@v6
+
+      - name: Test setup assistant
+        working-directory: setup_assistant
+        run: uv run --frozen pytest
+
+      # Assistant ZIP: tracked files without the export-ignore ones (setup_assistant/.gitattributes)
+      # plus firmware/ for the flasher. package_firmware.py refuses anything but a clean vX.Y.Z.
+      - name: Package setup assistant
+        run: |
+          VERSION=$(git describe --tags --always)
+          NAME=roomie-assistant-${VERSION}
+          mkdir -p dist/${NAME}
+          git archive HEAD:setup_assistant | tar -x -C dist/${NAME}
+          python setup_assistant/tools/package_firmware.py .pio/build/roomie dist/${NAME}/firmware
+          (cd dist && zip -r -q ${NAME}.zip ${NAME})
+
       - uses: softprops/action-gh-release@v2
         with:
-          files: dist/*.bin
+          files: |
+            dist/*.bin
+            dist/*.zip
           generate_release_notes: true

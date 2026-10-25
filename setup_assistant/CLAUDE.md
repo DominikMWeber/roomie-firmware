@@ -15,7 +15,8 @@ preparing their roomie's SD cards and sound files (and, from phase 5, flashing t
    German chapter text is still Claude's placeholder; the user writes it.
 6. delivery as ZIP + `start-windows.bat`/`start-mac-linux.sh` that install uv if missing and run
    `uv run --frozen roomie-assistant`; a release workflow builds the ZIP. **Start scripts done**
-   (2026-10-25, see "Start scripts"); the release workflow is still open
+   (2026-10-25, see "Start scripts"), **release workflow done** (see "Release ZIP"); the
+   workflow itself runs for the first time on the next real tag push
 
 After phase 3 (2026-10-17) the user tested the assistant and the work turned into UX iteration
 from that feedback (task boxes, ERLEDIGT confirmation, one large screen size, start menu, Profi
@@ -27,14 +28,11 @@ question — see "Design language"). Phase 4 was started at the user's request o
   roomie per run (flasher included); all texts were switched to the singular ("1x fertig
   aufgebauter roomie", "die SD-Karte", …). Setting up a second roomie = running it again (the
   converted `.raw` files are still in the folder).
-- [ ] **CI packaging of the firmware for the flasher** (phase 6): `release.yml` publishes only
-  `firmware.bin` today. The release must build the assistant ZIP with `firmware/` =
-  `bootloader.bin`, `partitions.bin`, `ota_data_initial.bin`, `firmware.bin` + `flash.json`
-  (made by `tools/package_firmware.py` from `.pio/build/roomie/`), from a clean tag only
-  (refuse `-dirty`, like `build.yml`).
-- [ ] **Windows on ARM** (phase 6): `cryptography` (needed by esptool) has no `win_arm64` wheel,
-  so uv would try to compile it and fail. The Windows start script should run an x64 Python
-  there (emulated), e.g. `UV_PYTHON=cpython-3.12-windows-x86_64-none`. Also: esptool is
+- [x] **CI packaging of the firmware for the flasher** (phase 6): `release.yml` builds the
+  assistant ZIP, see "Release ZIP".
+- [x] **Windows on ARM** (phase 6): `cryptography` (needed by esptool) has no `win_arm64` wheel,
+  so uv would try to compile it and fail. `start-windows.bat` runs an x64 Python there
+  (emulated), `UV_PYTHON=cpython-3.12-windows-x86_64-none`. Also: esptool is
   sdist-only on PyPI, so uv builds it on first run (needs internet; pure Python, works).
 
 ## Files
@@ -73,12 +71,25 @@ matters: plain `uv run` would also install the `dev` group (pytest).
   waited for ENTER, `cli.run()`), 130 is CTRL+C. uv's own errors exit with 2. CTRL+C still gets
   cmd's "Batchvorgang abbrechen (J/N)?" prompt; can't be avoided from a `.bat`.
 - Line endings are pinned in `.gitattributes` (`.bat` CRLF, `.sh` LF); the `.sh` is tracked as
-  executable. The release ZIP must keep that mode bit.
+  executable. The release ZIP keeps that mode bit (`git archive` + `zip`, see "Release ZIP").
 - **Tested on Linux only:** fresh copy of the tracked files + empty `HOME` + uv not on PATH →
   uv got installed, Python + deps fetched, `--help` ran (~9 s), no dev deps, `APP_DIR` = the copy.
   The `.bat` is untested (no Windows here).
 - macOS: a `.sh` doesn't open in Terminal on double-click (a `.command` would, but Gatekeeper
   blocks unsigned downloaded ones); users run `sh start-mac-linux.sh` in Terminal.
+
+## Release ZIP (`.github/workflows/release.yml`)
+
+On a `v*` tag, after the firmware build: `uv run --frozen pytest` here (also in `build.yml` on
+every push/PR), then `git archive HEAD:setup_assistant` into `dist/roomie-assistant-<version>/`,
+`tools/package_firmware.py` writes its `firmware/` (it refuses anything but a clean `vX.Y.Z`, which
+is the release's clean-tag gate), `zip -r` → `roomie-assistant-<version>.zip`, published next to
+`roomie-<version>.bin`. Developer-only files (`tests/`, `tools/`, `CLAUDE.md`, `.gitignore`,
+`.gitattributes`) are kept out via `export-ignore` in `.gitattributes` — add new dev-only files
+there. `git archive` applies the `eol` attributes (CRLF `.bat`) and keeps the `.sh` mode.
+Releases are tagged on `main`, so the assistant only ships once this branch reached `main`.
+Dry-run locally (2026-10-25, with `--allow-dev` on a dev build): the ZIP's contents were as
+expected, and the unpacked ZIP started via `start-mac-linux.sh`.
 
 ## Status: prototype
 
