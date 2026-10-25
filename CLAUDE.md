@@ -465,6 +465,35 @@ without one). Menuconfig changes land only in `sdkconfig.roomie` and must be cop
 
 ---
 
+## Logging as the (future) HIL test interface
+
+A hardware-in-the-loop test can only verify what the device logs over serial, so these INFO
+lines are effectively an interface — rephrasing one breaks any test that matches it:
+
+- `system_boot()`: the `FW_VERSION_STRING` line (which image is running).
+- FSM: every state entry/exit and transition is logged in the callbacks in `fsm_actions.c`
+  (`Entering state: [Init]`, `Transition: [Init] -> [Connect]`, `Exiting state: [Connect]`, …),
+  **not** in the FSM core (`fsm.c`'s `fsm_dispatch()` is silent). The boot path's
+  `Transition: [Connect] -> [Ready]` was the one missing line, added on
+  `feature/log-connect-to-ready` (2026-10-25). `user_feedback.c` logs its own transitions.
+- `fw_update.c` logs every SD-card OTA decision (no candidate / not newer / refusing retry /
+  flashing `old -> new` / confirmed healthy) — what an OTA rollback HIL test would assert on.
+- ESP-IDF itself: reset reason, `Guru Meditation`/backtraces, watchdog, bootloader rollback.
+
+Anything a test checks must be `APP_LOGI` or higher: `APP_LOGD` is compiled out
+(`CONFIG_LOG_MAXIMUM_LEVEL=3`, see above). Plain-text lines + regex are enough; no
+machine-readable log format.
+
+HIL in CI was discussed (2026-10-25) but **not decided**: it would need a self-hosted GitHub
+runner (e.g. a Raspberry Pi) with a roomie on USB (udev symlink by serial number, since the
+native USB port re-enumerates on every reset), a `hil` job with `needs: build` that downloads the
+`firmware` artifact, flashes it and asserts on the log. Private repo only (a self-hosted runner
+on a public repo runs strangers' PR code). Suggested first test: flash, boot, correct version,
+reaches `[Ready]`/`[Connect]` without a crash; the SD-card OTA rollback test would additionally
+need an SD-card mux (e.g. SDWire).
+
+---
+
 ## Next Steps / TODO
 
 - [x] Set up `.github/workflows/build.yml` and `release.yml`
