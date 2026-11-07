@@ -15,6 +15,8 @@
 #include <esp_timer.h>
 #include <esp_wifi.h>
 #include <esp_wifi_default.h>
+#include <freertos/FreeRTOS.h>
+#include <freertos/task.h>
 
 #define APP_LOG_TAG "network.wifi.manager"
 #include "logging/app_log.h"
@@ -28,13 +30,8 @@ static esp_netif_t* sta_netif     = NULL;
 
 static void wifi_wait_ms_internal(uint32_t ms)
 {
-    int64_t start_us  = esp_timer_get_time();
-    int64_t target_us = start_us + (int64_t)ms * 1000LL;
-
-    while (esp_timer_get_time() < target_us)
-    {
-        /* Busy wait until the requested delay has elapsed. */
-    }
+    /* Blocks the caller but yields the CPU to other tasks. */
+    vTaskDelay(pdMS_TO_TICKS(ms));
 }
 
 static void wifi_event_handler(void* arg, esp_event_base_t event_base,

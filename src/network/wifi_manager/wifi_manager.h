@@ -73,7 +73,7 @@ bool wifi_stop_ap();
 bool wifi_get_ap_mac_address(uint8_t mac_out[6]);
 
 /**
- * @brief   Wait for a specified amount of time using ESP timer functions.
+ * @brief   Wait for a specified amount of time (FreeRTOS task delay).
  *
  * @param ms Milliseconds to wait.
  */
