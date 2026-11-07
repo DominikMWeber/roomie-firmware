@@ -8,6 +8,8 @@
 #include "captive_portal.h"
 
 #include <esp_http_server.h>
+#include <freertos/FreeRTOS.h>
+#include <freertos/semphr.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>
@@ -24,6 +26,11 @@
 
 /* ###### Private variables ###### */
 static httpd_handle_t server = NULL;
+
+/* Guards the credential/connection state below, which is written by the httpd
+ * task (URI handlers) and read/cleared by the conn_manager caller task. */
+static SemaphoreHandle_t state_mutex = NULL;
+static StaticSemaphore_t state_mutex_buffer;
 
 // Module state
 static bool is_running                    = false;
@@ -47,9 +54,34 @@ static esp_err_t captive_portal_handle_not_found(httpd_req_t* req);
 static void      captive_portal_enable_ap_mode();
 static void      captive_portal_disable_ap_mode();
 static void      captive_portal_clear_pending_credentials();
+static void      captive_portal_lock();
+static void      captive_portal_unlock();
 
 /* ###### Private functions ###### */
 
+/**
+ * @brief Take the state mutex. No-op before captive_portal_init() created it,
+ *        since no URI handler can run (and race) before the portal started.
+ */
+static void captive_portal_lock()
+{
+    if (state_mutex != NULL)
+    {
+        xSemaphoreTake(state_mutex, portMAX_DELAY);
+    }
+}
+
+static void captive_portal_unlock()
+{
+    if (state_mutex != NULL)
+    {
+        xSemaphoreGive(state_mutex);
+    }
+}
+
+/**
+ * @brief Clear staged credentials. Caller must hold the state mutex.
+ */
 static void captive_portal_clear_pending_credentials()
 {
     pending_credentials_available = false;
@@ -150,6 +182,10 @@ static esp_err_t captive_portal_handle_configure_request(httpd_req_t* req)
         return ESP_FAIL;
     }
 
+    /* Enter critical section here.
+    May be accessed by wifi_manager from the main task. */
+    captive_portal_lock();
+
     strncpy(pending_ssid, ssid, sizeof(pending_ssid) - 1);
     pending_ssid[sizeof(pending_ssid) - 1] = '\0';
 
@@ -161,6 +197,9 @@ static esp_err_t captive_portal_handle_configure_request(httpd_req_t* req)
 
     credentials_provided          = true;
     pending_credentials_available = true;
+
+    /* Leave critical section. */
+    captive_portal_unlock();
 
     httpd_resp_set_type(req, "application/json");
     httpd_resp_send(req, "{\"status\":\"success\"}", HTTPD_RESP_USE_STRLEN);
@@ -255,12 +294,22 @@ int captive_portal_init()
 {
     APP_LOGI("Initializing...");
 
-    is_running           = false;
+    if (state_mutex == NULL)
+    {
+        state_mutex = xSemaphoreCreateMutexStatic(&state_mutex_buffer);
+    }
+
+    is_running = false;
+
+    captive_portal_lock();
+
     credentials_provided = false;
     connection_verified  = false;
     connection_failed    = false;
 
     captive_portal_clear_pending_credentials();
+
+    captive_portal_unlock();
 
     return CAPTIVE_PORTAL_OK;
 }
@@ -320,7 +369,14 @@ int captive_portal_start()
     return CAPTIVE_PORTAL_OK;
 }
 
-bool captive_portal_is_configured() { return connection_verified; }
+bool captive_portal_is_configured()
+{
+    captive_portal_lock();
+    bool verified = connection_verified;
+    captive_portal_unlock();
+
+    return verified;
+}
 
 int captive_portal_stop()
 {
@@ -339,12 +395,17 @@ int captive_portal_stop()
 
     captive_portal_disable_ap_mode();
 
-    is_running           = false;
+    is_running = false;
+
+    captive_portal_lock();
+
     credentials_provided = false;
     connection_verified  = false;
     connection_failed    = false;
 
     captive_portal_clear_pending_credentials();
+
+    captive_portal_unlock();
 
     APP_LOGI("Stopped captive portal");
 
@@ -355,6 +416,10 @@ bool captive_portal_is_running() { return is_running; }
 
 void captive_portal_confirm_connection()
 {
+    /* Held across the NVS write so a credential submitted meanwhile can't be
+     * cleared without having been saved. */
+    captive_portal_lock();
+
     if (pending_credentials_available == true)
     {
         if (credential_storage_save_wifi(pending_ssid, pending_password) !=
@@ -372,26 +437,36 @@ void captive_portal_confirm_connection()
     connection_verified = true;
     connection_failed   = false;
 
+    captive_portal_unlock();
+
     APP_LOGI("WiFi connection confirmed");
 }
 
 void captive_portal_reset_connection()
 {
+    captive_portal_lock();
+
     connection_verified  = false;
     credentials_provided = false;
     connection_failed    = false;
 
     captive_portal_clear_pending_credentials();
 
+    captive_portal_unlock();
+
     APP_LOGI("Connection reset, portal remains active");
 }
 
 void captive_portal_notify_connection_failed()
 {
+    captive_portal_lock();
+
     connection_failed    = true;
     credentials_provided = false;
 
     captive_portal_clear_pending_credentials();
+
+    captive_portal_unlock();
 
     APP_LOGW("Connection failed, ready for new credentials");
 }
@@ -399,9 +474,16 @@ void captive_portal_notify_connection_failed()
 bool captive_portal_get_pending_credentials(char* ssid, size_t ssid_len,
                                             char* password, size_t pwd_len)
 {
-    if (ssid == NULL || password == NULL || ssid_len == 0U || pwd_len == 0U ||
-        pending_credentials_available == false)
+    if (ssid == NULL || password == NULL || ssid_len == 0U || pwd_len == 0U)
     {
+        return false;
+    }
+
+    captive_portal_lock();
+
+    if (pending_credentials_available == false)
+    {
+        captive_portal_unlock();
         return false;
     }
 
@@ -416,6 +498,8 @@ bool captive_portal_get_pending_credentials(char* ssid, size_t ssid_len,
         strncpy(password, pending_password, pwd_len - 1);
         password[pwd_len - 1] = '\0';
     }
+
+    captive_portal_unlock();
 
     return true;
 }
