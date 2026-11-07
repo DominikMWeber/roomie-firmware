@@ -44,7 +44,7 @@ static void fsm_actions_handle_duringcall_exit();
 static void fsm_actions_handle_duringcall_to_ready(bool);
 static void fsm_actions_handle_connect_entry();
 static void fsm_actions_handle_connect_exit();
-static void fsm_actions_handle_connect_to_ready(bool);
+static void fsm_actions_handle_connect_to_ready();
 static void fsm_actions_handle_non_recoverable_entry();
 static void fsm_actions_handle_notify_entry();
 static void fsm_actions_handle_notify_exit();
@@ -381,12 +381,9 @@ static void fsm_actions_handle_connect_exit()
 
 /**
  * @brief   Transition action from connect state to ready state.
- *
- * @param[in]   from_local  Transition source flag (unused).
  */
-static void fsm_actions_handle_connect_to_ready(bool from_local)
+static void fsm_actions_handle_connect_to_ready()
 {
-    (void)from_local;
     APP_LOGI("Transition: [Connect] -> [Ready]");
 
     if (startup_tone_requested == false)

@@ -130,7 +130,7 @@ typedef struct
     void (*on_duringcall_to_ready)(bool);
     void (*on_connect_entry)(void);
     void (*on_connect_exit)(void);
-    void (*on_connect_to_ready)(bool);
+    void (*on_connect_to_ready)(void);
     void (*on_non_recoverable_entry)(void);
     void (*on_notify_entry)(void);
     void (*on_notify_exit)(void);

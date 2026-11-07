@@ -138,11 +138,6 @@ static void conn_manager_handle_wifi_step()
             APP_LOGI("WiFi reconnected");
             coap_comm_connect();
             conn_step = CONN_STEP_3_DONE;
-
-            if (callbacks != NULL && callbacks->on_connected != NULL)
-            {
-                callbacks->on_connected();
-            }
         }
         else
         {
@@ -208,13 +203,6 @@ static void conn_manager_handle_network_module_init_step()
 
     network_modules_initialized = true;
     conn_step                   = CONN_STEP_3_DONE;
-
-    APP_LOGI("Network modules initialized");
-
-    if (callbacks != NULL && callbacks->on_connected != NULL)
-    {
-        callbacks->on_connected();
-    }
 }
 
 /**
@@ -250,11 +238,6 @@ void conn_manager_init()
 
 void conn_manager_loop_update()
 {
-    /* Close captive portal after shutdown delay. Actually, this call is not
-     * strictly necessary here since the device will move to the ready state
-     * shortly and then conn_manager_watchdog_loop_update will handle it. */
-    conn_manager_handle_portal_shutdown();
-
     switch (conn_step)
     {
     case CONN_STEP_0_PROVISION:
@@ -270,16 +253,29 @@ void conn_manager_loop_update()
         break;
 
     case CONN_STEP_3_DONE:
-        /* Nothing to do here. */
+        /* Close captive portal after shutdown delay. Stay in this step until
+         * it is closed. */
+        conn_manager_handle_portal_shutdown();
+
+        if (captive_portal_is_running() == true)
+        {
+            return; /* Give the browser time to show the success popup. */
+        }
+
+        APP_LOGI("Network initialized");
+
+        /* Fires once: the FSM always leaves CONNECT on CONN_ESTABLISHED_SIG,
+         * so this step is not reached again until the next connect. */
+        if (callbacks != NULL && callbacks->on_connected != NULL)
+        {
+            callbacks->on_connected();
+        }
         break;
     }
 }
 
 void conn_manager_wifi_watchdog_loop_update()
 {
-    /* Close captive portal after shutdown delay. */
-    conn_manager_handle_portal_shutdown();
-
     static bool     was_connected   = true;
     static bool     last_wifi_ok    = true;
     static uint32_t not_ok_since_ms = 0;

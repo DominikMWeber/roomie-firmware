@@ -470,7 +470,7 @@ static fsm_state_t fsm_state_connect(fsm_event_t const * const e)
     {
         if (fsm_cb && fsm_cb->on_connect_to_ready)
         {
-            fsm_cb->on_connect_to_ready(e->from_local);
+            fsm_cb->on_connect_to_ready();
         }
 
         status = TRAN(fsm_state_ready, FSM_STATE_READY);
