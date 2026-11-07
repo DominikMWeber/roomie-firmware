@@ -30,14 +30,14 @@
 /**
  * @brief Connection sequence steps.
  *
- * Connection order: Provisioning -> WiFi -> ModuleInit -> Done.
+ * Connection order: Provisioning -> WiFi -> NetworkModuleInit -> Done.
  */
 typedef enum
 {
-    CONN_STEP_0_PROVISION,    ///< Load or provision WiFi credentials
-    CONN_STEP_1_WIFI,         ///< Connect to WiFi network
-    CONN_STEP_2_INIT_MODULES, ///< Initialize network-dependent modules
-    CONN_STEP_3_DONE          ///< Connection sequence complete
+    CONN_STEP_0_PROVISION,            ///< Load or provision WiFi credentials
+    CONN_STEP_1_WIFI,                 ///< Connect to WiFi network
+    CONN_STEP_2_INIT_NETWORK_MODULES, ///< Initialize network-dependent modules
+    CONN_STEP_3_DONE                  ///< Connection sequence complete
 
 } conn_step_t;
 
@@ -146,7 +146,7 @@ static void conn_manager_handle_wifi_step()
         }
         else
         {
-            conn_step = CONN_STEP_2_INIT_MODULES;
+            conn_step = CONN_STEP_2_INIT_NETWORK_MODULES;
         }
     }
     else
@@ -194,7 +194,7 @@ static void conn_manager_handle_wifi_step()
  * Called once after initial WiFi connection.
  */
 // TODO: check error handling for module init (CoAP, etc.)
-static void conn_manager_handle_module_init_step()
+static void conn_manager_handle_network_module_init_step()
 {
     coap_comm_init();
     coap_comm_connect();
@@ -265,11 +265,12 @@ void conn_manager_loop_update()
         conn_manager_handle_wifi_step();
         break;
 
-    case CONN_STEP_2_INIT_MODULES:
-        conn_manager_handle_module_init_step();
+    case CONN_STEP_2_INIT_NETWORK_MODULES:
+        conn_manager_handle_network_module_init_step();
         break;
 
     case CONN_STEP_3_DONE:
+        /* Nothing to do here. */
         break;
     }
 }

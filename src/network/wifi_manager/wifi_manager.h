@@ -13,7 +13,8 @@
 #include <stdint.h>
 
 /* WiFi connection timeout in milliseconds */
-#define WIFI_CONNECT_TIMEOUT_MS 5000
+#define WIFI_CONNECT_TIMEOUT_MS                                                \
+    5000 // NOTE: Do not modify this without adjusting WIFI_RETRY_DELAY_MS
 
 /**
  * @brief   Attempt to connect to WiFi network. Single attempt,
