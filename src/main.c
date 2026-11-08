@@ -31,7 +31,6 @@ static void app_loop_timing_record(int64_t loop_start_us, int64_t loop_dma_us);
 static void app_loop(void)
 {
     const int64_t loop_start_us = timing_now_us();
-    int64_t loop_dma_us = 0; // set below, only during FSM_STATE_DURING_CALL
 
     /* Execute actions according to current system state. */
     fsm_state = fsm_get_state();
@@ -85,15 +84,19 @@ static void app_loop(void)
          * FSM_STATE_CONNECT. */
         conn_manager_wifi_watchdog_loop_update();
 
-        // TODO: +++ Check if system is failsafe after connection loss in this
-        // loop (state is not updated here after connection loss and preceeding
-        // function calls in this loop might fail!!!)
+        if (fsm_get_state() != fsm_state)
+        {
+            break; /* Connection lost: FSM is in CONNECT now. */
+        }
 
         /* Poll for incoming CoAP messages and dispatch pending events. */
         coap_comm_loop_update();
 
         /* Supervise timeout for outgoing calls */
         fsm_actions_loop_update();
+
+        /* CoAP events or the outgoing timeout may have changed the state. */
+        fsm_state = fsm_get_state();
 
         switch (fsm_state)
         {
@@ -113,7 +116,8 @@ static void app_loop(void)
         {
             /* Stream audio during call. */
             call_runtime_stream_loop_update();
-            loop_dma_us = call_runtime_get_last_stream_dma_us();
+            app_loop_timing_record(loop_start_us,
+                                   call_runtime_get_last_stream_dma_us());
             break;
         }
         case FSM_STATE_OUTGOING:
@@ -129,8 +133,8 @@ static void app_loop(void)
             break;
         }
         default:
-            // Unreachable: the outer switch's case label above only enters
-            // here for READY/INCOMING/DURING_CALL/OUTGOING/NOTIFY.
+            // State changed to CONNECT/NON_RECOVERABLE during this pass:
+            // nothing to do until the next pass.
             break;
         }
         break;
@@ -140,13 +144,6 @@ static void app_loop(void)
         // FSM_STATE_NON_RECOVERABLE and any future state: nothing to do here.
         break;
     }
-
-    if (fsm_state == FSM_STATE_DURING_CALL)
-    {
-        app_loop_timing_record(loop_start_us, loop_dma_us);
-    }
-
-    taskYIELD(); // yield CPU to WiFi stack
 }
 
 /* Bring-up instrumentation: loop() duration during a call, split into
