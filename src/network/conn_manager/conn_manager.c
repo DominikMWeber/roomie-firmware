@@ -26,18 +26,21 @@
     6000 /* Must be longer than WIFI_CONNECT_TIMEOUT_MS (5s) */
 #define PORTAL_SHUTDOWN_DELAY_MS                                               \
     5000 /* Time for browser to read success popup before AP shuts down */
+#define COAP_RETRY_DELAY_MS 1000
 
 /**
  * @brief Connection sequence steps.
  *
- * Connection order: Provisioning -> WiFi -> NetworkModuleInit -> Done.
+ * Connection order: Provisioning -> WiFi -> NetworkModuleInit -> CoAP ->
+ * Done. A reconnect skips NetworkModuleInit.
  */
 typedef enum
 {
     CONN_STEP_0_PROVISION,            ///< Load or provision WiFi credentials
     CONN_STEP_1_WIFI,                 ///< Connect to WiFi network
     CONN_STEP_2_INIT_NETWORK_MODULES, ///< Initialize network-dependent modules
-    CONN_STEP_3_DONE                  ///< Connection sequence complete
+    CONN_STEP_3_COAP,                 ///< Open CoAP socket (retried)
+    CONN_STEP_4_DONE                  ///< Connection sequence complete
 
 } conn_step_t;
 
@@ -48,6 +51,7 @@ static bool        provisioning_portal_started = false;
 static uint8_t     wifi_retry_count            = 0;
 static uint32_t    last_wifi_attempt           = 0;
 static uint32_t    portal_connected_at_ms      = 0;
+static uint32_t    last_coap_attempt_ms        = 0;
 
 /* Registered callbacks. */
 static const conn_manager_callbacks_t* callbacks = NULL;
@@ -57,6 +61,17 @@ static const conn_manager_callbacks_t* callbacks = NULL;
 static uint32_t conn_manager_now_ms()
 {
     return (uint32_t)(esp_timer_get_time() / 1000ULL);
+}
+
+/**
+ * @brief   Report an unrecoverable failure to the application layer.
+ */
+static void conn_manager_report_fatal_error()
+{
+    if (callbacks != NULL && callbacks->on_fatal_error != NULL)
+    {
+        callbacks->on_fatal_error();
+    }
 }
 
 /**
@@ -89,15 +104,23 @@ static void conn_manager_handle_provisioning_step()
     {
         APP_LOGI("No WiFi credentials found. Starting captive portal...");
 
+        /* Without credentials and without a portal the device can never
+         * get online, so a failure here is reported as fatal instead of
+         * retrying every loop pass. */
         if (captive_portal_init() != CAPTIVE_PORTAL_OK)
         {
             APP_LOGE("Failed to initialize captive portal");
+            conn_manager_report_fatal_error();
             return;
         }
 
-        if (captive_portal_start() != CAPTIVE_PORTAL_OK)
+        int portal_status = captive_portal_start();
+
+        if (portal_status != CAPTIVE_PORTAL_OK &&
+            portal_status != CAPTIVE_PORTAL_ALREADY_RUNNING)
         {
             APP_LOGE("Failed to start captive portal");
+            conn_manager_report_fatal_error();
             return;
         }
 
@@ -111,8 +134,8 @@ static void conn_manager_handle_provisioning_step()
 /**
  * @brief   Handle WiFi connection.
  *
- * On first connect advances to module init; on reconnect fires on_connected
- * directly since modules are already initialized.
+ * On first connect advances to module init; on reconnect goes straight to
+ * the CoAP step since modules are already initialized.
  */
 static void conn_manager_handle_wifi_step()
 {
@@ -136,8 +159,8 @@ static void conn_manager_handle_wifi_step()
         if (network_modules_initialized == true)
         {
             APP_LOGI("WiFi reconnected");
-            coap_comm_connect();
-            conn_step = CONN_STEP_3_DONE;
+            last_coap_attempt_ms = 0;
+            conn_step            = CONN_STEP_3_COAP;
         }
         else
         {
@@ -188,11 +211,9 @@ static void conn_manager_handle_wifi_step()
  *
  * Called once after initial WiFi connection.
  */
-// TODO: check error handling for module init (CoAP, etc.)
 static void conn_manager_handle_network_module_init_step()
 {
     coap_comm_init();
-    coap_comm_connect();
 
     /* Initialize call runtime via callback since it's on the application layer
      * and this module should not call higher layers directly. */
@@ -202,7 +223,44 @@ static void conn_manager_handle_network_module_init_step()
     }
 
     network_modules_initialized = true;
-    conn_step                   = CONN_STEP_3_DONE;
+    last_coap_attempt_ms        = 0;
+    conn_step                   = CONN_STEP_3_COAP;
+}
+
+/**
+ * @brief   Open the CoAP signaling socket.
+ *
+ * Failures (socket/bind/multicast join) can be transient right after getting
+ * an IP, so retry every COAP_RETRY_DELAY_MS instead of treating them as fatal.
+ * Falls back to the WiFi step if WiFi drops meanwhile.
+ */
+static void conn_manager_handle_coap_step()
+{
+    if (wifi_is_connected() == false)
+    {
+        APP_LOGW("WiFi lost before CoAP was ready");
+        conn_step = CONN_STEP_1_WIFI;
+        return;
+    }
+
+    uint32_t current_time = conn_manager_now_ms();
+
+    if (last_coap_attempt_ms != 0U &&
+        current_time - last_coap_attempt_ms < COAP_RETRY_DELAY_MS)
+    {
+        return;
+    }
+
+    last_coap_attempt_ms = current_time;
+
+    if (coap_comm_connect() == false)
+    {
+        APP_LOGW("CoAP connect failed, retrying in %d ms",
+                 COAP_RETRY_DELAY_MS);
+        return;
+    }
+
+    conn_step = CONN_STEP_4_DONE;
 }
 
 /**
@@ -252,7 +310,11 @@ void conn_manager_loop_update()
         conn_manager_handle_network_module_init_step();
         break;
 
-    case CONN_STEP_3_DONE:
+    case CONN_STEP_3_COAP:
+        conn_manager_handle_coap_step();
+        break;
+
+    case CONN_STEP_4_DONE:
         /* Close captive portal after shutdown delay. Stay in this step until
          * it is closed. */
         conn_manager_handle_portal_shutdown();

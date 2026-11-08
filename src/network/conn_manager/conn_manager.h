@@ -31,6 +31,9 @@ typedef struct
     void (*on_init_call_runtime)(
         void); ///< Called when network modules finish init and call runtime
                ///< should be initialized
+    void (*on_fatal_error)(
+        void); ///< Called on an unrecoverable failure (captive portal could
+               ///< not be started), connection sequence stops
 
 } conn_manager_callbacks_t;
 

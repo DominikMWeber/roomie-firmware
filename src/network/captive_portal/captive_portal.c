@@ -51,7 +51,7 @@ static esp_err_t captive_portal_handle_root_request(httpd_req_t* req);
 static esp_err_t captive_portal_handle_configure_request(httpd_req_t* req);
 static esp_err_t captive_portal_handle_status_request(httpd_req_t* req);
 static esp_err_t captive_portal_handle_not_found(httpd_req_t* req);
-static void      captive_portal_enable_ap_mode();
+static bool      captive_portal_enable_ap_mode();
 static void      captive_portal_disable_ap_mode();
 static void      captive_portal_clear_pending_credentials();
 static void      captive_portal_lock();
@@ -254,15 +254,17 @@ static esp_err_t captive_portal_handle_not_found(httpd_req_t* req)
 
 /**
  * @brief Enable AP mode and configure WiFi
+ *
+ * @return true on success, false on failure
  */
-static void captive_portal_enable_ap_mode()
+static bool captive_portal_enable_ap_mode()
 {
     uint8_t mac[6] = {0};
 
     if (wifi_get_ap_mac_address(mac) == false)
     {
         APP_LOGE("Failed to read AP MAC address");
-        return;
+        return false;
     }
 
     snprintf(ap_ssid, sizeof(ap_ssid), "%s%02x%02x%02x", AP_SSID_PREFIX, mac[3],
@@ -271,10 +273,12 @@ static void captive_portal_enable_ap_mode()
     if (wifi_start_ap(ap_ssid, 6, AP_MAX_CLIENTS) == false)
     {
         APP_LOGE("Failed to start AP mode");
-        return;
+        return false;
     }
 
     APP_LOGI("AP mode enabled: SSID=%s", ap_ssid);
+
+    return true;
 }
 
 /**
@@ -323,7 +327,11 @@ int captive_portal_start()
 
     APP_LOGI("Starting captive portal...");
 
-    captive_portal_enable_ap_mode();
+    if (captive_portal_enable_ap_mode() == false)
+    {
+        return CAPTIVE_PORTAL_ERROR;
+    }
+
     wifi_delay_ms(500);
 
     httpd_config_t config   = HTTPD_DEFAULT_CONFIG();

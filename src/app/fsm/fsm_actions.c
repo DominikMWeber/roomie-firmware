@@ -6,6 +6,7 @@
 //
 #include "app/call_runtime/call_runtime.h"
 #include "app/user_feedback/user_feedback.h"
+#include "error_handling/error_handling.h"
 #include "fsm.h"
 #include "network/coap_comm/coap_comm.h"
 #include "network/conn_manager/conn_manager.h"
@@ -53,6 +54,7 @@ static void fsm_actions_handle_notify_exit();
 static void fsm_actions_handle_conn_manager_on_connected();
 static void fsm_actions_handle_conn_manager_on_disconnected();
 static void fsm_actions_handle_conn_manager_on_init_call_runtime();
+static void fsm_actions_handle_conn_manager_on_fatal_error();
 static void fsm_actions_handle_user_input_on_positive_pressed();
 static void fsm_actions_handle_user_input_on_positive_released(bool);
 static void fsm_actions_handle_user_input_on_positive_long();
@@ -111,6 +113,7 @@ static conn_manager_callbacks_t conn_manager_callbacks = {
     .on_disconnected = fsm_actions_handle_conn_manager_on_disconnected,
     .on_init_call_runtime =
         fsm_actions_handle_conn_manager_on_init_call_runtime,
+    .on_fatal_error = fsm_actions_handle_conn_manager_on_fatal_error,
 };
 
 static coap_comm_callbacks_t coap_comm_callbacks = {
@@ -400,6 +403,10 @@ static void fsm_actions_handle_non_recoverable_entry()
 {
     APP_LOGI("Entering state: [Non-Recoverable]");
 
+    app_last_error_t last_error = app_get_last_error();
+    APP_LOGE("Last error: %s (%s)", app_error_to_str(last_error.code),
+             last_error.detail != NULL ? last_error.detail : "no detail");
+
     user_feedback_set_state(USER_FEEDBACK_NON_RECOVERABLE);
 
     // TODO: Set all output pins to defined state
@@ -427,7 +434,23 @@ static void fsm_actions_handle_conn_manager_on_init_call_runtime()
     if (call_runtime_init_stream() != CALL_RUNTIME_OK)
     {
         APP_LOGE("Failed to initialize call runtime stream");
+
+        app_set_last_error(APP_ERROR_AUDIO_STREAM_INIT, NULL);
+        fsm_event_t evt = {.sig = NON_RECOVERABLE_SIG, .from_local = true};
+        fsm_dispatch(&evt);
     }
+}
+
+/**
+ * @brief   Connection manager callback: unrecoverable connection failure.
+ */
+static void fsm_actions_handle_conn_manager_on_fatal_error()
+{
+    APP_LOGI("\"Connection Fatal Error\" callback received");
+
+    app_set_last_error(APP_ERROR_CONN_MANAGER_INIT, "captive portal start");
+    fsm_event_t evt = {.sig = NON_RECOVERABLE_SIG, .from_local = true};
+    fsm_dispatch(&evt);
 }
 
 /**

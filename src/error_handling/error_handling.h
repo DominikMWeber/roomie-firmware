@@ -21,7 +21,6 @@ typedef enum
     APP_ERROR_CREDENTIAL_STORAGE_INIT,
     APP_ERROR_CALL_RUNTIME_INIT,
     APP_ERROR_CONN_MANAGER_INIT,
-    APP_ERROR_BROKER_INIT,
     APP_ERROR_AUDIO_STREAM_INIT,
     APP_ERROR_AUDIO_PLAYBACK_RUNTIME,
 
@@ -62,10 +61,6 @@ static inline const char* app_error_to_str(app_error_t error)
     case APP_ERROR_CONN_MANAGER_INIT:
     {
         return "Connection Manager Init";
-    }
-    case APP_ERROR_BROKER_INIT:
-    {
-        return "Embedded Broker Init";
     }
     case APP_ERROR_AUDIO_STREAM_INIT:
     {

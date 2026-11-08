@@ -72,10 +72,6 @@ static void app_loop(void)
     {
         /* Establish all network services (Credential Webportal, WiFi, CoAP). */
         conn_manager_loop_update();
-        // TODO: Implement app error handling
-        // TODO: Connect functions are blocking, this potentially causes the
-        // system to be unresponsive for a while during connection attempts.
-        // Consider refactoring connection manager to be non-blocking.
         break;
     }
 
